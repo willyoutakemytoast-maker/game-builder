@@ -1,0 +1,23 @@
+; Godot 4 project for the first Enter2Credits street slice.
+
+config_version=5
+
+[application]
+
+config/name="Club Tartarus"
+config/description="Single-player placeholder: walk and one yo-yo throw."
+run/main_scene="res://scenes/street.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
