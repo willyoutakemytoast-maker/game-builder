@@ -25,6 +25,8 @@ var attack_time := 0.0
 func _ready() -> void:
 	_ensure_input()
 	_build_visuals()
+	string.z_index = 10
+	yoyo.z_index = 11
 	_update_yoyo()
 
 

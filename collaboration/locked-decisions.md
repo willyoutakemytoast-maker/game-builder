@@ -16,10 +16,12 @@ These decisions come from the repository owner in the Hermes conversation. They 
 - Local co-op, online co-op, consoles, additional heroes, supports, bosses, and the full stage count.
 - Paid tools. Do not buy Aseprite, Spine, assets, or services unless the owner approves a specific purchase.
 
+## Accepted first slice
+
+On 2026-12-15 the owner accepted this slice: a placeholder Enter2Credits walks the lane and throws the yo-yo once. No thugs, no club entrance, and no final art until the owner asks for the next slice. Godot 4.8 is installed. The playable project is this repository.
+
 ## Not yet specified
 
-- What Enter2Credits looks like, how the character moves and attacks, and which existing reference art applies.
-- Internal resolution, sprite scale, and whether animation is frame-by-frame or skeletal.
-- The first opponent and first room.
-
-No engine has been installed and no game implementation has started.
+- The finished pixel sprite and street art. The design sheet and street notes still apply.
+- What the yo-yo does to an enemy. There is no enemy in this slice.
+- The first thug and the club entrance.
