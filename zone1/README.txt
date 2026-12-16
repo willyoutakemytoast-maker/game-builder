@@ -14,3 +14,18 @@ Run godot --headless -s check.gd after import for the automated checks.
 
 Thugs walk in from off screen. Each new thug takes the next lane, so they do not all share one lane.
 In wave 4, when the special thug dies, three new special thugs come in from off screen on random lanes.
+
+CONTROLS
+  Move     WASD / arrow keys, gamepad left stick (radial dead zone 0.25) or D-pad
+  Attack   J / Space, gamepad south button (A on Xbox, Cross on PlayStation)
+  Reset    R, gamepad Start
+  You turn only by moving. Attacks hit thugs in your lane, in front of you, within reach.
+
+YO-YO COMBO
+  Hold attack to chain, or tap in rhythm (a tap during a swing is buffered).
+  Connected strikes count 1 -> 2 -> 3. The third is the finisher: longer gold throw, bigger
+  knockback, longer stun. After it the chain goes back to 1. A miss drops the chain to 0,
+  and the chain ends 0.85 s after your last hit. The HUD shows HIT 1 / HIT 2 / FINISHER!
+  Each thug can take at most one damage per swing. Getting hit staggers you briefly,
+  cancels the combo, and makes you blink, invulnerable, for 0.88 s.
+  Run godot --headless --path . --script combo_check.gd to run the combo tests (exit code 1 on failure).

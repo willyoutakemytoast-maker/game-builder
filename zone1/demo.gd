@@ -37,22 +37,67 @@ func _ready() -> void:
 	hero.position.y = -52
 	actor.add_child(hero)
 	_build_yoyo()
+	combo_label = Label.new()
+	combo_label.offset_left = 300.0
+	combo_label.offset_right = 600.0
+	combo_label.offset_top = 10.0
+	combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	$HUD.add_child(combo_label)
 	refresh()
 
 func _process(delta: float) -> void:
 	follow_step = 380 * delta
-	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	move += Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	var move := read_move()
 	if move.x != 0:
 		hero.flip_h = move.x < 0
-	feet += move.limit_length() * Vector2(260,145) * delta
-	if Input.is_key_pressed(KEY_R):
-		reset_wave()
-		feet = Vector2(152,397)
-		hero.flip_h = false
+	feet += move * Vector2(260,145) * delta
+	if reset_pressed():
+		reset_zone()
 	refresh()
 
-	fight(delta, Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J))
+	fight(delta, attack_pressed())
+
+# --- Input: keyboard (WASD / arrows, J / Space, R) and any connected pad
+# (left stick with a radial dead zone, D-pad, south face button A / Cross, Start).
+static func apply_dead_zone(v: Vector2, dead_zone: float) -> Vector2:
+	var length := v.length()
+	if length <= dead_zone:
+		return Vector2.ZERO
+	return v / length * minf((length - dead_zone) / (1.0 - dead_zone), 1.0)
+
+func read_move() -> Vector2:
+	var move := Vector2(
+		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
+		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
+	for pad in Input.get_connected_joypads():
+		move += apply_dead_zone(Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y)), STICK_DEAD_ZONE)
+		move += Vector2(
+			int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_LEFT)),
+			int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_DOWN)) - int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_UP)))
+	return move.limit_length()
+
+func attack_pressed() -> bool:
+	if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J):
+		return true
+	for pad in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A):
+			return true
+	return false
+
+func reset_pressed() -> bool:
+	if Input.is_key_pressed(KEY_R):
+		return true
+	for pad in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(pad, JOY_BUTTON_START):
+			return true
+	return false
+
+# Full restart used by R / Start and by zero health.
+func reset_zone() -> void:
+	reset_wave()
+	feet = Vector2(152,397)
+	hero.flip_h = false
+	place_yoyo()
 
 func refresh() -> void:
 	if wave_active and enemies.is_empty():
@@ -94,6 +139,35 @@ var cooldown := 0.0
 var hurt := 0.0
 var yoyo_string: Line2D
 var yoyo_disc: Polygon2D
+var combo_label: Label
+
+# --- Yo-yo combo tuning. Index 1..3 is the combo stage; index 0 is unused.
+const SWING_TIME := 0.29      # stages 1 and 2 (the original swing length)
+const FINISH_TIME := 0.36     # stage 3 finisher winds out a little longer
+const PEAK_AT := 0.17         # cooldown value at which the yo-yo is fully out
+const CHAIN_WINDOW := 0.85    # chain expires this long after the last connected hit (< 1 s)
+const BUFFER_TIME := 0.3      # a tap during a swing is remembered this long
+const KNOCKBACK := [0.0, 16.0, 16.0, 46.0]   # px pushed in the throw direction
+const KNOCK_TIME := [0.0, 0.14, 0.14, 0.22]  # knockback is spread over this time
+const HITSTUN := [0.0, 0.36, 0.36, 0.6]
+const FLINCH_TIME := [0.0, 0.3, 0.3, 0.5]
+const FLASH_COLOR := [Color.WHITE, Color.ORANGE_RED, Color(1.0, 0.35, 0.6), Color(1.0, 0.95, 0.3)]
+const YOYO_COLOR := [Color(0.1, 0.08, 0.12), Color(0.1, 0.08, 0.12), Color(0.12, 0.2, 0.55), Color(1.0, 0.8, 0.2)]
+const HURT_TIME := 0.88       # total invulnerability after the player is hit
+const STAGGER_TIME := 0.24    # first part of HURT_TIME: recoil, no attacking
+const STICK_DEAD_ZONE := 0.25
+
+# combo_step: 0 idle, 1..3 = stage of the last connected strike. Misses never raise it.
+var combo_step := 0
+var combo_timer := 0.0
+var swing_stage := 0          # stage of the swing in flight, 0 when none
+var swing_len := SWING_TIME
+var swing_id := 0
+var swing_hits := 0
+var swing_open := false       # the swing can still connect (yo-yo travelling out)
+var attack_held := false
+var attack_buffer := 0.0
+var hurt_dir := 0.0
 
 func _build_yoyo() -> void:
 	yoyo_string = Line2D.new()
@@ -111,10 +185,10 @@ func _build_yoyo() -> void:
 	actor.add_child(yoyo_disc)
 
 func yoyo_reach() -> float:
-	if cooldown > 0.17:
-		return lerpf(24.0, 92.0, clampf((0.29 - cooldown) / 0.12, 0.0, 1.0))
+	if cooldown > PEAK_AT:
+		return lerpf(24.0, 92.0, clampf((swing_len - cooldown) / (swing_len - PEAK_AT), 0.0, 1.0))
 	if cooldown > 0.0:
-		return lerpf(92.0, 24.0, clampf((0.17 - cooldown) / 0.17, 0.0, 1.0))
+		return lerpf(92.0, 24.0, clampf((PEAK_AT - cooldown) / PEAK_AT, 0.0, 1.0))
 	return 24.0
 
 func hand_point() -> Vector2:
@@ -132,6 +206,10 @@ func place_yoyo() -> void:
 	var tip := hand + Vector2(facing * 84.0 * thrown, 0.0)
 	yoyo_string.points = PackedVector2Array([hand, tip])
 	yoyo_disc.position = tip
+	var stage := swing_stage if cooldown > 0.0 else 0
+	yoyo_disc.color = YOYO_COLOR[stage]
+	yoyo_disc.scale = Vector2.ONE * (1.6 if stage == 3 else 1.0)
+	yoyo_string.width = 3.0 if stage == 3 else 2.0
 
 func reset_wave() -> void:
 	for e in enemies:
@@ -148,6 +226,21 @@ func reset_wave() -> void:
 	hp = 6
 	cooldown = 0
 	hurt = 0
+	combo_step = 0
+	combo_timer = 0.0
+	swing_stage = 0
+	swing_len = SWING_TIME
+	swing_id = 0
+	swing_hits = 0
+	swing_open = false
+	attack_held = false
+	attack_buffer = 0.0
+	hurt_dir = 0.0
+	hero.position = Vector2(0, -52)
+	hero.rotation = 0.0
+	hero.modulate = Color.WHITE
+	place_yoyo()
+	update_combo_hud()
 
 func lane_y(_x: float, lane: int) -> float:
 	# Same three lanes across the zone, including the left stretch.
@@ -173,6 +266,13 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 	e.set_meta("delay", 0.0)
 	e.set_meta("tough", tough)
 	e.set_meta("lane", lane)
+	e.set_meta("hit_swing", -1)
+	e.set_meta("kb", 0.0)
+	e.set_meta("kb_rate", 0.0)
+	e.set_meta("kb_dir", 0.0)
+	e.set_meta("flinch", 0.0)
+	e.set_meta("flinch_max", 1.0)
+	e.set_meta("hit_stage", 0)
 	var base := Color(1.0, 0.55, 0.42) if tough else Color.WHITE
 	e.set_meta("base", base)
 	e.modulate = base
@@ -227,14 +327,36 @@ func note_kill(tough: bool) -> void:
 		spawn_specials()
 
 func fight(dt: float, attack: bool) -> void:
-	cooldown -= dt
-	hurt -= dt
-	var strike := attack and cooldown <= 0
-	if strike:
-		cooldown = 0.29
+	cooldown = maxf(cooldown - dt, 0.0)
+	hurt = maxf(hurt - dt, 0.0)
+	attack_buffer = maxf(attack_buffer - dt, 0.0)
+	combo_timer = maxf(combo_timer - dt, 0.0)
+	var staggered := hurt > HURT_TIME - STAGGER_TIME
+	var tapped := attack and not attack_held
+	attack_held = attack
+	if tapped and not staggered:
+		attack_buffer = BUFFER_TIME
+	# The hit window closes when the yo-yo is fully out. A swing that hit nothing breaks the chain.
+	if swing_open and cooldown <= PEAK_AT:
+		swing_open = false
+		if swing_hits == 0:
+			combo_step = 0
+			combo_timer = 0.0
+	if cooldown <= 0.0:
+		swing_stage = 0
+	if combo_step > 0 and combo_timer <= 0.0 and not swing_open:
+		combo_step = 0
+	# Holding attack chains; a tap (even slightly early) is buffered until the swing ends.
+	if cooldown <= 0.0 and not staggered and (attack or attack_buffer > 0.0):
+		attack_buffer = 0.0
+		swing_id += 1
+		swing_stage = combo_step % 3 + 1
+		swing_len = FINISH_TIME if swing_stage == 3 else SWING_TIME
+		cooldown = swing_len
+		swing_hits = 0
+		swing_open = true
 	var facing := -1 if hero.flip_h else 1
-	hero.position.x = facing * 15 if cooldown > 0.17 else 0
-	hero.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+	_pose_hero(facing, staggered)
 	var push_min := 54.0
 	var push_max := 2186.0
 	if wave_active:
@@ -245,38 +367,120 @@ func fight(dt: float, attack: bool) -> void:
 		var side := 1 if gap.x >= 0 else -1
 		e.flip_h = side < 0
 		var delay: float = e.get_meta("delay") - dt
-		var base: Color = e.get_meta("base")
-		e.modulate = base
+		var kb: float = e.get_meta("kb")
+		var kb_rate: float = e.get_meta("kb_rate")
+		var flinch: float = maxf(e.get_meta("flinch") - dt, 0.0)
 		e.offset.x = 0
-		if strike and absf(gap.y)<30 and gap.x*facing >= -10 and gap.x*facing<99:
+		e.rotation = 0.0
+		# Same target window as before: same lane (|dy| < 30), in front, within 99 px.
+		if swing_open and e.get_meta("hit_swing") != swing_id and absf(gap.y)<30 and gap.x*facing >= -10 and gap.x*facing<99:
+			e.set_meta("hit_swing", swing_id)
+			swing_hits += 1
+			if swing_hits == 1:
+				combo_step = swing_stage
+				combo_timer = CHAIN_WINDOW
 			var life: int = e.get_meta("life") - 1
-			if life == 0:
+			if life <= 0:
 				var was_tough: bool = e.get_meta("tough")
 				enemies.erase(e)
 				e.queue_free()
 				note_kill(was_tough)
 				continue
 			e.set_meta("life",life)
-			e.position.x = clampf(e.position.x+side*26, push_min, push_max)
-			delay = 0.23
-			e.modulate = Color.ORANGE_RED
+			kb = facing * KNOCKBACK[swing_stage]
+			kb_rate = absf(kb) / KNOCK_TIME[swing_stage]
+			e.set_meta("kb_dir", float(facing))
+			e.set_meta("hit_stage", swing_stage)
+			delay = HITSTUN[swing_stage]
+			flinch = FLINCH_TIME[swing_stage]
+			e.set_meta("flinch_max", flinch)
 		elif delay <= 0:
 			e.position = e.position.move_toward(feet+Vector2(side*56,0),dt*94)
 			if absf(gap.x)<64 and absf(gap.y)<18 and hurt<=0:
 				hp -= 1
-				hurt = 0.88
+				hurt = HURT_TIME
+				hurt_dir = -float(side)
 				delay = 1.05
+				_interrupt_combo()
 				if hp <= 0:
-					reset_wave()
-					feet = Vector2(152,397)
+					reset_zone()
 					refresh()
 					return
+				_pose_hero(facing, true)
 		elif delay > 0.88:
 			e.offset.x = -side*14
+		# Knockback travels over KNOCK_TIME instead of snapping, inside the encounter bounds.
+		if kb != 0.0:
+			var step: float = signf(kb) * minf(absf(kb), kb_rate * dt)
+			e.position.x = clampf(e.position.x + step, push_min, push_max)
+			kb -= step
+			if absf(kb) < 0.001:
+				kb = 0.0
+		_pose_thug(e, flinch)
 		e.position.y = lane_y(e.position.x, e.get_meta("lane"))
 		e.set_meta("delay",delay)
+		e.set_meta("kb", kb)
+		e.set_meta("kb_rate", kb_rate)
+		e.set_meta("flinch", flinch)
 	separate_thugs()
 	place_yoyo()
+	update_combo_hud()
+
+func _interrupt_combo() -> void:
+	cooldown = 0.0
+	swing_open = false
+	swing_stage = 0
+	swing_hits = 0
+	combo_step = 0
+	combo_timer = 0.0
+	attack_buffer = 0.0
+
+func _pose_hero(facing: int, staggered: bool) -> void:
+	hero.position = Vector2(0, -52)
+	hero.rotation = 0.0
+	hero.modulate = Color.WHITE
+	if staggered:
+		# Recoil away from the thug that landed the hit.
+		hero.position.x = hurt_dir * 12.0
+		hero.rotation = hurt_dir * 0.14
+		hero.modulate = Color.SALMON
+	elif hurt > 0.0:
+		# Invulnerable: blink until hurt runs out, then back to normal.
+		hero.modulate = Color(1, 1, 1, 0.4 if fmod(hurt, 0.12) < 0.06 else 1.0)
+	if not staggered and swing_stage > 0 and cooldown > PEAK_AT:
+		hero.position.x = facing * (24.0 if swing_stage == 3 else 15.0)
+		if swing_stage == 3:
+			hero.rotation = facing * 0.08
+
+func _pose_thug(e: Sprite2D, flinch: float) -> void:
+	var base: Color = e.get_meta("base")
+	if flinch <= 0.0:
+		e.modulate = base
+		return
+	var t: float = flinch / float(e.get_meta("flinch_max"))
+	var stage: int = e.get_meta("hit_stage")
+	var dir: float = e.get_meta("kb_dir")
+	# Flash toward the hit colour (blinking for the finisher) and lean away from the yo-yo.
+	var glow := t
+	if stage == 3 and fmod(flinch, 0.1) < 0.05:
+		glow = 1.0
+	e.modulate = base.lerp(FLASH_COLOR[stage], glow)
+	e.offset.x += dir * (12.0 if stage == 3 else 7.0) * t
+	e.rotation = dir * (0.3 if stage == 3 else 0.14) * t
+
+func update_combo_hud() -> void:
+	if combo_label == null:
+		return
+	match combo_step:
+		1:
+			combo_label.text = "HIT 1   [ 1 - . - . ]"
+		2:
+			combo_label.text = "HIT 2   [ 1 - 2 - . ]"
+		3:
+			combo_label.text = "FINISHER!   [ 1 - 2 - 3 ]"
+		_:
+			combo_label.text = ""
+	combo_label.add_theme_color_override("font_color", FLASH_COLOR[combo_step] if combo_step > 0 else Color.WHITE)
 
 func separate_thugs() -> void:
 	for i in enemies.size():
