@@ -4,5 +4,5 @@ On 2026-12-16 the owner said the remote Zone 1 build is the current model and to
 
 - `zone1/` is the playable game. Do not replace it with the earlier root slice.
 - Keep its sprites, street, four waves, lanes, and reinforcements.
-- The attack on that build is the yo-yo. At rest the disc sits in the pale fist on `street/panda.png`. The throw starts from that hand. The old hit window is unchanged, so the wave checks still apply.
+- Enter2Credits uses the owner's 12-pose yo-yo throw in `street/panda_throw.png`. The first pose doubles as the ready stance. The hand, cord and disc share a single sprite. Only the length of the extended cord is fitted to the existing attack range. The original `street/panda.png` is preserved, and combat timing and wave rules are unchanged.
 - Zone 2 is still not included. Clearing Zone 1 still emits `zone_two_requested`.

@@ -33,10 +33,13 @@ func _ready() -> void:
 		shadow.polygon = shadow.polygon + PackedVector2Array([Vector2.from_angle(TAU*i/24)*Vector2(38,6)])
 	shadow.color = Color(0.025,0.02,0.08,0.58)
 	actor.add_child(shadow)
-	hero.texture = preload("street/panda.png")
+	# One centered cell contains the fighter, cord and disc, all mirrored together.
+	hero.texture = preload("street/panda_throw.png")
+	hero.hframes = 3
+	hero.vframes = 4
+	hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hero.position.y = -52
 	actor.add_child(hero)
-	_build_yoyo()
 	refresh()
 
 func _process(delta: float) -> void:
@@ -50,6 +53,8 @@ func _process(delta: float) -> void:
 		reset_wave()
 		feet = Vector2(152,397)
 		hero.flip_h = false
+		refresh()
+		return
 	refresh()
 
 	fight(delta, Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J))
@@ -75,7 +80,6 @@ func refresh() -> void:
 		left = move_toward($Camera.position.x-480,left,ceilf(follow_step))
 	$Camera.position.x = left+480
 	$Street.set_view(left)
-	place_yoyo()
 	if wave_active:
 		$HUD/Status.text = "HP %d    /    WAVE %d    /    THUGS %d     •     J  YO-YO" % [hp, wave_index+1, enemies.size()]
 	elif wave_index >= waves.size():
@@ -92,46 +96,20 @@ var reached := false
 var hp := 6
 var cooldown := 0.0
 var hurt := 0.0
-var yoyo_string: Line2D
-var yoyo_disc: Polygon2D
 
-func _build_yoyo() -> void:
-	yoyo_string = Line2D.new()
-	yoyo_string.width = 2.0
-	yoyo_string.default_color = Color(0.96, 0.91, 0.82)
-	yoyo_string.z_index = 8
-	actor.add_child(yoyo_string)
-	yoyo_disc = Polygon2D.new()
-	var points := PackedVector2Array()
-	for i in 12:
-		points.append(Vector2.from_angle(TAU * float(i) / 12.0) * 6.0)
-	yoyo_disc.polygon = points
-	yoyo_disc.color = Color(0.1, 0.08, 0.12)
-	yoyo_disc.z_index = 9
-	actor.add_child(yoyo_disc)
+# Play one throw on the existing attack clock. Frame 7 is full extension.
+const THROW_DURATION := 0.29
+const RETURN_DURATION := 0.17
 
-func yoyo_reach() -> float:
-	if cooldown > 0.17:
-		return lerpf(24.0, 92.0, clampf((0.29 - cooldown) / 0.12, 0.0, 1.0))
-	if cooldown > 0.0:
-		return lerpf(92.0, 24.0, clampf((0.17 - cooldown) / 0.17, 0.0, 1.0))
-	return 24.0
-
-func hand_point() -> Vector2:
-	var facing := -1.0 if hero.flip_h else 1.0
-	# panda.png fist is left of the sprite center, about (22, 64) in the 108px image.
-	# flip_h mirrors that fist, so multiply x by facing.
-	return hero.position + Vector2(-32.0 * facing, 10.0)
-
-func place_yoyo() -> void:
-	if yoyo_disc == null:
-		return
-	var facing := -1.0 if hero.flip_h else 1.0
-	var hand := hand_point()
-	var thrown := clampf((yoyo_reach() - 24.0) / 68.0, 0.0, 1.0)
-	var tip := hand + Vector2(facing * 84.0 * thrown, 0.0)
-	yoyo_string.points = PackedVector2Array([hand, tip])
-	yoyo_disc.position = tip
+func update_throw_pose() -> void:
+	if cooldown <= 0.0:
+		hero.frame = 0
+	elif cooldown > RETURN_DURATION:
+		var outward := (THROW_DURATION - cooldown) / (THROW_DURATION - RETURN_DURATION)
+		hero.frame = clampi(floori(6.0 * outward), 0, 5)
+	else:
+		var returning := 1.0 - cooldown / RETURN_DURATION
+		hero.frame = 6 + clampi(floori(6.0 * returning), 0, 5)
 
 func reset_wave() -> void:
 	for e in enemies:
@@ -148,6 +126,8 @@ func reset_wave() -> void:
 	hp = 6
 	cooldown = 0
 	hurt = 0
+	hero.modulate = Color.WHITE
+	update_throw_pose()
 
 func lane_y(_x: float, lane: int) -> float:
 	# Same three lanes across the zone, including the left stretch.
@@ -231,9 +211,9 @@ func fight(dt: float, attack: bool) -> void:
 	hurt -= dt
 	var strike := attack and cooldown <= 0
 	if strike:
-		cooldown = 0.29
+		cooldown = THROW_DURATION
 	var facing := -1 if hero.flip_h else 1
-	hero.position.x = facing * 15 if cooldown > 0.17 else 0
+	update_throw_pose()
 	hero.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	var push_min := 54.0
 	var push_max := 2186.0
@@ -276,7 +256,6 @@ func fight(dt: float, attack: bool) -> void:
 		e.position.y = lane_y(e.position.x, e.get_meta("lane"))
 		e.set_meta("delay",delay)
 	separate_thugs()
-	place_yoyo()
 
 func separate_thugs() -> void:
 	for i in enemies.size():

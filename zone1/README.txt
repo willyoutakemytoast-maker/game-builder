@@ -3,7 +3,10 @@ Import project.godot in Godot 4 and press F5. Move with arrows or WASD.
 Face a thug and hold Space or J to throw the yo-yo. R resets. Zero health restarts the zone.
 Four waves lock scrolling until each group is cleared: 3 thugs by the cafe, 2 after the fire escape, 3 by the tattoo shop (one tougher, tinted red), then 4 by the bookstore and garage (one tougher). Continue right for zone_two_requested.
 Connect this signal to your next scene loader. Zone 2 is not included.
-Static sprites use simple lunges to demonstrate combat.
+Enter2Credits uses street/panda_throw.png (3 columns, 4 rows; cells 256 x 112).
+The first pose is also the ready stance. Fighter, string and disc mirror together.
+One 0.29 s throw plays per attack. Maximum extension starts at 0.12 s.
+Run godot --headless -s throw_check.gd for both directions, repeat, damage and resets.
 
 Copy street/ into a Godot 4 project for the background only. Instance street.tscn
 at the world origin. Call set_view(camera_left) with a left edge from 0 to 1280,
