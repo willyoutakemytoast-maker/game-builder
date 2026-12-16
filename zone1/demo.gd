@@ -36,6 +36,7 @@ func _ready() -> void:
 	hero.texture = preload("street/panda.png")
 	hero.position.y = -52
 	actor.add_child(hero)
+	_build_yoyo()
 	refresh()
 
 func _process(delta: float) -> void:
@@ -74,8 +75,9 @@ func refresh() -> void:
 		left = move_toward($Camera.position.x-480,left,ceilf(follow_step))
 	$Camera.position.x = left+480
 	$Street.set_view(left)
+	place_yoyo()
 	if wave_active:
-		$HUD/Status.text = "HP %d    /    WAVE %d    /    THUGS %d     •     SPACE  ATTACK" % [hp, wave_index+1, enemies.size()]
+		$HUD/Status.text = "HP %d    /    WAVE %d    /    THUGS %d     •     J  YO-YO" % [hp, wave_index+1, enemies.size()]
 	elif wave_index >= waves.size():
 		$HUD/Status.text = "CLEAR   /   ZONE 02   >"
 		if feet.x >= 2180 and not reached:
@@ -90,6 +92,40 @@ var reached := false
 var hp := 6
 var cooldown := 0.0
 var hurt := 0.0
+var yoyo_string: Line2D
+var yoyo_disc: Polygon2D
+
+func _build_yoyo() -> void:
+	yoyo_string = Line2D.new()
+	yoyo_string.width = 2.0
+	yoyo_string.default_color = Color(0.96, 0.91, 0.82)
+	yoyo_string.z_index = 8
+	actor.add_child(yoyo_string)
+	yoyo_disc = Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in 12:
+		points.append(Vector2.from_angle(TAU * float(i) / 12.0) * 8.0)
+	yoyo_disc.polygon = points
+	yoyo_disc.color = Color(0.1, 0.08, 0.12)
+	yoyo_disc.z_index = 9
+	actor.add_child(yoyo_disc)
+
+func yoyo_reach() -> float:
+	if cooldown > 0.17:
+		return lerpf(24.0, 92.0, clampf((0.29 - cooldown) / 0.12, 0.0, 1.0))
+	if cooldown > 0.0:
+		return lerpf(92.0, 24.0, clampf((0.17 - cooldown) / 0.17, 0.0, 1.0))
+	return 24.0
+
+func place_yoyo() -> void:
+	if yoyo_disc == null:
+		return
+	var facing := -1.0 if hero.flip_h else 1.0
+	var reach := yoyo_reach()
+	var hand := Vector2(facing * 30.0, -44.0)
+	var tip := Vector2(facing * reach, -40.0)
+	yoyo_string.points = PackedVector2Array([hand, tip])
+	yoyo_disc.position = tip
 
 func reset_wave() -> void:
 	for e in enemies:
@@ -234,6 +270,7 @@ func fight(dt: float, attack: bool) -> void:
 		e.position.y = lane_y(e.position.x, e.get_meta("lane"))
 		e.set_meta("delay",delay)
 	separate_thugs()
+	place_yoyo()
 
 func separate_thugs() -> void:
 	for i in enemies.size():

@@ -34,6 +34,11 @@ func fight_until_clear(demo) -> int:
 func check() -> void:
 	var demo = load("res://demo.tscn").instantiate()
 	root.add_child(demo)
+	demo.cooldown = 0.17
+	assert(absf(demo.yoyo_reach() - 92.0) < 1.0)
+	demo.cooldown = 0.0
+	assert(absf(demo.yoyo_reach() - 24.0) < 1.0)
+	assert(demo.yoyo_disc != null)
 	var s = demo.get_node("Street")
 	var expected := [3, 2, 3, 4]
 	var triggers := [360.0, 980.0, 1450.0, 1880.0]
