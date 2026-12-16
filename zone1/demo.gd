@@ -158,23 +158,10 @@ func reset_wave() -> void:
 	update_throw_pose()
 
 func defeat() -> void:
-	if not wave_active:
-		reset_wave()
-		feet = Vector2(152, 397)
-		hero.flip_h = false
-		return
-	var wave := wave_index
-	for e in enemies:
-		e.queue_free()
-	enemies.clear()
-	wave_index = wave
 	hp = 6
-	cooldown = 0
-	hurt = 0
+	hurt = 1.25
 	hero.modulate = Color.WHITE
-	walk_travel = 0.0
 	update_throw_pose()
-	start_wave()
 
 func lane_y(_x: float, lane: int) -> float:
 	# Same three lanes across the zone, including the left stretch.

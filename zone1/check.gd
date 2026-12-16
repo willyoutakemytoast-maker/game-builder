@@ -117,6 +117,7 @@ func check() -> void:
 	demo.refresh()
 	assert(demo.wave_index == 1 and demo.wave_active and demo.enemies.size() == 2)
 	var stayed_at: float = demo.feet.x
+	var thugs_before: int = demo.enemies.size()
 	demo.hp = 1
 	demo.hurt = 0.0
 	demo.add_thug(demo.feet.x + 30.0, 0, 3, false)
@@ -124,7 +125,7 @@ func check() -> void:
 	assert(demo.wave_index == 1)
 	assert(demo.hp == 6)
 	assert(demo.feet.x == stayed_at)
-	assert(demo.wave_active and demo.wave_kills == 0 and demo.enemies.size() == 2)
-	print("Defeat restarts wave 2 in place")
+	assert(demo.wave_active and demo.wave_kills == 0 and demo.enemies.size() == thugs_before + 1)
+	print("Defeat refills health without restarting wave 2")
 	print("Street and reinforcement checks passed")
 	quit()

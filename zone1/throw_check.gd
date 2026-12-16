@@ -81,6 +81,6 @@ func run() -> void:
 	game.feet = Vector2(240,384)
 	game.add_thug(184,0,6,true)
 	game.fight(DT,true)
-	expect(game.hp == 6 and hero.frame == 0 and game.enemies.is_empty(), "death restores ready")
+	expect(game.hp == 6 and hero.frame == 0 and game.enemies.size() == 1 and game.feet == Vector2(240, 384), "defeat refills health without clearing the fight")
 	print("THROW_OK" if not failures else "THROW_FAIL")
 	quit(0 if not failures else 1)
