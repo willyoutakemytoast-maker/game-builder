@@ -110,5 +110,21 @@ func check() -> void:
 			assert(layer.position.x <= left and layer.position.x + layer.texture.get_width() >= left + 960)
 		assert(demo.feet.y <= 520)
 	assert(demo.reached)
+	demo.wave_index = 1
+	demo.wave_active = false
+	demo.feet = Vector2(980, 394)
+	demo.hero.flip_h = false
+	demo.refresh()
+	assert(demo.wave_index == 1 and demo.wave_active and demo.enemies.size() == 2)
+	var stayed_at: float = demo.feet.x
+	demo.hp = 1
+	demo.hurt = 0.0
+	demo.add_thug(demo.feet.x + 30.0, 0, 3, false)
+	demo.fight(1.0 / 60.0, false)
+	assert(demo.wave_index == 1)
+	assert(demo.hp == 6)
+	assert(demo.feet.x == stayed_at)
+	assert(demo.wave_active and demo.wave_kills == 0 and demo.enemies.size() == 2)
+	print("Defeat restarts wave 2 in place")
 	print("Street and reinforcement checks passed")
 	quit()

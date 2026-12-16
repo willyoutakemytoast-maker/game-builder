@@ -1,6 +1,6 @@
 ENTER2CREDITS / ZONE 01
 Import project.godot in Godot 4 and press F5. Move with arrows or WASD.
-Face a thug and hold Space or J to throw the yo-yo. R resets. Zero health restarts the zone.
+Face a thug and hold Space or J to throw the yo-yo. R restarts the zone. Losing all health restarts only the current wave.
 Four waves lock scrolling until each group is cleared: 3 thugs by the cafe, 2 after the fire escape, 3 by the tattoo shop (one tougher, tinted red), then 4 by the bookstore and garage (one tougher). Continue right for zone_two_requested.
 Connect this signal to your next scene loader. Zone 2 is not included.
 Enter2Credits uses street/panda_throw.png (3 columns, 4 rows; cells 256 x 112).
