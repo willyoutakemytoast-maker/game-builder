@@ -104,7 +104,7 @@ func _build_yoyo() -> void:
 	yoyo_disc = Polygon2D.new()
 	var points := PackedVector2Array()
 	for i in 12:
-		points.append(Vector2.from_angle(TAU * float(i) / 12.0) * 8.0)
+		points.append(Vector2.from_angle(TAU * float(i) / 12.0) * 6.0)
 	yoyo_disc.polygon = points
 	yoyo_disc.color = Color(0.1, 0.08, 0.12)
 	yoyo_disc.z_index = 9
@@ -117,13 +117,19 @@ func yoyo_reach() -> float:
 		return lerpf(92.0, 24.0, clampf((0.17 - cooldown) / 0.17, 0.0, 1.0))
 	return 24.0
 
+func hand_point() -> Vector2:
+	var facing := -1.0 if hero.flip_h else 1.0
+	# panda.png fist is left of the sprite center, about (22, 64) in the 108px image.
+	# flip_h mirrors that fist, so multiply x by facing.
+	return hero.position + Vector2(-32.0 * facing, 10.0)
+
 func place_yoyo() -> void:
 	if yoyo_disc == null:
 		return
 	var facing := -1.0 if hero.flip_h else 1.0
-	var reach := yoyo_reach()
-	var hand := Vector2(facing * 30.0, -44.0)
-	var tip := Vector2(facing * reach, -40.0)
+	var hand := hand_point()
+	var thrown := clampf((yoyo_reach() - 24.0) / 68.0, 0.0, 1.0)
+	var tip := hand + Vector2(facing * 84.0 * thrown, 0.0)
 	yoyo_string.points = PackedVector2Array([hand, tip])
 	yoyo_disc.position = tip
 

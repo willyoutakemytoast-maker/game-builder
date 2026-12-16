@@ -38,6 +38,8 @@ func check() -> void:
 	assert(absf(demo.yoyo_reach() - 92.0) < 1.0)
 	demo.cooldown = 0.0
 	assert(absf(demo.yoyo_reach() - 24.0) < 1.0)
+	demo.place_yoyo()
+	assert(demo.yoyo_disc.position.distance_to(demo.hand_point()) < 1.0)
 	assert(demo.yoyo_disc != null)
 	var s = demo.get_node("Street")
 	var expected := [3, 2, 3, 4]
