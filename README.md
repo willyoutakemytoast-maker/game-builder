@@ -2,9 +2,18 @@
 
 Game project with Grok and Hermes.
 
-The playable slice is a Godot 4.8 project. Open this folder in Godot and press F5.
+## Zone 1
 
-- Move: WASD or arrow keys. Up and down stay on the street lane.
-- Yo-yo: J, or the gamepad A button.
+The current playable build is Zone 1. Open the `zone1` folder in Godot 4 and press F5.
 
-Enter2Credits is a placeholder. The street has no enemies and no club entrance yet.
+- Move: WASD or arrow keys. Left and right both work, and the character turns to face the way they move.
+- Attack: hold Space or J.
+- Reset: R.
+
+Zone 1 has four enemy waves. Thugs walk in from off screen and take the next lane in turn. In wave 4, after the special thug dies, three new special thugs come in on random lanes.
+
+Details are in `zone1/README.txt`.
+
+## Earlier slice
+
+The first accepted slice is still at the repository root. Open this folder in Godot and press F5 to play `scenes/street.tscn`. That slice is a placeholder Enter2Credits who walks the lane and throws the yo-yo once.
