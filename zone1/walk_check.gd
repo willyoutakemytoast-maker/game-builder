@@ -1,0 +1,88 @@
+extends SceneTree
+# Walk sheet while moving. Throw sheet while attacking or standing.
+const DT := 1.0 / 60.0
+var game
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func expect(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL: ", label)
+
+func key(code: Key, down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+func walking() -> bool:
+	return game.hero.hframes == 4 and game.hero.vframes == 2
+
+func changes_until(count: int) -> Array:
+	var seen: Array = []
+	for _i in 160:
+		game._process(DT)
+		if seen.is_empty() or seen.back() != game.hero.frame:
+			seen.append(game.hero.frame)
+		if seen.size() == count:
+			return seen
+	return seen
+
+func run() -> void:
+	game = load("res://demo.tscn").instantiate()
+	root.add_child(game)
+	game.set_process(false)
+	expect(game.hero.hframes * game.hero.vframes == 12 and game.hero.frame == 0, "idle ready pose")
+	key(KEY_RIGHT, true)
+	var right := changes_until(9)
+	expect(right == [0, 1, 2, 3, 4, 5, 6, 7, 0], "right cycle got %s" % [right])
+	expect(walking() and not game.hero.flip_h, "right-facing walk sheet")
+	key(KEY_RIGHT, false)
+	game._process(DT)
+	expect(game.hero.hframes * game.hero.vframes == 12 and game.hero.frame == 0 and not game.hero.flip_h, "stop returns to ready")
+	key(KEY_LEFT, true)
+	var left := changes_until(9)
+	key(KEY_LEFT, false)
+	expect(left == [0, 1, 2, 3, 4, 5, 6, 7, 0], "left cycle got %s" % [left])
+	game._process(DT)
+	expect(game.hero.flip_h, "standing still does not turn around")
+	var facing: bool = game.hero.flip_h
+	key(KEY_W, true)
+	var climbed := false
+	for _i in 30:
+		var before: int = game.hero.frame
+		game._process(DT)
+		expect(walking() and game.hero.flip_h == facing, "vertical walk keeps facing")
+		climbed = climbed or game.hero.frame != before
+	key(KEY_W, false)
+	expect(climbed, "vertical movement advances the walk")
+	game.reset_wave()
+	game.feet = Vector2(300, 384)
+	game.hero.flip_h = false
+	key(KEY_D, true)
+	game._process(DT)
+	game.add_thug(game.feet.x + 70.0, 0, 6, true)
+	var foe: Sprite2D = game.enemies[0]
+	var origin: Vector2 = game.hero.position
+	key(KEY_J, true)
+	var thrown: Array = []
+	for i in 18:
+		game._process(DT)
+		if i == 0:
+			key(KEY_J, false)
+		if thrown.is_empty() or thrown.back() != game.hero.frame:
+			thrown.append(game.hero.frame)
+		expect(not walking(), "throw replaces the walk")
+		expect(game.hero.position == origin, "walk does not add a lunge")
+	expect(thrown == range(12), "full throw while moving, got %s" % [thrown])
+	expect(foe.get_meta("life") == 5, "one hit during the moving throw")
+	game._process(DT)
+	expect(walking() and not game.hero.flip_h, "walk resumes after the throw")
+	key(KEY_D, false)
+	print("WALK_OK" if not failures else "WALK_FAIL")
+	quit(0 if not failures else 1)

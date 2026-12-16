@@ -5,8 +5,10 @@ Four waves lock scrolling until each group is cleared: 3 thugs by the cafe, 2 af
 Connect this signal to your next scene loader. Zone 2 is not included.
 Enter2Credits uses street/panda_throw.png (3 columns, 4 rows; cells 256 x 112).
 The first pose is also the ready stance. Fighter, string and disc mirror together.
-One 0.29 s throw plays per attack. Maximum extension starts at 0.12 s.
-Run godot --headless -s throw_check.gd for both directions, repeat, damage and resets.
+street/panda_walk.png is the 8-frame walk (4 columns, 2 rows, same cell size).
+It plays only while moving. A throw or a full stop returns to the ready pose.
+The supplied walk has no yo-yo. One 0.29 s throw plays per attack. Maximum extension starts at 0.12 s.
+Run godot --headless -s throw_check.gd and godot --headless -s walk_check.gd.
 
 Copy street/ into a Godot 4 project for the background only. Instance street.tscn
 at the world origin. Call set_view(camera_left) with a left edge from 0 to 1280,

@@ -34,7 +34,7 @@ func _ready() -> void:
 	shadow.color = Color(0.025,0.02,0.08,0.58)
 	actor.add_child(shadow)
 	# One centered cell contains the fighter, cord and disc, all mirrored together.
-	hero.texture = preload("street/panda_throw.png")
+	hero.texture = THROW_SHEET
 	hero.hframes = 3
 	hero.vframes = 4
 	hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -48,7 +48,8 @@ func _process(delta: float) -> void:
 	move += Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	if move.x != 0:
 		hero.flip_h = move.x < 0
-	feet += move.limit_length() * Vector2(260,145) * delta
+	step = move.limit_length() * Vector2(260,145) * delta
+	feet += step
 	if Input.is_key_pressed(KEY_R):
 		reset_wave()
 		feet = Vector2(152,397)
@@ -100,8 +101,22 @@ var hurt := 0.0
 # Play one throw on the existing attack clock. Frame 7 is full extension.
 const THROW_DURATION := 0.29
 const RETURN_DURATION := 0.17
+const THROW_SHEET := preload("street/panda_throw.png")
+const WALK_SHEET := preload("street/panda_walk.png")
+const WALK_STRIDE := 22.0
+var step := Vector2.ZERO
+var walk_travel := 0.0
+
+func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
+	if hero.texture == sheet:
+		return
+	hero.texture = sheet
+	hero.hframes = columns
+	hero.vframes = rows
+	hero.frame = 0
 
 func update_throw_pose() -> void:
+	use_sheet(THROW_SHEET, 3, 4)
 	if cooldown <= 0.0:
 		hero.frame = 0
 	elif cooldown > RETURN_DURATION:
@@ -110,6 +125,18 @@ func update_throw_pose() -> void:
 	else:
 		var returning := 1.0 - cooldown / RETURN_DURATION
 		hero.frame = 6 + clampi(floori(6.0 * returning), 0, 5)
+
+func update_pose() -> void:
+	if cooldown > 0.0:
+		update_throw_pose()
+		return
+	if step.length() <= 0.001:
+		walk_travel = 0.0
+		update_throw_pose()
+		return
+	use_sheet(WALK_SHEET, 4, 2)
+	walk_travel += step.length()
+	hero.frame = int(walk_travel / WALK_STRIDE) % 8
 
 func reset_wave() -> void:
 	for e in enemies:
@@ -127,6 +154,7 @@ func reset_wave() -> void:
 	cooldown = 0
 	hurt = 0
 	hero.modulate = Color.WHITE
+	walk_travel = 0.0
 	update_throw_pose()
 
 func lane_y(_x: float, lane: int) -> float:
@@ -213,7 +241,7 @@ func fight(dt: float, attack: bool) -> void:
 	if strike:
 		cooldown = THROW_DURATION
 	var facing := -1 if hero.flip_h else 1
-	update_throw_pose()
+	update_pose()
 	hero.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	var push_min := 54.0
 	var push_max := 2186.0
