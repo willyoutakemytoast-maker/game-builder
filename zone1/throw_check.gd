@@ -80,7 +80,13 @@ func run() -> void:
 	game.hp = 1
 	game.feet = Vector2(240,384)
 	game.add_thug(184,0,6,true)
+	# The foe behind us winds up before hitting mid-throw.
+	for _i in 12:
+		game.fight(DT, false)
+	expect(game.hp == 1, "no damage before the fist extends")
 	game.fight(DT,true)
+	for _i in 8:
+		game.fight(DT, false)
 	expect(game.hp == 6 and hero.frame == 0 and game.enemies.size() == 1 and game.feet == Vector2(240, 384), "defeat refills health without clearing the fight")
 	print("THROW_OK" if not failures else "THROW_FAIL")
 	quit(0 if not failures else 1)

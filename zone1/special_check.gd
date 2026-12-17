@@ -1,0 +1,91 @@
+extends SceneTree
+# BONK special: nearby burst, three charges per life, yo-yo still one hit.
+const DT := 1.0 / 60.0
+var game
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func expect(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL: ", label)
+
+func run() -> void:
+	game = load("res://demo.tscn").instantiate()
+	root.add_child(game)
+	game.set_process(false)
+	game.reset_wave()
+	game.feet = Vector2(400, 450)
+	game.add_thug(400.0 + 80.0, 1, 6, true)
+	game.add_thug(400.0 - 70.0, 2, 3, false)
+	game.add_thug(400.0 + 400.0, 0, 6, true)
+	var near: Sprite2D = game.enemies[0]
+	var near2: Sprite2D = game.enemies[1]
+	var far: Sprite2D = game.enemies[2]
+	game.fight(DT, false, true)
+	expect(game.special_wind > 0.0, "bonk starts")
+	expect(game.hero.texture == game.BONK_SHEET, "bonk sheet")
+	expect(game.hero.frame == 0, "bonk starts on first cell")
+	var saw_blast := false
+	for _i in 40:
+		game.fight(DT, false, false)
+		if game.hero.frame >= 6:
+			saw_blast = true
+	expect(saw_blast, "plays through BONK blast frames")
+	expect(near.get_meta("life") == 4, "bonk deals 2 to near tough")
+	expect(near2.get_meta("life") == 1, "bonk deals 2 to other lane nearby")
+	expect(far.get_meta("life") == 6, "far thug is out of bonk range")
+	game.reset_wave()
+	game.feet = Vector2(220, 384)
+	game.fight(DT, false, true)
+	expect(game.special_wind <= 0.0, "no wasting BONK between fights")
+	game.feet.x = 360
+	game.refresh()
+	game.fight(DT, false, true)
+	expect(game.special_wind <= 0.0, "holding K into a fight does not fire")
+	for use_number in [1, 2]:
+		game.fight(DT, false)
+		game.fight(DT, false, true)
+		expect(game.special_wind > 0.0, "BONK %d in the same wave" % use_number)
+		for _frame in 60:
+			game.fight(DT, false, true)
+		expect(game.special_wind <= 0.0, "holding K does not fire again")
+	for e in game.enemies:
+		e.queue_free()
+	game.enemies.clear()
+	game.feet.x = 980
+	game.refresh()
+	game.fight(DT, false, true)
+	expect(game.wave_index == 1 and game.special_wind <= 0.0, "held input cannot spend the last slot")
+	game.fight(DT, false)
+	game.fight(DT, false, true)
+	expect(game.special_wind > 0.0, "last charge carries into wave two")
+	for _frame in 180:
+		game.fight(DT, false)
+	game.fight(DT, false, true)
+	expect(game.special_wind <= 0.0, "no fourth use after waiting or changing waves")
+	game.hp = 1
+	game.hurt = 0.0
+	game.add_thug(game.feet.x + 40, 0, 3, false)
+	# Hold K across the wind-up, lethal punch and recovery.
+	for _i in 24:
+		game.fight(DT, false, true)
+	expect(game.hp == 6 and game.wave_index == 1, "lethal hit refills health in the same wave")
+	game.fight(DT, false, true)
+	expect(game.special_wind <= 0.0, "held K cannot spend a charge on respawn")
+	for attempt in range(1, 5):
+		game.fight(DT, false)
+		game.fight(DT, false, true)
+		expect((game.special_wind > 0.0) == (attempt <= 3), "three uses after death: attempt %d" % attempt)
+		for _frame in 48:
+			game.fight(DT, false)
+	game.reset_wave()
+	game.feet = Vector2(400, 384)
+	game.hero.flip_h = false
+	game.add_thug(460.0, 0, 6, true)
+	game.fight(DT, true, false)
+	expect(game.enemies[0].get_meta("life") == 5, "yo-yo still one damage")
+	print("BONK_OK" if not failures else "BONK_FAIL")
+	quit(0 if not failures else 1)

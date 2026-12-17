@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 [ext_resource path="res://demo.gd" type="Script" id="1"]
 [ext_resource path="res://street/street.tscn" type="PackedScene" id="2"]
+[ext_resource path="res://combat_hud.gd" type="Script" id="3"]
 [node name="Demo" type="Node2D"]
 script = ExtResource("1")
 [node name="Street" parent="." instance=ExtResource("2")]
@@ -9,16 +10,8 @@ y_sort_enabled = true
 [node name="Camera" type="Camera2D" parent="."]
 position = Vector2(480,270)
 [node name="HUD" type="CanvasLayer" parent="."]
-[node name="Strip" type="ColorRect" parent="HUD"]
+[node name="Display" type="Control" parent="HUD"]
 offset_right = 960.0
-offset_bottom = 44.0
-color = Color(0.063,0.059,0.125,1)
-[node name="Title" type="Label" parent="HUD"]
-offset_left = 20.0
-offset_top = 10.0
-theme_override_colors/font_color = Color(1,0.8,0.58,1)
-text = "01   /   ENTER2CREDITS"
-[node name="Status" type="Label" parent="HUD"]
-offset_right = 940.0
-offset_top = 10.0
-horizontal_alignment = 2
+offset_bottom = 540.0
+mouse_filter = 2
+script = ExtResource("3")

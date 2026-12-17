@@ -1,5 +1,8 @@
 extends Node2D
 
+# Scale ground travel only. Walk cycles use distance; combat uses real time.
+const WALK_PACE := 0.85
+const PLAYER_SPEED := Vector2(260, 145) * WALK_PACE
 var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
@@ -43,12 +46,14 @@ func _ready() -> void:
 	refresh()
 
 func _process(delta: float) -> void:
+	if $HUD/Display.tuning:
+		return
 	follow_step = 380 * delta
 	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	move += Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	if move.x != 0:
 		hero.flip_h = move.x < 0
-	step = move.limit_length() * Vector2(260,145) * delta
+	step = move.limit_length() * PLAYER_SPEED * delta
 	feet += step
 	if Input.is_key_pressed(KEY_R):
 		reset_wave()
@@ -58,7 +63,14 @@ func _process(delta: float) -> void:
 		return
 	refresh()
 
-	fight(delta, Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J))
+	var yo := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J)
+	var bonk := Input.is_key_pressed(KEY_K)
+	for pad in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A) or Input.is_joy_button_pressed(pad, JOY_BUTTON_X):
+			yo = true
+		if Input.is_joy_button_pressed(pad, JOY_BUTTON_Y):
+			bonk = true
+	fight(delta, yo, bonk)
 
 func refresh() -> void:
 	if wave_active and enemies.is_empty():
@@ -72,6 +84,7 @@ func refresh() -> void:
 	feet.x = clampf(feet.x,54,2186)
 	feet.y = clampf(feet.y,373,520)
 	actor.position = feet.round()
+	apply_depth_scale(actor, feet.y)
 	var left := clampf(actor.position.x-410,0,1280)
 	if wave_active:
 		left = waves[wave_index].camera
@@ -81,28 +94,38 @@ func refresh() -> void:
 		left = move_toward($Camera.position.x-480,left,ceilf(follow_step))
 	$Camera.position.x = left+480
 	$Street.set_view(left)
-	if wave_active:
-		$HUD/Status.text = "HP %d    /    WAVE %d    /    THUGS %d     •     J  YO-YO" % [hp, wave_index+1, enemies.size()]
-	elif wave_index >= waves.size():
-		$HUD/Status.text = "CLEAR   /   ZONE 02   >"
-		if feet.x >= 2180 and not reached:
-			reached = true
-			zone_two_requested.emit()
-	else:
-		$HUD/Status.text = "MOVE   WASD   /   ARROWS                >"
+	if wave_index >= waves.size() and feet.x >= 2180 and not reached:
+		reached = true
+		zone_two_requested.emit()
 
 signal zone_two_requested
-var enemies: Array[Sprite2D] = []
+const Thug := preload("res://thug.gd")
+var enemies: Array[Thug] = []
 var reached := false
-var hp := 6
+const MAX_HP := 6
+# Playtest adjustments last through R, but never change the saved defaults.
+const DEFAULT_DAMAGE := {"yoyo": 1, "bonk": 2, "enemy": 1}
+var damage := DEFAULT_DAMAGE.duplicate()
+var hp := MAX_HP
 var cooldown := 0.0
 var hurt := 0.0
+# The same stock lasts across all waves until the player loses a life.
+const MAX_BONKS := 3
+var bonk_charges := MAX_BONKS
+var bonk_held := false
+var bonk_ready: bool:
+	get: return bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
+var special_wind := 0.0
+var special_hit_done := false
+const SPECIAL_WIND := 0.72
+const SPECIAL_HIT_T := 0.48
 
 # Play one throw on the existing attack clock. Frame 7 is full extension.
 const THROW_DURATION := 0.29
 const RETURN_DURATION := 0.17
 const THROW_SHEET := preload("street/panda_throw.png")
 const WALK_SHEET := preload("street/panda_walk.png")
+const BONK_SHEET := preload("street/panda_bonk.png")
 const WALK_STRIDE := 22.0
 var step := Vector2.ZERO
 var walk_travel := 0.0
@@ -114,6 +137,10 @@ func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
 	hero.hframes = columns
 	hero.vframes = rows
 	hero.frame = 0
+	if sheet == BONK_SHEET:
+		hero.position.y = -60
+	else:
+		hero.position.y = -52
 
 func update_throw_pose() -> void:
 	use_sheet(THROW_SHEET, 3, 4)
@@ -126,7 +153,16 @@ func update_throw_pose() -> void:
 		var returning := 1.0 - cooldown / RETURN_DURATION
 		hero.frame = 6 + clampi(floori(6.0 * returning), 0, 5)
 
+func update_slam_pose() -> void:
+	use_sheet(BONK_SHEET, 3, 4)
+	var t := 1.0 - special_wind / SPECIAL_WIND
+	hero.frame = clampi(floori(t * 12.0), 0, 11)
+
+
 func update_pose() -> void:
+	if special_wind > 0.0:
+		update_slam_pose()
+		return
 	if cooldown > 0.0:
 		update_throw_pose()
 		return
@@ -150,22 +186,36 @@ func reset_wave() -> void:
 	specials_spawned = false
 	next_lane = 0
 	reached = false
-	hp = 6
-	cooldown = 0
-	hurt = 0
-	hero.modulate = Color.WHITE
+	bonk_held = false
 	walk_travel = 0.0
-	update_throw_pose()
+	start_life(0.0)
 
 func defeat() -> void:
-	hp = 6
-	hurt = 1.25
+	# Preserve the fight and held input: require a fresh press after respawn.
+	start_life(1.25)
+
+func start_life(recovery: float) -> void:
+	hp = MAX_HP
+	bonk_charges = MAX_BONKS
+	hurt = recovery
+	cooldown = 0.0
+	special_wind = 0.0
+	special_hit_done = false
 	hero.modulate = Color.WHITE
 	update_throw_pose()
 
 func lane_y(_x: float, lane: int) -> float:
 	# Same three lanes across the zone, including the left stretch.
 	return lerpf(384.0, 510.0, float(lane) / 2.0)
+
+func depth_scale(y: float) -> float:
+	# Smaller than the old 1.0 sprite. Front of the street (bottom) is larger.
+	var t := clampf(inverse_lerp(373.0, 520.0, y), 0.0, 1.0)
+	return lerpf(0.68, 0.86, t)
+
+func apply_depth_scale(node: Node2D, y: float) -> void:
+	var s := depth_scale(y)
+	node.scale = Vector2(s, s)
 
 func take_lane() -> int:
 	var lane := next_lane
@@ -179,19 +229,21 @@ func offscreen_x(from_left: bool, slot: int) -> float:
 	return left + 960.0 + 80.0 + slot * 54.0
 
 func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
-	var e := Sprite2D.new()
-	e.texture = preload("street/thug.png")
-	e.offset.y = -49
+	var e := Thug.new()
+	e.walk_speed *= WALK_PACE
 	e.position = Vector2(x, lane_y(x, lane))
+	e.flip_h = x < feet.x
+	# Offset the initial step so a group doesn't march in lockstep.
+	e.travel = lane * 3 * Thug.STRIDE
 	e.set_meta("life", life)
-	e.set_meta("delay", 0.0)
+	e.set_meta("max_life", life)
 	e.set_meta("tough", tough)
 	e.set_meta("lane", lane)
-	var base := Color(1.0, 0.55, 0.42) if tough else Color.WHITE
-	e.set_meta("base", base)
-	e.modulate = base
+	e.base_tint = Color(1.0, 0.55, 0.42) if tough else Color.WHITE
+	e.modulate = e.base_tint
 	$Actors.add_child(e)
 	enemies.append(e)
+	apply_depth_scale(e, e.position.y)
 
 func start_wave() -> void:
 	wave_active = true
@@ -240,68 +292,90 @@ func note_kill(tough: bool) -> void:
 	elif pattern == "final" and tough and not specials_spawned:
 		spawn_specials()
 
-func fight(dt: float, attack: bool) -> void:
+# Return true if the target was defeated, including overkill from tuned hits.
+func hit_enemy(e: Sprite2D, amount: int) -> bool:
+	var life: int = e.get_meta("life") - amount
+	if life > 0:
+		e.set_meta("life", life)
+		return false
+	enemies.erase(e)
+	e.queue_free()
+	note_kill(e.get_meta("tough"))
+	return true
+
+func bonk_burst(push_min: float, push_max: float) -> void:
+	for e in enemies.duplicate():
+		var gap: Vector2 = e.position - feet
+		if absf(gap.x) > 150.0 or absf(gap.y) > 88.0:
+			continue
+		var side := 1 if gap.x >= 0.0 else -1
+		if hit_enemy(e, damage.bonk):
+			continue
+		e.position.x = clampf(e.position.x + side * 48.0, push_min, push_max)
+		e.stagger(0.34)
+
+
+func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	cooldown -= dt
 	hurt -= dt
-	var strike := attack and cooldown <= 0
+	var pressed := special_press and not bonk_held
+	bonk_held = special_press
+	if special_wind > 0.0:
+		special_wind -= dt
+	if pressed and bonk_ready:
+		bonk_charges -= 1
+		special_wind = SPECIAL_WIND
+		special_hit_done = false
+		cooldown = SPECIAL_WIND
+	var strike := attack and cooldown <= 0.0 and special_wind <= 0.0
 	if strike:
 		cooldown = THROW_DURATION
 	var facing := -1 if hero.flip_h else 1
-	update_pose()
-	hero.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+	if special_wind > 0.0:
+		update_slam_pose()
+		hero.modulate = Color.WHITE
+	else:
+		update_pose()
+		hero.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	var push_min := 54.0
 	var push_max := 2186.0
 	if wave_active:
 		push_min = waves[wave_index].min_x
 		push_max = waves[wave_index].max_x
+	var bonk_t := 1.0 - special_wind / SPECIAL_WIND
+	if special_wind > 0.0 and not special_hit_done and bonk_t >= SPECIAL_HIT_T:
+		special_hit_done = true
+		bonk_burst(push_min, push_max)
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
-		e.flip_h = side < 0
-		var delay: float = e.get_meta("delay") - dt
-		var base: Color = e.get_meta("base")
-		e.modulate = base
-		e.offset.x = 0
-		if strike and absf(gap.y)<30 and gap.x*facing >= -10 and gap.x*facing<99:
-			var life: int = e.get_meta("life") - 1
-			if life == 0:
-				var was_tough: bool = e.get_meta("tough")
-				enemies.erase(e)
-				e.queue_free()
-				note_kill(was_tough)
+		if strike and absf(gap.y) < 30 and gap.x * facing >= -10 and gap.x * facing < 99:
+			if hit_enemy(e, damage.yoyo):
 				continue
-			e.set_meta("life",life)
-			e.position.x = clampf(e.position.x+side*26, push_min, push_max)
-			delay = 0.23
-			e.modulate = Color.ORANGE_RED
-		elif delay <= 0:
-			e.position = e.position.move_toward(feet+Vector2(side*56,0),dt*94)
-			if absf(gap.x)<64 and absf(gap.y)<18 and hurt<=0:
-				hp -= 1
-				hurt = 0.88
-				delay = 1.05
-				if hp <= 0:
-					defeat()
-					refresh()
-					return
-		elif delay > 0.88:
-			e.offset.x = -side*14
-		e.position.y = lane_y(e.position.x, e.get_meta("lane"))
-		e.set_meta("delay",delay)
-	separate_thugs()
+			e.position.x = clampf(e.position.x + side * 26, push_min, push_max)
+			e.stagger(0.23)
+			continue
+		var contact: bool = e.advance(dt, feet, approach_spot(e, side))
+		apply_depth_scale(e, e.position.y)
+		if contact and hurt <= 0.0:
+			hp -= damage.enemy
+			hurt = 0.88
+			if hp <= 0:
+				defeat()
+				refresh()
+				return
 
-func separate_thugs() -> void:
-	for i in enemies.size():
-		for j in range(i + 1, enemies.size()):
-			var a: Sprite2D = enemies[i]
-			var b: Sprite2D = enemies[j]
-			if absf(a.position.y - b.position.y) > 26.0:
-				continue
-			var dx: float = a.position.x - b.position.x
-			if absf(dx) >= 86.0:
-				continue
-			var dir := 1.0 if dx >= 0.0 else -1.0
-			if absf(dx) < 1.0:
-				dir = 1.0 if i % 2 == 0 else -1.0
-			a.position.x += dir * 3.0
-			b.position.x -= dir * 3.0
+# Spawn lanes are entry points, not rails. The front thug on each side
+# closes to punching distance; the others follow in staggered positions.
+func approach_spot(e: Thug, side: int) -> Vector2:
+	var rank := 0
+	for other in enemies:
+		if other == e or (other.position.x < feet.x) != (side < 0):
+			continue
+		var ahead := (e.position.x - other.position.x) * side
+		if ahead > 0.0 or (ahead == 0.0 and other.get_index() < e.get_index()):
+			rank += 1
+	var y := feet.y
+	if rank > 0:
+		y += 36.0 if rank % 2 == 1 else -36.0
+	return Vector2(feet.x + side * (54 + 54 * rank), clampf(y, 373, 520))

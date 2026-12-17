@@ -33,6 +33,27 @@ func changes_until(count: int) -> Array:
 			return seen
 	return seen
 
+func movement_pace() -> void:
+	# Half a second of input, clear of street edges and wave triggers.
+	for fps in [30, 60, 120]:
+		game.reset_wave()
+		game.feet = Vector2(152, 397)
+		game.add_thug(710, 1, 3, false)
+		var foe: Sprite2D = game.enemies[0]
+		var distance := 0.0
+		var start: Vector2 = game.feet
+		for code in [KEY_D, KEY_DOWN]:
+			key(code, true)
+			for _tick in range(fps >> 1):
+				var before := foe.position
+				game._process(1.0 / fps)
+				distance += before.distance_to(foe.position)
+			key(code, false)
+		var moved: Vector2 = game.feet - start
+		print("fps=", fps, " player px/s=", moved * 2.0, " thug px/s=", distance)
+		expect(moved.distance_to(Vector2(110.5, 61.625)) < 0.05, "player pace on both axes")
+		expect(absf(distance - 79.9) < 0.05, "thug pursuit pace")
+
 func run() -> void:
 	game = load("res://demo.tscn").instantiate()
 	root.add_child(game)
@@ -84,5 +105,6 @@ func run() -> void:
 	game._process(DT)
 	expect(walking() and not game.hero.flip_h, "walk resumes after the throw")
 	key(KEY_D, false)
+	movement_pace()
 	print("WALK_OK" if not failures else "WALK_FAIL")
 	quit(0 if not failures else 1)
