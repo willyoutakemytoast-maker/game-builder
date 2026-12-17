@@ -19,7 +19,8 @@ Attacks mirror about the feet at (80, 180); street/panda_throw.png still supplie
 street/panda_walk.png is the 8-frame walk (4 columns, 2 rows, same cell size).
 Walking has no yo-yo. An attack plants the fighter: no stepping or turning until it finishes. Then stop for guard, or keep holding a direction to walk.
 BONK uses street/panda_bonk.png (3 x 4). It cancels queued yo-yo attacks and spends one charge.
-Checks: run godot --headless -s <script> from zone1 for check.gd, walk_check.gd, throw_check.gd, special_check.gd, hud_check.gd, thug_check.gd and yoyo_range_check.gd.
+Support uses E, RT or clicking the Support button after picking up Rosa's portrait on the sidewalk. Panda flicks a silver coin (coin/panda_toss.png + coin/toss.gd); the equipped support triggers at the exact apex (0.60 s, 156 px above feet), and Rosa's 3-second summon, green seal, and persistent green flames (rosa/support.gd) run unchanged.
+Checks: run godot --headless -s <script> from zone1 for check.gd, walk_check.gd, throw_check.gd, special_check.gd, hud_check.gd, thug_check.gd, yoyo_range_check.gd and support_check.gd.
 
 Copy street/ into a Godot 4 project for the background only. Instance street.tscn
 at the world origin. Call set_view(camera_left) with a left edge from 0 to 1280,

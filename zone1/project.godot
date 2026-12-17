@@ -9,3 +9,9 @@ window/stretch/mode="viewport"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+
+[input]
+support_summon={
+"deadzone": 0.55,
+"events": [Object(InputEventKey,"physical_keycode":69),Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0)]
+}

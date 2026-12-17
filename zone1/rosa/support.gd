@@ -1,0 +1,179 @@
+extends Node2D
+const CAST_FPS = 8.0
+const IGNITION = 15.0 / CAST_FPS
+const DURATION = 24.0 / CAST_FPS
+const SYMBOL = preload("arc.png")
+const CAPS = {"miniboss": 0.15, "boss": 0.05}
+const INTERVAL = 0.75
+var host
+var pickup := Sprite2D.new()
+var portrait := Sprite2D.new()
+var hint := Button.new()
+var requested := false
+var rose := Sprite2D.new()
+var seal := Sprite2D.new()
+var clock := 0.0
+var cast := -1.0
+var stored := false
+var previous := false
+var drop := Vector2(268, 396)
+
+func _ready():
+	host = get_parent()
+	pickup.texture = preload("pickup.png")
+	pickup.hframes = 8
+	pickup.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(pickup)
+	portrait.texture = preload("icon32.png")
+	portrait.position = Vector2(26, 66)
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	host.get_node("HUD").add_child(portrait)
+	hint.position = Vector2(48, 48)
+	hint.custom_minimum_size = Vector2(211, 36)
+	hint.focus_mode = Control.FOCUS_NONE
+	hint.pressed.connect(func(): requested = true)
+	hint.modulate = Color("acff68")
+	host.get_node("HUD").add_child(hint)
+	rose.texture = preload("summon.png")
+	rose.hframes = 6
+	rose.vframes = 4
+	rose.offset = Vector2(32, -57)
+	rose.z_index = 3
+	rose.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(rose)
+	seal.texture = SYMBOL
+	seal.hframes = 8
+	seal.flip_h = true
+	seal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rose.add_child(seal)
+	reset()
+
+func can_activate() -> bool:
+	return stored and not host.enemies.is_empty()
+
+func consume_charge() -> void:
+	stored = false
+	portrait.hide()
+	hint.text = "ROSA   •   TOSS"
+
+func begin_cast():
+	hint.text = "ROSA   •   CASTING"
+	cast = 0
+	var cam_x: float = host.get_node("Camera").position.x
+	rose.position = Vector2(clampf(host.feet.x - 175, cam_x - 400, cam_x + 270), clampf(host.feet.y - 12, 374, 504))
+	if host.has_method("apply_depth_scale"):
+		host.apply_depth_scale(rose, rose.position.y)
+	rose.frame = 0
+	seal.hide()
+	rose.show()
+
+func reset():
+	if host != null and host.has_method("cancel_support_toss"):
+		host.cancel_support_toss()
+	elif host != null and host.get("toss") != null:
+		host.toss.cancel()
+	hint.disabled = true
+	requested = false
+	previous = false
+	clock = 0
+	cast = -1
+	stored = false
+	rose.hide()
+	seal.hide()
+	portrait.hide()
+	hint.text = "SUPPORT   •   PICK UP  >"
+	pickup.show()
+	pickup.position = drop - Vector2(0, 160)
+
+func advance(dt: float, pressed: bool):
+	clock += dt
+	pickup.frame = int(clock * 10) % 8
+	pickup.position = drop - Vector2(0, 24 + round(136 * pow(maxf(0, 1 - clock / 0.65), 2)))
+	if pickup.visible and clock >= 0.65 and absf(host.feet.x - drop.x) < 36 and absf(host.feet.y - drop.y) < 34:
+		pickup.hide()
+		portrait.show()
+		stored = true
+		hint.text = "SUPPORT   •   E / RT"
+	if (requested or (pressed and not previous)) and can_activate():
+		host.activate_support()
+	previous = pressed
+	requested = false
+	hint.disabled = not can_activate() or host.toss.elapsed >= 0
+	var pending := cast < 0
+	host.toss.step(dt)
+	if pending and cast == 0:
+		dt = 0
+	if cast >= 0:
+		var old := cast
+		cast += dt
+		rose.frame = mini(23, int(cast * CAST_FPS))
+		seal.visible = rose.frame >= 12 and rose.frame <= 19
+		seal.frame = clampi(rose.frame - 12, 0, 7)
+		seal.position = Vector2(48, -82) if rose.frame != 19 else Vector2(44, -79)
+		if old < IGNITION and cast >= IGNITION:
+			for enemy in host.enemies:
+				ignite(enemy)
+		if cast >= DURATION:
+			rose.hide()
+			seal.hide()
+			cast = -1
+			hint.text = "SUPPORT   •   EMPTY"
+	for e in host.enemies.duplicate():
+		if is_instance_valid(e):
+			tick(e, dt if cast < 0 else minf(dt, maxf(0, cast - IGNITION)))
+
+func ignite(e):
+	if e.has_meta("burn_time"):
+		return
+	var fx := Sprite2D.new()
+	fx.texture = preload("flames.png")
+	fx.hframes = 8
+	fx.position.y = -48
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	e.add_child(fx)
+	e.set_meta("fire", fx)
+	e.set_meta("burn_time", 0.0)
+	e.set_meta("ticks", 0)
+	var rank = e.get_meta("rank", "normal")
+	var limit := 0
+	if CAPS.has(rank):
+		var max_hp: float = float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life"))))
+		limit = floori(max_hp * CAPS[rank])
+		if limit == 0:
+			extinguish(e)
+			return
+	e.set_meta("limit", limit)
+
+func extinguish(e):
+	if e.has_meta("fire") and is_instance_valid(e.get_meta("fire")):
+		e.get_meta("fire").queue_free()
+	for key in ["fire", "ticks", "burn_time", "limit"]:
+		if e.has_meta(key):
+			e.remove_meta(key)
+
+func tick(e, dt):
+	if not e.has_meta("burn_time"):
+		return
+	var t: float = e.get_meta("burn_time") + dt
+	e.set_meta("burn_time", t)
+	e.get_meta("fire").frame = int(t * 13) % 8
+	var count: int = e.get_meta("ticks")
+	var limit: int = e.get_meta("limit")
+	while t >= (count + 1) * INTERVAL:
+		count += 1
+		var damage := 1 if limit == 0 else floori(limit * count / 5.0) - floori(limit * (count - 1) / 5.0)
+		if host != null and host.has_method("hit_enemy") and host.enemies.any(func(other): return other == e):
+			if host.hit_enemy(e, damage):
+				return
+		else:
+			var hp: int = e.get_meta("life") - damage
+			e.set_meta("life", hp)
+			if hp <= 0:
+				if host != null:
+					host.enemies.erase(e)
+				e.queue_free()
+				return
+		if limit > 0 and count == 5:
+			extinguish(e)
+			return
+	e.set_meta("ticks", count)

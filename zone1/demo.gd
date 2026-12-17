@@ -7,6 +7,10 @@ var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
 var actor := Node2D.new()
+var toss := preload("res://coin/toss.gd").new()
+var support := preload("res://rosa/support.gd").new()
+var equipped_support: Node = null
+var _pending_support_action: Callable = Callable()
 
 # Four waves along zone 1. camera is the locked left edge.
 # Each thug is [x, y, life, tough].
@@ -31,6 +35,7 @@ var wave_active := false
 
 func _ready() -> void:
 	silver.contact.connect(silver_hit)
+	add_child(support)
 	$Actors.add_child(actor)
 	var shadow := Polygon2D.new()
 	for i in 24:
@@ -44,16 +49,68 @@ func _ready() -> void:
 	hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hero.position.y = -52
 	actor.add_child(hero)
+	actor.add_child(toss)
+	toss.apex.connect(_on_support_coin_apex)
+	equip_support(support)
 	refresh()
+
+func _exit_tree() -> void:
+	cancel_support_toss()
+
+func equip_support(next_support: Node) -> void:
+	cancel_support_toss()
+	equipped_support = next_support
+
+func cancel_support_toss() -> void:
+	_pending_support_action = Callable()
+	toss.cancel()
+
+func activate_support(trigger_callback: Callable = Callable()) -> bool:
+	if toss.elapsed >= 0.0 or special_wind > 0.0:
+		return false
+	var callback := trigger_callback
+	if not callback.is_valid():
+		if equipped_support == null:
+			return false
+		if equipped_support.has_method("can_activate") and not equipped_support.can_activate():
+			return false
+		if not equipped_support.has_method("begin_cast"):
+			return false
+		if equipped_support.has_method("consume_charge"):
+			equipped_support.consume_charge()
+		callback = Callable(equipped_support, "begin_cast")
+	_pending_support_action = callback
+	silver.cancel()
+	yo_taps = 0
+	bonk_tapped = false
+	toss.start(hero)
+	return true
+
+func _on_support_coin_apex() -> void:
+	var action := _pending_support_action
+	_pending_support_action = Callable()
+	if action.is_valid():
+		action.call()
+
+func step_support(dt: float, pressed: bool) -> void:
+	if equipped_support != null and equipped_support.has_method("advance"):
+		equipped_support.advance(dt, pressed)
+	else:
+		if pressed:
+			activate_support()
+		toss.step(dt)
 
 # A complete tap can arrive between display updates. Ignore key repeat.
 var yo_taps := 0
 var bonk_tapped := false
 var restart_tapped := false
+var support_tapped := false
 
 func _input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo() or $HUD/Display.tuning:
 		return
+	if event.is_action_pressed("support_summon"):
+		support_tapped = true
 	if event is InputEventKey:
 		if event.keycode in [KEY_J, KEY_SPACE]:
 			yo_taps += 1
@@ -72,6 +129,7 @@ func _process(delta: float) -> void:
 		yo_taps = 0
 		bonk_tapped = false
 		restart_tapped = false
+		support_tapped = false
 		return
 	follow_step = 380 * delta
 	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -83,9 +141,12 @@ func _process(delta: float) -> void:
 			yo = true
 		if Input.is_joy_button_pressed(pad, JOY_BUTTON_Y):
 			bonk = true
+	var support_pressed := support_tapped or Input.is_action_pressed("support_summon")
+	support_tapped = false
+	var tossing := toss.elapsed >= 0.0
 	var swinging := special_wind > 0.0 or silver.frame >= 0
 	var starting_bonk := (bonk_tapped or (bonk and not bonk_held)) and bonk_ready
-	if swinging or yo_taps > 0 or yo or starting_bonk:
+	if tossing or swinging or yo_taps > 0 or yo or starting_bonk:
 		step = Vector2.ZERO
 	else:
 		if move.x != 0:
@@ -99,6 +160,7 @@ func _process(delta: float) -> void:
 		refresh()
 		return
 	refresh()
+	step_support(delta, support_pressed)
 	fight(delta, yo, bonk)
 
 func refresh() -> void:
@@ -195,6 +257,10 @@ func update_pose() -> void:
 	hero.frame = int(walk_travel / WALK_STRIDE) % 8
 
 func reset_wave() -> void:
+	if is_instance_valid(support):
+		support.reset()
+	if equipped_support != null and equipped_support != support and is_instance_valid(equipped_support) and equipped_support.has_method("reset"):
+		equipped_support.reset()
 	for e in enemies:
 		e.queue_free()
 	enemies.clear()
@@ -218,10 +284,12 @@ func start_life(recovery: float) -> void:
 	hp = MAX_HP
 	bonk_charges = MAX_BONKS
 	hurt = recovery
+	cancel_support_toss()
 	silver.cancel()
 	yo_taps = 0
 	bonk_tapped = false
 	restart_tapped = false
+	support_tapped = false
 	special_wind = 0.0
 	special_hit_done = false
 	hero.modulate = Color.WHITE
@@ -371,6 +439,11 @@ func silver_hit(stage: int) -> void:
 
 func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	hurt -= dt
+	if toss.elapsed >= 0.0:
+		attack = false
+		special_press = false
+		yo_taps = 0
+		bonk_tapped = false
 	var pressed := bonk_tapped or (special_press and not bonk_held)
 	bonk_held = special_press
 	bonk_tapped = false
