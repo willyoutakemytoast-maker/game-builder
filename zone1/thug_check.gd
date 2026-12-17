@@ -76,11 +76,15 @@ func punches() -> void:
 			expect(e.position == old, "turns in place when player crosses into opposite punch range")
 		else:
 			expect(e.position.distance_to(game.feet) < old.distance_to(game.feet), "resumes pursuit after a miss")
-	var tough := spawn(356, 2, true)
-	for _i in 9:
-		game.fight(DT, false)
+	# Start the throw as the thug approaches; it must be winding up at contact.
+	var tough := spawn(370, 2, true)
 	game.hero.flip_h = false
 	game.fight(DT, true)
+	for _i in 18:
+		game.fight(DT, false)
+	expect(tough.punch_time >= 0.0 and tough.get_meta("life") == 6, "punch starts before the yo-yo arrives")
+	game.fight(DT, false)
+	expect(tough.punch_time < 0.0 and tough.stunned > 0.0, "throw cancels the pending punch")
 	for _i in 20:
 		game.fight(DT, false)
 	expect(tough.get_meta("life") == 5 and game.hp == 6, "yo-yo interrupts the wind-up")

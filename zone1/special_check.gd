@@ -1,5 +1,5 @@
 extends SceneTree
-# BONK special: nearby burst, three charges per life, yo-yo still one hit.
+# BONK special: nearby burst, three charges per life, single tap still one hit.
 const DT := 1.0 / 60.0
 var game
 var failures := 0
@@ -26,10 +26,16 @@ func run() -> void:
 	var far: Sprite2D = game.enemies[2]
 	game.fight(DT, false, true)
 	expect(game.special_wind > 0.0, "bonk starts")
-	expect(game.hero.texture == game.BONK_SHEET, "bonk sheet")
+	expect(game.hero.texture.resource_path == "res://street/panda_bonk.png", "K uses the purple BONK blast")
+	expect(game.hero.hframes == 3 and game.hero.vframes == 4, "original twelve BONK poses")
 	expect(game.hero.frame == 0, "bonk starts on first cell")
+	for _i in 20:
+		game.fight(DT, false)
+	expect(near.get_meta("life") == 6, "no damage in BONK wind-up")
+	game.fight(DT, false)
+	expect(near.get_meta("life") == 4 and game.hero.frame == 5, "BONK hits on blast pose six")
 	var saw_blast := false
-	for _i in 40:
+	for _i in 19:
 		game.fight(DT, false, false)
 		if game.hero.frame >= 6:
 			saw_blast = true
@@ -86,6 +92,8 @@ func run() -> void:
 	game.hero.flip_h = false
 	game.add_thug(460.0, 0, 6, true)
 	game.fight(DT, true, false)
-	expect(game.enemies[0].get_meta("life") == 5, "yo-yo still one damage")
+	for _i in 19:
+		game.fight(DT, false)
+	expect(game.enemies[0].get_meta("life") == 5 and game.bonk_charges == 3, "first throw does one damage without a charge")
 	print("BONK_OK" if not failures else "BONK_FAIL")
 	quit(0 if not failures else 1)

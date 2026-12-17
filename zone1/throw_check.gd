@@ -1,8 +1,9 @@
 extends SceneTree
-# Exercise the real Zone 1 sprite, controls and damage logic at fixed steps.
-const DT := 1.0 / 60.0
+# Record visible poses and damage, not private timer state.
 var game
 var failures := 0
+const DT := 1.0 / 60.0
+const ATLAS := "res://SilverCombo/Combo.png"
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -20,73 +21,162 @@ func key(code: Key, down: bool) -> void:
 	Input.parse_input_event(ev)
 	Input.flush_buffered_events()
 
+func setup_foe(side: int) -> Sprite2D:
+	game.reset_wave()
+	game.feet = Vector2(250, 384)
+	var arrow := KEY_RIGHT if side == 1 else KEY_LEFT
+	key(arrow, true)
+	game._process(DT)
+	key(arrow, false)
+	game.add_thug(game.feet.x + side * 60, 0, 6, true)
+	return game.enemies[0]
+
+func silver_frame() -> int:
+	return game.hero.frame + 1 if game.hero.texture.resource_path == ATLAS else 0
+
+func chain(side: int, fps: int, taps: bool) -> void:
+	var enemy := setup_foe(side)
+	var poses := []
+	var contacts := []
+	var life := 6
+	var planted: Vector2 = game.actor.position
+	var grounded := true
+	var attack := KEY_SPACE if taps else KEY_J
+	if not taps:
+		key(attack, true)
+	for tick in range(2 * fps):
+		if taps and tick in [0, 6, 12]:
+			# Complete press/release between game updates.
+			key(attack, true)
+			key(attack, false)
+		game._process(1.0 / fps)
+		var pose := silver_frame()
+		if pose > 0:
+			if poses.is_empty() or poses.back() != pose:
+				poses.append(pose)
+			var offset := Vector2(80 * side, -84)
+			grounded = grounded and game.actor.position == planted and game.hero.position == offset and game.hero.flip_h == (side < 0)
+		if enemy.get_meta("life") != life:
+			life = enemy.get_meta("life")
+			contacts.append([pose, life])
+		if pose == 24 and not taps:
+			key(attack, false)
+	key(attack, false)
+	print("side=", side, " fps=", fps, " taps=", taps, " poses=", poses.size(), " contacts=", contacts)
+	expect(poses == range(1, 25), "24 Silver poses in order")
+	expect(contacts == [[6,5], [13,4], [21,3]], "one real hit at each contact")
+	expect(grounded, "both facings pivot on the same feet")
+	expect(game.bonk_charges == 3 and silver_frame() == 0 and game.hero.frame == 0, "unlimited standard attack, then guard")
+
+func tap(code: Key) -> void:
+	key(code, true)
+	key(code, false)
+
+func play(ticks: int) -> void:
+	for _i in ticks:
+		game._process(DT)
+
+func boundaries() -> void:
+	var foe := setup_foe(1)
+	tap(KEY_J)
+	play(35)
+	expect(silver_frame() == 0 and foe.get_meta("life") == 5, "single tap returns to guard after frame 8")
+	tap(KEY_SPACE)
+	play(1)
+	expect(silver_frame() == 9, "late follow-up inside the link window starts slash")
+	play(44)
+	expect(silver_frame() == 0 and foe.get_meta("life") == 4, "two taps end after slash")
+	tap(KEY_J)
+	play(1)
+	expect(silver_frame() == 1, "expired chain starts at throw")
+	tap(KEY_J)
+	tap(KEY_J)
+	play(9)
+	tap(KEY_R)
+	play(1)
+	expect(game.feet == Vector2(152,397) and game.hero.frame == 0 and silver_frame() == 0, "R cancels the chain")
+	play(38)
+	expect(silver_frame() == 0, "reset discards queued presses")
+
+func special_priority() -> void:
+	var foe := setup_foe(1)
+	for _i in 3:
+		tap(KEY_SPACE)
+	play(6)
+	key(KEY_K, true)
+	play(1)
+	expect(game.hero.texture.resource_path.ends_with("panda_bonk.png") and game.hero.frame == 0, "K cuts directly to BONK")
+	play(65)
+	key(KEY_K, false)
+	expect(foe.get_meta("life") == 4 and game.bonk_charges == 2, "held K bursts once, no ghost combo damage")
+	expect(game.hero.texture == game.THROW_SHEET and game.hero.position == Vector2(0,-52), "BONK restores guard pivot")
+	tap(KEY_J)
+	play(1)
+	expect(silver_frame() == 1, "fresh throw after BONK")
+
+func sweep() -> void:
+	game.reset_wave()
+	game.feet = Vector2(240, 447)
+	game.hero.flip_h = false
+	for gap in [Vector2(60,0), Vector2(100,38), Vector2(90,64), Vector2(-70,0), Vector2(280,0)]:
+		game.add_thug(240 + gap.x, 1, 6, true)
+		var e = game.enemies.back()
+		e.position.y += gap.y
+		e.walk_speed = 0.0
+	var hits := [[], [], [], [], []]
+	var pushes := []
+	key(KEY_J, true)
+	for tick in 96:
+		var x: float = game.enemies[0].position.x
+		game._process(DT)
+		for i in hits.size():
+			if game.enemies[i].get_meta("life") < 6 - hits[i].size():
+				hits[i].append(silver_frame())
+				if i == 0:
+					pushes.append(game.enemies[0].position.x - x)
+	key(KEY_J, false)
+	expect(hits == [[6,13,21], [13], [], [], []], "slash hits two, not behind or in another lane: %s" % [hits])
+	expect(pushes.size() == 3 and pushes[2] > pushes[1] and pushes[2] > pushes[0], "strongest push at impact")
+	print("sweep hits=", hits, " pushes=", pushes)
+
+func recovery() -> void:
+	game.reset_wave()
+	game.feet = Vector2(240, 384)
+	game.hero.flip_h = false
+	game.hp = 1
+	game.add_thug(184, 0, 6, true)
+	play(12)
+	expect(game.hp == 1, "no damage before the fist extends")
+	for _i in 3:
+		tap(KEY_J)
+	play(8)
+	expect(game.hp == 6 and silver_frame() == 0 and game.enemies.size() == 1 and game.feet == Vector2(240,384), "defeat cancels attack without clearing fight")
+	play(45)
+	expect(silver_frame() == 0, "no queued attacks after defeat")
+
+func repeat_chain() -> void:
+	game.reset_wave()
+	game.feet = Vector2(200, 384)
+	var all_poses: Array = []
+	key(KEY_J, true)
+	for _tick in 192:
+		play(1)
+		if all_poses.is_empty() or all_poses.back() != silver_frame():
+			all_poses.append(silver_frame())
+	key(KEY_J, false)
+	expect(all_poses == range(1,25) + range(1,25), "holding loops from slam to straight throw")
+
 func run() -> void:
 	game = load("res://demo.tscn").instantiate()
 	root.add_child(game)
 	game.set_process(false)
-	var hero: Sprite2D = game.hero
-	expect(hero.hframes * hero.vframes == 12, "twelve authored throw poses")
-	if failures:
-		quit(1)
-		return
-	expect(hero.frame == 0, "ready pose")
-	for part in game.actor.get_children():
-		expect(not (part is Line2D), "no procedural string over painted cord")
-	for side in [1, -1]:
-		game.reset_wave()
-		game.feet = Vector2(235, 384)
-		var move_key := KEY_RIGHT if side == 1 else KEY_LEFT
-		var hit_key := KEY_J if side == 1 else KEY_SPACE
-		key(move_key, true)
-		game._process(DT)
-		key(move_key, false)
-		game.add_thug(game.feet.x + 60 * side, 0, 6, true)
-		var foe: Sprite2D = game.enemies[0]
-		var poses := []
-		var start: Vector2 = game.actor.position
-		var origin := hero.position
-		key(hit_key, true)
-		for i in 18:
-			game._process(DT)
-			if i == 0:
-				key(hit_key, false)
-			if poses.is_empty() or poses.back() != hero.frame:
-				poses.append(hero.frame)
-			expect(hero.flip_h == (side < 0), "facing matches movement")
-			expect(game.actor.position == start and hero.position == origin, "no extra sprite lunge or foot slide")
-			expect(foe.get_meta("life") == 5, "one contact per throw with original timing")
-		expect(poses == range(12), "all 12 frames play in order")
-		print("side=",side," frames=",poses," enemy_hp=",foe.get_meta("life"))
-		game._process(DT)
-		expect(hero.frame == 0, "single tap recovers to ready")
-	game.reset_wave()
-	var peaks := 0
-	var previous := -1
-	for i in 54:
-		game.fight(DT,true)
-		if hero.frame == 6 and previous != 6:
-			peaks += 1
-		previous = hero.frame
-	expect(peaks == 3, "repeat attack cadence")
-	game.reset_wave()
-	expect(hero.frame == 0, "reset clears throw")
-	game.fight(DT,true)
-	game.fight(0.12,false)
-	expect(hero.frame == 6, "peak at 120 ms")
-	key(KEY_R,true)
-	game._process(DT)
-	key(KEY_R,false)
-	expect(hero.frame == 0 and game.cooldown <= 0, "R interrupts throw")
-	game.hp = 1
-	game.feet = Vector2(240,384)
-	game.add_thug(184,0,6,true)
-	# The foe behind us winds up before hitting mid-throw.
-	for _i in 12:
-		game.fight(DT, false)
-	expect(game.hp == 1, "no damage before the fist extends")
-	game.fight(DT,true)
-	for _i in 8:
-		game.fight(DT, false)
-	expect(game.hp == 6 and hero.frame == 0 and game.enemies.size() == 1 and game.feet == Vector2(240, 384), "defeat refills health without clearing the fight")
+	for fps in [30,60,120]:
+		chain(1, fps, false)
+		chain(-1, fps, true)
+	boundaries()
+	special_priority()
+	sweep()
+	recovery()
+	repeat_chain()
 	print("THROW_OK" if not failures else "THROW_FAIL")
 	quit(0 if not failures else 1)

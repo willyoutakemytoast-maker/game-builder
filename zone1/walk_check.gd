@@ -87,23 +87,25 @@ func run() -> void:
 	game.hero.flip_h = false
 	key(KEY_D, true)
 	game._process(DT)
-	game.add_thug(game.feet.x + 70.0, 0, 6, true)
+	game.add_thug(game.feet.x + 125.0, 0, 6, true)
 	var foe: Sprite2D = game.enemies[0]
-	var origin: Vector2 = game.hero.position
+	var start: Vector2 = game.feet
 	key(KEY_J, true)
 	var thrown: Array = []
-	for i in 18:
+	for i in 34:
 		game._process(DT)
 		if i == 0:
 			key(KEY_J, false)
 		if thrown.is_empty() or thrown.back() != game.hero.frame:
 			thrown.append(game.hero.frame)
 		expect(not walking(), "throw replaces the walk")
-		expect(game.hero.position == origin, "walk does not add a lunge")
-	expect(thrown == range(12), "full throw while moving, got %s" % [thrown])
+		var pivot: Vector2 = game.hero.position + Vector2(-80, 84)
+		expect(pivot == Vector2.ZERO and game.actor.position == game.feet.round(), "attack pivot stays at feet")
+	expect(absf(game.feet.x - start.x - 221.0 * 34 * DT) < 0.01, "no extra lunge")
+	expect(thrown == range(8), "full throw while moving, got %s" % [thrown])
 	expect(foe.get_meta("life") == 5, "one hit during the moving throw")
 	game._process(DT)
-	expect(walking() and not game.hero.flip_h, "walk resumes after the throw")
+	expect(walking() and not game.hero.flip_h and game.hero.position == Vector2(0,-52), "walk resumes after the throw")
 	key(KEY_D, false)
 	movement_pace()
 	print("WALK_OK" if not failures else "WALK_FAIL")

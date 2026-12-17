@@ -35,12 +35,12 @@ func check() -> void:
 	var demo = load("res://demo.tscn").instantiate()
 	root.add_child(demo)
 	assert(demo.hero.hframes * demo.hero.vframes == 12)
-	demo.cooldown = 0.17
-	demo.update_throw_pose()
-	assert(demo.hero.frame == 6)
-	demo.cooldown = 0.0
-	demo.update_throw_pose()
-	assert(demo.hero.frame == 0)
+	demo.fight(1.0 / 60.0, true)
+	for _i in 19:
+		demo.fight(1.0 / 60.0, false)
+	assert(demo.hero.frame == 5 and demo.hero.hframes * demo.hero.vframes == 24)
+	demo.reset_wave()
+	assert(demo.hero.frame == 0 and demo.hero.texture == demo.THROW_SHEET)
 	var s = demo.get_node("Street")
 	var expected := [3, 2, 3, 4]
 	var triggers := [360.0, 980.0, 1450.0, 1880.0]

@@ -7,8 +7,8 @@ Game project with Grok and Hermes.
 The current playable project is **Zone 1**, built with **Godot 4.8 standard (GDScript, not .NET)** for Windows PC. Open **`zone1/project.godot`**, not the earlier project at the repository root, then press F5.
 
 - Move: WASD or arrow keys. The character turns to face the way they move.
-- Yo-yo: hold Space or J (gamepad A/X).
-- BONK: K (gamepad Y). Three uses per life, shown by the three gold emblems. Charges carry between waves and refill on defeat or reset.
+- Silver yo-yo: tap Space or J (gamepad A/X) three times or hold for Straight Throw → Silver Slash → Overhead Slam.
+- BONK special: press K (gamepad Y) for the purple burst. Three uses per life, shown by the three gold emblems. Charges carry between waves and refill on defeat or reset.
 - Reset: R. Defeat otherwise restores health in place without restarting the fight.
 - Damage tuner: F2 pauses; Up/Down selects an attack, Left/Right adjusts damage, Backspace restores defaults, and F2/Escape resumes. Changes last until the game closes.
 
@@ -17,7 +17,7 @@ The current playable project is **Zone 1**, built with **Godot 4.8 standard (GDS
 - Four enemy waves, with three tough reinforcements after the special thug dies in wave 4.
 - Owner-supplied player and enemy animation sheets; thugs track the player horizontally and in depth, with punches that can be dodged or interrupted.
 - Segmented health bars, overhead enemy HP, and gold BONK charge indicators.
-- Perspective scaling for the player and enemies. Ground movement is 15% slower; attack timing is unchanged.
+- Perspective scaling for the player and enemies. Ground movement is 15% slower. Silver Combo uses the supplied frame timing.
 - Single-player playtest. Zone 2 and four-player co-op are not included. Physical gamepad testing is still needed.
 
 ### Work on another computer

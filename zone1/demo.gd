@@ -30,6 +30,7 @@ var wave_index := 0
 var wave_active := false
 
 func _ready() -> void:
+	silver.contact.connect(silver_hit)
 	$Actors.add_child(actor)
 	var shadow := Polygon2D.new()
 	for i in 24:
@@ -45,8 +46,32 @@ func _ready() -> void:
 	actor.add_child(hero)
 	refresh()
 
+# A complete tap can arrive between display updates. Ignore key repeat.
+var yo_taps := 0
+var bonk_tapped := false
+var restart_tapped := false
+
+func _input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo() or $HUD/Display.tuning:
+		return
+	if event is InputEventKey:
+		if event.keycode in [KEY_J, KEY_SPACE]:
+			yo_taps += 1
+		elif event.keycode == KEY_K:
+			bonk_tapped = true
+		elif event.keycode == KEY_R:
+			restart_tapped = true
+	elif event is InputEventJoypadButton:
+		if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]:
+			yo_taps += 1
+		elif event.button_index == JOY_BUTTON_Y:
+			bonk_tapped = true
+
 func _process(delta: float) -> void:
 	if $HUD/Display.tuning:
+		yo_taps = 0
+		bonk_tapped = false
+		restart_tapped = false
 		return
 	follow_step = 380 * delta
 	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -55,7 +80,7 @@ func _process(delta: float) -> void:
 		hero.flip_h = move.x < 0
 	step = move.limit_length() * PLAYER_SPEED * delta
 	feet += step
-	if Input.is_key_pressed(KEY_R):
+	if restart_tapped or Input.is_key_pressed(KEY_R):
 		reset_wave()
 		feet = Vector2(152,397)
 		hero.flip_h = false
@@ -107,7 +132,7 @@ const MAX_HP := 6
 const DEFAULT_DAMAGE := {"yoyo": 1, "bonk": 2, "enemy": 1}
 var damage := DEFAULT_DAMAGE.duplicate()
 var hp := MAX_HP
-var cooldown := 0.0
+var silver := preload("res://silver_combo.gd").new()
 var hurt := 0.0
 # The same stock lasts across all waves until the player loses a life.
 const MAX_BONKS := 3
@@ -118,14 +143,12 @@ var bonk_ready: bool:
 var special_wind := 0.0
 var special_hit_done := false
 const SPECIAL_WIND := 0.72
-const SPECIAL_HIT_T := 0.75
+const SPECIAL_HIT_T := 0.48
 
-# Play one throw on the existing attack clock. Frame 7 is full extension.
-const THROW_DURATION := 0.29
-const RETURN_DURATION := 0.17
+# The original guard is also used for the HUD portrait.
 const THROW_SHEET := preload("street/panda_throw.png")
 const WALK_SHEET := preload("street/panda_walk.png")
-const BONK_SHEET := preload("street/panda_strike.png")
+const BONK_SHEET := preload("street/panda_bonk.png")
 const WALK_STRIDE := 22.0
 var step := Vector2.ZERO
 var walk_travel := 0.0
@@ -137,38 +160,31 @@ func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
 	hero.hframes = columns
 	hero.vframes = rows
 	hero.frame = 0
-	if sheet == BONK_SHEET:
-		hero.position.y = -66
-	else:
-		hero.position.y = -52
+	hero.position = Vector2(0, -60 if sheet == BONK_SHEET else -52)
 
-func update_throw_pose() -> void:
+func guard_pose() -> void:
 	use_sheet(THROW_SHEET, 3, 4)
-	if cooldown <= 0.0:
-		hero.frame = 0
-	elif cooldown > RETURN_DURATION:
-		var outward := (THROW_DURATION - cooldown) / (THROW_DURATION - RETURN_DURATION)
-		hero.frame = clampi(floori(6.0 * outward), 0, 5)
-	else:
-		var returning := 1.0 - cooldown / RETURN_DURATION
-		hero.frame = 6 + clampi(floori(6.0 * returning), 0, 5)
+	hero.frame = 0
 
-func update_slam_pose() -> void:
-	use_sheet(BONK_SHEET, 4, 2)
+func update_bonk_pose() -> void:
+	use_sheet(BONK_SHEET, 3, 4)
 	var t := 1.0 - special_wind / SPECIAL_WIND
-	hero.frame = clampi(floori(t * 8.0), 0, 7)
+	hero.frame = clampi(floori(t * 12.0), 0, 11)
 
 
 func update_pose() -> void:
 	if special_wind > 0.0:
-		update_slam_pose()
+		update_bonk_pose()
 		return
-	if cooldown > 0.0:
-		update_throw_pose()
+	if silver.frame >= 0:
+		use_sheet(silver.SHEET, 4, 6)
+		# Pivot (80, 180) in a centered 320 x 192 cell, mirrored about feet.
+		hero.position = Vector2(-80 if hero.flip_h else 80, -84)
+		hero.frame = silver.frame
 		return
 	if step.length() <= 0.001:
 		walk_travel = 0.0
-		update_throw_pose()
+		guard_pose()
 		return
 	use_sheet(WALK_SHEET, 4, 2)
 	walk_travel += step.length()
@@ -198,11 +214,14 @@ func start_life(recovery: float) -> void:
 	hp = MAX_HP
 	bonk_charges = MAX_BONKS
 	hurt = recovery
-	cooldown = 0.0
+	silver.cancel()
+	yo_taps = 0
+	bonk_tapped = false
+	restart_tapped = false
 	special_wind = 0.0
 	special_hit_done = false
 	hero.modulate = Color.WHITE
-	update_throw_pose()
+	guard_pose()
 
 func lane_y(_x: float, lane: int) -> float:
 	# Same three lanes across the zone, including the left stretch.
@@ -315,28 +334,48 @@ func bonk_burst(push_min: float, push_max: float) -> void:
 		e.stagger(0.34)
 
 
+# Tip positions at contact from SilverCombo/positions.csv, plus the rim
+# or ground burst. The sweep covers a broader strip than the straight shot.
+const REACH := [202.0, 208.0, 219.0]
+const DEPTH := [30.0, 46.0, 34.0]
+const PUSH := [14.0, 18.0, 52.0]
+const STAGGER := [0.23, 0.27, 0.38]
+
+func silver_hit(stage: int) -> void:
+	var facing := -1 if hero.flip_h else 1
+	var reach: float = REACH[stage] * depth_scale(feet.y)
+	var wall: float = 54.0 if facing < 0 else 2186.0
+	if wave_active:
+		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
+	for e in enemies.duplicate():
+		var gap: Vector2 = e.position - feet
+		var ahead := gap.x * facing
+		if ahead < 0.0 or ahead > reach or absf(gap.y) >= DEPTH[stage]:
+			continue
+		if hit_enemy(e, damage.yoyo):
+			continue
+		# A still-entering thug outside the wall must not teleport inward.
+		var space := maxf(0.0, (wall - e.position.x) * facing)
+		e.position.x += facing * minf(PUSH[stage], space)
+		e.stagger(STAGGER[stage])
+
 func fight(dt: float, attack: bool, special_press: bool = false) -> void:
-	cooldown -= dt
 	hurt -= dt
-	var pressed := special_press and not bonk_held
+	var pressed := bonk_tapped or (special_press and not bonk_held)
 	bonk_held = special_press
+	bonk_tapped = false
 	if special_wind > 0.0:
 		special_wind -= dt
 	if pressed and bonk_ready:
+		silver.cancel()
 		bonk_charges -= 1
 		special_wind = SPECIAL_WIND
 		special_hit_done = false
-		cooldown = SPECIAL_WIND
-	var strike := attack and cooldown <= 0.0 and special_wind <= 0.0
-	if strike:
-		cooldown = THROW_DURATION
-	var facing := -1 if hero.flip_h else 1
-	if special_wind > 0.0:
-		update_slam_pose()
-		hero.modulate = Color.WHITE
-	else:
-		update_pose()
-		hero.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+	if special_wind <= 0.0:
+		silver.advance(dt, attack, yo_taps)
+	yo_taps = 0
+	update_pose()
+	hero.modulate = Color.SALMON if hurt > 0.64 and special_wind <= 0.0 else Color.WHITE
 	var push_min := 54.0
 	var push_max := 2186.0
 	if wave_active:
@@ -349,12 +388,6 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
-		if strike and absf(gap.y) < 30 and gap.x * facing >= -10 and gap.x * facing < 99:
-			if hit_enemy(e, damage.yoyo):
-				continue
-			e.position.x = clampf(e.position.x + side * 26, push_min, push_max)
-			e.stagger(0.23)
-			continue
 		var contact: bool = e.advance(dt, feet, approach_spot(e, side))
 		apply_depth_scale(e, e.position.y)
 		if contact and hurt <= 0.0:
