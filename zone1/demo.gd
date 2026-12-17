@@ -76,18 +76,6 @@ func _process(delta: float) -> void:
 	follow_step = 380 * delta
 	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	move += Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-	if move.x != 0:
-		hero.flip_h = move.x < 0
-	step = move.limit_length() * PLAYER_SPEED * delta
-	feet += step
-	if restart_tapped or Input.is_key_pressed(KEY_R):
-		reset_wave()
-		feet = Vector2(152,397)
-		hero.flip_h = false
-		refresh()
-		return
-	refresh()
-
 	var yo := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J)
 	var bonk := Input.is_key_pressed(KEY_K)
 	for pad in Input.get_connected_joypads():
@@ -95,6 +83,22 @@ func _process(delta: float) -> void:
 			yo = true
 		if Input.is_joy_button_pressed(pad, JOY_BUTTON_Y):
 			bonk = true
+	var swinging := special_wind > 0.0 or silver.frame >= 0
+	var starting_bonk := (bonk_tapped or (bonk and not bonk_held)) and bonk_ready
+	if swinging or yo_taps > 0 or yo or starting_bonk:
+		step = Vector2.ZERO
+	else:
+		if move.x != 0:
+			hero.flip_h = move.x < 0
+		step = move.limit_length() * PLAYER_SPEED * delta
+		feet += step
+	if restart_tapped or Input.is_key_pressed(KEY_R):
+		reset_wave()
+		feet = Vector2(152,397)
+		hero.flip_h = false
+		refresh()
+		return
+	refresh()
 	fight(delta, yo, bonk)
 
 func refresh() -> void:

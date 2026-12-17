@@ -101,11 +101,32 @@ func run() -> void:
 		expect(not walking(), "throw replaces the walk")
 		var pivot: Vector2 = game.hero.position + Vector2(-80, 84)
 		expect(pivot == Vector2.ZERO and game.actor.position == game.feet.round(), "attack pivot stays at feet")
-	expect(absf(game.feet.x - start.x - 221.0 * 34 * DT) < 0.01, "no extra lunge")
-	expect(thrown == range(8), "full throw while moving, got %s" % [thrown])
-	expect(foe.get_meta("life") == 5, "one hit during the moving throw")
+	expect(game.feet == start, "planted for the whole throw, got %s" % [game.feet])
+	expect(thrown == range(8), "full throw while planted, got %s" % [thrown])
+	expect(foe.get_meta("life") == 5, "one hit during the planted throw")
+	expect(not game.hero.flip_h, "attack keeps the facing it started with")
+	var resumed := false
+	for _i in 4:
+		game._process(DT)
+		resumed = resumed or (walking() and game.feet.x > start.x and game.hero.position == Vector2(0, -52))
+	expect(resumed, "walk resumes after the throw")
+	key(KEY_D, false)
+	key(KEY_A, true)
 	game._process(DT)
-	expect(walking() and not game.hero.flip_h and game.hero.position == Vector2(0,-52), "walk resumes after the throw")
+	key(KEY_A, false)
+	expect(game.hero.flip_h, "turns left before the special")
+	var planted: Vector2 = game.feet
+	key(KEY_D, true)
+	key(KEY_K, true)
+	for _i in 44:
+		game._process(DT)
+		expect(game.feet == planted and game.hero.flip_h, "BONK stays planted and facing")
+	key(KEY_K, false)
+	var moved := false
+	for _i in 4:
+		game._process(DT)
+		moved = moved or (not game.hero.flip_h and game.feet.x > planted.x)
+	expect(moved, "movement returns after BONK")
 	key(KEY_D, false)
 	movement_pace()
 	print("WALK_OK" if not failures else "WALK_FAIL")

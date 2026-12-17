@@ -14,7 +14,7 @@ One tap plays one stage. Tap again during the move or within 0.25 s afterward to
 Per hit, each enemy in reach takes the tuned yo-yo damage once. The slam pushes hardest.
 Attacks mirror about the feet at (80, 180); street/panda_throw.png still supplies the guard and HUD portrait.
 street/panda_walk.png is the 8-frame walk (4 columns, 2 rows, same cell size).
-Walking has no yo-yo. Stop to return to guard; attack to override the walk.
+Walking has no yo-yo. An attack plants the fighter: no stepping or turning until it finishes. Then stop for guard, or keep holding a direction to walk.
 BONK uses street/panda_bonk.png (3 x 4). It cancels queued yo-yo attacks and spends one charge.
 Checks: run godot --headless -s <script> from zone1 for check.gd, walk_check.gd, throw_check.gd, special_check.gd, hud_check.gd and thug_check.gd.
 
