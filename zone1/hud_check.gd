@@ -71,7 +71,7 @@ func enemies_check() -> void:
 	expect(basic.get_meta("life") == 2 and basic.get_meta("max_life") == 3, "one segment lost to yo-yo")
 	expect(hud.enemy_bar(basic).position.x > initial.position.x, "bar follows knockback")
 	game.fight(DT, false, true)
-	for _i in 24:
+	for _i in 36:
 		game.fight(DT, false)
 	expect(not game.enemies.has(basic), "defeated enemy leaves the display list")
 	expect(tough.get_meta("life") == 4 and tough.get_meta("max_life") == 6, "BONK takes two of six segments")
@@ -109,7 +109,7 @@ func tuning_check() -> void:
 	game.fight(DT, true)
 	expect(game.enemies[0].get_meta("life") == 4, "tuned throw deals two")
 	game.fight(DT, false, true)
-	for _i in 24:
+	for _i in 36:
 		game.fight(DT, false)
 	expect(game.enemies[0].get_meta("life") == 1, "tuned BONK deals three")
 	game.reset_wave()

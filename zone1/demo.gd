@@ -118,14 +118,14 @@ var bonk_ready: bool:
 var special_wind := 0.0
 var special_hit_done := false
 const SPECIAL_WIND := 0.72
-const SPECIAL_HIT_T := 0.48
+const SPECIAL_HIT_T := 0.75
 
 # Play one throw on the existing attack clock. Frame 7 is full extension.
 const THROW_DURATION := 0.29
 const RETURN_DURATION := 0.17
 const THROW_SHEET := preload("street/panda_throw.png")
 const WALK_SHEET := preload("street/panda_walk.png")
-const BONK_SHEET := preload("street/panda_bonk.png")
+const BONK_SHEET := preload("street/panda_strike.png")
 const WALK_STRIDE := 22.0
 var step := Vector2.ZERO
 var walk_travel := 0.0
@@ -138,7 +138,7 @@ func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
 	hero.vframes = rows
 	hero.frame = 0
 	if sheet == BONK_SHEET:
-		hero.position.y = -60
+		hero.position.y = -66
 	else:
 		hero.position.y = -52
 
@@ -154,9 +154,9 @@ func update_throw_pose() -> void:
 		hero.frame = 6 + clampi(floori(6.0 * returning), 0, 5)
 
 func update_slam_pose() -> void:
-	use_sheet(BONK_SHEET, 3, 4)
+	use_sheet(BONK_SHEET, 4, 2)
 	var t := 1.0 - special_wind / SPECIAL_WIND
-	hero.frame = clampi(floori(t * 12.0), 0, 11)
+	hero.frame = clampi(floori(t * 8.0), 0, 7)
 
 
 func update_pose() -> void:

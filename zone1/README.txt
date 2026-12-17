@@ -11,7 +11,7 @@ The first pose is also the ready stance. Fighter, string and disc mirror togethe
 street/panda_walk.png is the 8-frame walk (4 columns, 2 rows, same cell size).
 It plays only while moving. A throw or a full stop returns to the ready pose.
 The supplied walk has no yo-yo. One 0.29 s throw plays per attack. Maximum extension starts at 0.12 s.
-BONK uses street/panda_bonk.png (3 columns, 4 rows; cells 320 x 128). Hit lands on the BONK! blast.
+BONK uses street/panda_strike.png (4 columns, 2 rows; cells 256 x 148). The punch plays first. The hit lands on the downward strike.
 Checks: run godot --headless -s <script> from zone1 for check.gd, walk_check.gd, throw_check.gd, special_check.gd, hud_check.gd and thug_check.gd.
 
 Copy street/ into a Godot 4 project for the background only. Instance street.tscn
