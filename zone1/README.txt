@@ -12,11 +12,14 @@ Silver Combo: SilverCombo/Combo.png (4 x 6, 320 x 192 cells) and Combo.tres supp
   16-24 Overhead Slam: ground burst on 21, then return to guard.
 One tap plays one stage. Tap again during the move or within 0.25 s afterward to link. Hold to repeat.
 Per hit, each enemy in reach takes the tuned yo-yo damage once. The slam pushes hardest.
+Mid range: every yo-yo contact reaches two character spaces, 2 x 75 = 150 px from the feet pivot
+(scaled with depth). The Silver art is shortened to the same 150 px. Frames 15-18 (0-based 14-17),
+the upward swing into the overhead slam, are rotated 15 degrees further back behind the head.
 Attacks mirror about the feet at (80, 180); street/panda_throw.png still supplies the guard and HUD portrait.
 street/panda_walk.png is the 8-frame walk (4 columns, 2 rows, same cell size).
 Walking has no yo-yo. An attack plants the fighter: no stepping or turning until it finishes. Then stop for guard, or keep holding a direction to walk.
 BONK uses street/panda_bonk.png (3 x 4). It cancels queued yo-yo attacks and spends one charge.
-Checks: run godot --headless -s <script> from zone1 for check.gd, walk_check.gd, throw_check.gd, special_check.gd, hud_check.gd and thug_check.gd.
+Checks: run godot --headless -s <script> from zone1 for check.gd, walk_check.gd, throw_check.gd, special_check.gd, hud_check.gd, thug_check.gd and yoyo_range_check.gd.
 
 Copy street/ into a Godot 4 project for the background only. Instance street.tscn
 at the world origin. Call set_view(camera_left) with a left edge from 0 to 1280,

@@ -338,9 +338,15 @@ func bonk_burst(push_min: float, push_max: float) -> void:
 		e.stagger(0.34)
 
 
-# Tip positions at contact from SilverCombo/positions.csv, plus the rim
-# or ground burst. The sweep covers a broader strip than the straight shot.
-const REACH := [202.0, 208.0, 219.0]
+# Mid range: two character spaces. Enter2Credits' guard pose is 75 px wide
+# in the source art, so each contact reaches 2 x 75 = 150 px from the feet
+# pivot, scaled with depth like the sprites. The Silver art is shortened to
+# the same 150 px, so the disc, slash trail and slam burst end at the hit range.
+const CHARACTER_WIDTH := 75.0
+const YOYO_SPACES := 2.0
+const YOYO_REACH := CHARACTER_WIDTH * YOYO_SPACES
+const REACH := [YOYO_REACH, YOYO_REACH, YOYO_REACH]
+# The sweep covers a broader strip than the straight shot.
 const DEPTH := [30.0, 46.0, 34.0]
 const PUSH := [14.0, 18.0, 52.0]
 const STAGGER := [0.23, 0.27, 0.38]
