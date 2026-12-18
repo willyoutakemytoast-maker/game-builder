@@ -796,19 +796,144 @@ func set_enemy_hp_bonus(value: int) -> void:
 		e.set_meta("max_life", new_max)
 		e.set_meta("life", clampi(life, 1, new_max))
 
+var _next_attack_id := 0
+
+func next_attack_id(tag: String = "atk") -> String:
+	_next_attack_id += 1
+	return "%s:%d" % [tag, _next_attack_id]
+
 # Return true if the target was defeated, including overkill from tuned hits.
-func hit_enemy(e: Sprite2D, amount: int) -> bool:
+func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	var life: int = e.get_meta("life") - amount
 	if life > 0:
 		e.set_meta("life", life)
 		return false
+	e.set_meta("life", 0)
 	var drop_at := e.position
 	enemies.erase(e)
-	e.begin_knockdown()
+	if auto_knockdown and e.has_method("begin_knockdown"):
+		e.begin_knockdown()
+	elif "down" in e:
+		e.down = true
 	corpses.append(e)
-	note_kill(e.get_meta("tough"))
+	note_kill(e.get_meta("tough", false))
 	roll_support_drop(drop_at)
 	return true
+
+# Reusable enemy-agnostic reaction strike resolver. Works for Thug and any future
+# enemy Sprite2D that owns an EnemyReaction child named/bound as `reaction`.
+func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opts: Dictionary = {}) -> bool:
+	if not is_instance_valid(e) or not enemies.has(e):
+		return false
+	var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
+	var attack_id: Variant = opts.get("attack_id", null)
+	if rx != null:
+		if not rx.can_accept_attack(attack_id):
+			return false
+		if mode == "stomp":
+			if not rx.can_accept_stomp():
+				return false
+		elif not rx.can_accept_standing_hit():
+			return false
+	elif mode == "stomp":
+		return false
+
+	var ko := hit_enemy(e, dmg, false)
+	var wall: float = opts.get("wall", STREET_MIN_X if facing < 0 else STREET_MAX_X)
+	var knockback: float = opts.get("knockback", 0.0)
+
+	match mode:
+		"lean":
+			if ko:
+				if rx != null:
+					rx.mark_attack_applied(attack_id)
+					rx.start_defeated(false, facing)
+				elif e.has_method("begin_knockdown"):
+					e.begin_knockdown(false)
+			else:
+				if knockback > 0.0:
+					var space := maxf(0.0, (wall - e.position.x) * facing)
+					e.position.x += facing * minf(knockback, space)
+				var level: int = opts.get("lean_level", 0)
+				var duration: float = opts.get("duration", 0.34)
+				if e.has_method("apply_lean"):
+					e.apply_lean(level, facing, duration, attack_id)
+				elif rx != null:
+					rx.start_lean(level, facing, duration, attack_id)
+		"launch":
+			if e.has_method("apply_launch"):
+				e.apply_launch(facing, ko, attack_id)
+			elif rx != null:
+				rx.start_launch(facing, ko, attack_id)
+		"knockdown":
+			var down_dur: float = opts.get("duration", 0.78)
+			var fall_dur: float = opts.get("fall_duration", 0.16)
+			if e.has_method("apply_knockdown"):
+				e.apply_knockdown(facing, down_dur, fall_dur, ko, attack_id)
+			elif rx != null:
+				rx.start_knockdown(facing, down_dur, fall_dur, ko, attack_id)
+		"stomp":
+			if e.has_method("apply_stomp"):
+				e.apply_stomp(facing, ko, attack_id)
+			elif rx != null:
+				rx.start_stomp(facing, ko, attack_id)
+	return true
+
+func targets_in_forward_box(origin: Vector2, facing: int, reach: float, lane_tol: float) -> Array[Sprite2D]:
+	var sc := depth_scale(origin.y)
+	var world_reach := reach * sc
+	var world_lane := lane_tol * sc
+	var out: Array[Sprite2D] = []
+	for e in enemies.duplicate():
+		if not is_instance_valid(e):
+			continue
+		var diff: Vector2 = e.position - origin
+		var forward := diff.x * float(facing)
+		if forward >= 0.0 and forward <= world_reach and absf(diff.y) <= world_lane:
+			if not out.has(e):
+				out.append(e)
+	return out
+
+# Co-op / multiplayer strike resolver so independent player characters can combine
+# attacks (e.g., Player 1 Mags launch -> settle -> Player 2 Comet stomp).
+func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector2, facing: int, attack_id: Variant = null) -> Array[Sprite2D]:
+	var dir := -1 if facing < 0 else 1
+	var wall: float = STREET_MIN_X if dir < 0 else STREET_MAX_X
+	if wave_active:
+		wall = waves[wave_index].min_x if dir < 0 else waves[wave_index].max_x
+	var aid: Variant = attack_id if attack_id != null else next_attack_id("%s_%d" % [attacker_id, strike_number])
+	var struck: Array[Sprite2D] = []
+	if attacker_id == Characters.MAGS_NOCTIS_ID:
+		var strike_dmg: int = mags_sprite.get_strike_damage(strike_number, damage.yoyo)
+		var knockback: float = mags_sprite.get_strike_knockback(strike_number)
+		var stagger_time: float = maxf(mags_sprite.get_strike_stagger(strike_number), 0.34)
+		var targets := targets_in_forward_box(origin, dir, mags_sprite.sword_reach, mags_sprite.lane_tolerance)
+		var mode := "launch" if strike_number == 3 else "lean"
+		for e in targets:
+			if apply_reaction_strike(e, mode, dir, strike_dmg, {
+				"attack_id": aid,
+				"wall": wall,
+				"knockback": knockback if strike_number < 3 else 0.0,
+				"lean_level": clampi(strike_number - 1, 0, 1),
+				"duration": stagger_time,
+			}):
+				struck.append(e)
+	elif attacker_id == Characters.COMET_ECLIPSE_ID:
+		var strike_dmg: int = comet_sprite.get_strike_damage(strike_number, damage.yoyo)
+		var knockback: float = comet_sprite.get_strike_knockback(strike_number)
+		var targets := targets_in_forward_box(origin, dir, comet_sprite.brawler_reach, comet_sprite.lane_tolerance)
+		var mode := "stomp" if strike_number == 3 else ("knockdown" if strike_number == 2 else "lean")
+		for e in targets:
+			if apply_reaction_strike(e, mode, dir, strike_dmg, {
+				"attack_id": aid,
+				"wall": wall,
+				"knockback": knockback if strike_number == 1 else 0.0,
+				"lean_level": 0,
+				"duration": 0.78 if strike_number == 2 else 0.34,
+				"fall_duration": 0.16,
+			}):
+				struck.append(e)
+	return struck
 
 func bonk_burst(push_min: float, push_max: float) -> void:
 	for e in enemies.duplicate():
@@ -842,6 +967,8 @@ func silver_hit(stage: int) -> void:
 	if wave_active:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	for e in enemies.duplicate():
+		if "reaction" in e and e.reaction != null and not e.reaction.can_accept_standing_hit():
+			continue
 		var gap: Vector2 = e.position - feet
 		var ahead := gap.x * facing
 		if ahead < 0.0 or ahead > reach or absf(gap.y) >= DEPTH[stage]:
@@ -853,7 +980,7 @@ func silver_hit(stage: int) -> void:
 		e.position.x += facing * minf(PUSH[stage], space)
 		e.stagger(STAGGER[stage])
 
-func mags_hit(strike_number: int) -> void:
+func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	mags_sprite.flip_h = hero.flip_h
@@ -863,20 +990,20 @@ func mags_hit(strike_number: int) -> void:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	var strike_dmg: int = mags_sprite.get_strike_damage(strike_number, damage.yoyo)
 	var knockback: float = mags_sprite.get_strike_knockback(strike_number)
-	var stagger_time: float = mags_sprite.get_strike_stagger(strike_number)
+	var stagger_time: float = maxf(mags_sprite.get_strike_stagger(strike_number), 0.34)
+	var aid: Variant = attack_id if attack_id != null else next_attack_id("mags_%d" % strike_number)
 	var targets := mags_sprite.targets_in_reach(enemies)
-	var hit_this_strike: Array = []
+	var mode := "launch" if strike_number == 3 else "lean"
 	for e in targets:
-		if hit_this_strike.has(e) or not is_instance_valid(e):
-			continue
-		hit_this_strike.append(e)
-		if hit_enemy(e, strike_dmg):
-			continue
-		var space := maxf(0.0, (wall - e.position.x) * facing)
-		e.position.x += facing * minf(knockback, space)
-		e.stagger(stagger_time)
+		apply_reaction_strike(e, mode, facing, strike_dmg, {
+			"attack_id": aid,
+			"wall": wall,
+			"knockback": knockback if strike_number < 3 else 0.0,
+			"lean_level": clampi(strike_number - 1, 0, 1),
+			"duration": stagger_time,
+		})
 
-func comet_hit(strike_number: int) -> void:
+func comet_hit(strike_number: int, attack_id: Variant = null) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	comet_sprite.flip_h = hero.flip_h
@@ -886,26 +1013,18 @@ func comet_hit(strike_number: int) -> void:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	var strike_dmg: int = comet_sprite.get_strike_damage(strike_number, damage.yoyo)
 	var knockback: float = comet_sprite.get_strike_knockback(strike_number)
-	var stagger_time: float = comet_sprite.get_strike_stagger(strike_number)
+	var aid: Variant = attack_id if attack_id != null else next_attack_id("comet_%d" % strike_number)
 	var targets := comet_sprite.targets_in_reach(enemies)
-	var hit_this_strike: Array = []
+	var mode := "stomp" if strike_number == 3 else ("knockdown" if strike_number == 2 else "lean")
 	for e in targets:
-		if hit_this_strike.has(e) or not is_instance_valid(e):
-			continue
-		hit_this_strike.append(e)
-		# Hits 1 and 2 strike standing enemies. The boot stomp only lands on a grounded enemy.
-		if e.grounded != (strike_number == 3):
-			continue
-		if hit_enemy(e, strike_dmg):
-			if strike_number == 3:
-				e.begin_knockdown(true)
-			continue
-		if strike_number >= 2:
-			e.knock_down(0.85)
-			continue
-		var space := maxf(0.0, (wall - e.position.x) * facing)
-		e.position.x += facing * minf(knockback, space)
-		e.stagger(stagger_time)
+		apply_reaction_strike(e, mode, facing, strike_dmg, {
+			"attack_id": aid,
+			"wall": wall,
+			"knockback": knockback if strike_number == 1 else 0.0,
+			"lean_level": 0,
+			"duration": 0.78 if strike_number == 2 else 0.34,
+			"fall_duration": 0.16,
+		})
 
 func eva_hit(strike_number: int) -> void:
 	actor.position = feet.round()
@@ -1141,19 +1260,22 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		special_hit_done = true
 		bonk_burst(push_min, push_max)
 	step_daggers(dt)
+	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
 		if not is_instance_valid(e):
 			corpses.erase(e)
 			continue
-		apply_depth_scale(e, e.position.y)
-		if e.advance_knockdown(dt):
+		var clamp_corpse: bool = e.get_meta("entered", false)
+		if e.advance_knockdown(dt, active_bounds, clamp_corpse):
 			corpses.erase(e)
 			e.queue_free()
+			continue
+		apply_depth_scale(e, e.position.y)
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
 		var goal := flank_spot(e) if player_attacking() and e.get_meta("entered") else approach_spot(e, side)
-		var contact: bool = e.advance(dt, feet, goal)
+		var contact: bool = e.advance(dt, feet, goal, active_bounds, e.get_meta("entered", false))
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
 		if contact and hurt <= 0.0:

@@ -3,6 +3,8 @@ extends Sprite2D
 const WALK := preload("res://street/thug_walk.png")
 const PUNCH := preload("res://street/thug_punch.png")
 const HURT := preload("res://street/thug_hurt.png")
+const ReactionScript := preload("res://reactions/enemy_reaction.gd")
+const ReactionProfileScript := preload("res://reactions/enemy_reaction_profile.gd")
 const DOWN_FRAME := 0.12
 const DOWN_HOLD := 0.28
 var walk_speed := 94.0
@@ -20,29 +22,57 @@ var stunned := 0.0
 var stunned_total := 0.0
 var down := false
 var down_time := 0.0
-var grounded := false
-var grounded_time := 0.0
+var recovery_delay := 0.0
 const KNOCKDOWN_TIME := 0.85
 var base_tint := Color.WHITE
+
+var reaction: EnemyReaction = null
+
+var grounded: bool:
+	get:
+		return reaction != null and reaction.is_grounded()
+	set(value):
+		if not value and reaction != null and reaction.is_grounded():
+			reaction.reset(false)
+			guard()
 
 func _init() -> void:
 	texture = PUNCH
 	hframes = 4
 	vframes = 2
-	offset.y = -50
+	offset = Vector2(0, -50)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	reaction = ReactionScript.new()
+	reaction.bind(self, ReactionProfileScript.create_thug_default())
+	reaction.recovered.connect(_on_reaction_recovered)
+	add_child(reaction)
+
+func set_reaction_profile(next_profile: EnemyReactionProfile) -> void:
+	if reaction != null:
+		reaction.bind(self, next_profile)
+
+func _on_reaction_recovered() -> void:
+	stunned = 0.0
+	stunned_total = 0.0
+	punch_time = -1.0
+	recovery_delay = reaction.profile.recovery_pause if reaction != null and reaction.profile != null else 0.12
+	guard()
 
 func guard() -> void:
 	texture = PUNCH
 	hframes = 4
 	vframes = 2
 	frame = 0
+	offset = Vector2(0, -50)
+	rotation = 0.0
 	travel = 0.0
 
 func show_hurt(index: int) -> void:
 	texture = HURT
 	hframes = 4
 	vframes = 1
+	offset = Vector2(0, -50)
+	rotation = 0.0
 	frame = clampi(index, 0, 3)
 
 func walk_to(goal: Vector2, dt: float) -> void:
@@ -55,11 +85,13 @@ func walk_to(goal: Vector2, dt: float) -> void:
 	texture = WALK
 	hframes = 4
 	vframes = 2
+	offset = Vector2(0, -50)
+	rotation = 0.0
 	travel = fmod(travel + distance, STRIDE * 8.0)
 	frame = floori(travel / STRIDE)
 
 func stagger(duration: float) -> void:
-	if down or grounded:
+	if down or (reaction != null and (reaction.is_grounded() or reaction.is_airborne())):
 		return
 	punch_time = -1.0
 	stunned = duration
@@ -67,27 +99,80 @@ func stagger(duration: float) -> void:
 	modulate = base_tint
 	show_hurt(0)
 
-func knock_down(duration: float = KNOCKDOWN_TIME) -> void:
-	if down:
-		return
-	grounded = true
-	grounded_time = duration
+# --- Reusable Reaction Template Methods ---
+
+func apply_lean(level: int, attacker_facing: int, duration: float = 0.34, attack_id: Variant = null) -> bool:
+	if down or reaction == null:
+		return false
+	if not reaction.start_lean(level, attacker_facing, duration, attack_id):
+		return false
+	punch_time = -1.0
+	stunned = reaction.lean_timer
+	stunned_total = maxf(stunned, 0.001)
+	return true
+
+func apply_launch(attacker_facing: int, is_ko: bool = false, attack_id: Variant = null) -> bool:
+	if reaction == null:
+		return false
+	if not reaction.start_launch(attacker_facing, is_ko, attack_id):
+		return false
 	punch_time = -1.0
 	stunned = 0.0
-	modulate = base_tint
-	show_hurt(3)
+	if is_ko:
+		down = true
+	return true
+
+func apply_knockdown(attacker_facing: int, duration: float = 0.78, fall_duration: float = 0.16, is_ko: bool = false, attack_id: Variant = null) -> bool:
+	if reaction == null:
+		return false
+	if not reaction.start_knockdown(attacker_facing, duration, fall_duration, is_ko, attack_id):
+		return false
+	punch_time = -1.0
+	stunned = 0.0
+	if is_ko:
+		down = true
+	return true
+
+func apply_stomp(attacker_facing: int, is_ko: bool = false, attack_id: Variant = null) -> bool:
+	if reaction == null:
+		return false
+	if not reaction.start_stomp(attacker_facing, is_ko, attack_id):
+		return false
+	punch_time = -1.0
+	stunned = 0.0
+	if is_ko:
+		down = true
+	return true
+
+func knock_down(duration: float = KNOCKDOWN_TIME, fall_duration: float = 0.0, attacker_facing: int = 0) -> void:
+	if down or reaction == null:
+		return
+	var face := attacker_facing if attacker_facing != 0 else (-1 if flip_h else 1)
+	punch_time = -1.0
+	stunned = 0.0
+	reaction.start_knockdown(face, duration, fall_duration, false, null)
 
 func begin_knockdown(lying: bool = false) -> void:
 	down = true
-	grounded = false
-	down_time = 0.0 if not lying else 3.0 * DOWN_FRAME
 	punch_time = -1.0
 	stunned = 0.0
+	if reaction != null and (lying or reaction.is_grounded()):
+		reaction.start_defeated(true)
+		return
+	if reaction != null and reaction.is_airborne():
+		reaction.defeated = true
+		return
+	if reaction != null:
+		reaction.reset(false)
+	down_time = 0.0 if not lying else 3.0 * DOWN_FRAME
 	modulate = base_tint
 	show_hurt(3 if lying else 0)
 
-# Returns true when the knockdown has finished and the sprite can be removed.
-func advance_knockdown(dt: float) -> bool:
+# Returns true when the knockdown/defeated reaction has finished and the sprite can be removed.
+func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = false) -> bool:
+	if reaction != null and reaction.is_active():
+		reaction.step(dt, wall_bounds, clamp_x)
+		return reaction.is_defeated_finished()
 	down_time += dt
 	var index := mini(floori(down_time / DOWN_FRAME), 3)
 	show_hurt(index)
@@ -95,21 +180,17 @@ func advance_knockdown(dt: float) -> bool:
 
 # True for just one update at contact. Lock facing during a swing, but test
 # the player's current position on the extended fist, so dodges work.
-func advance(dt: float, player: Vector2, goal: Vector2) -> bool:
+func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = false) -> bool:
 	next_attack = maxf(0.0, next_attack - dt)
-	if grounded:
-		grounded_time -= dt
-		if grounded_time <= 0.0:
-			grounded = false
-			grounded_time = 0.0
-			guard()
-			return false
-		if grounded_time < 0.13:
-			show_hurt(1)
-		elif grounded_time < 0.26:
-			show_hurt(2)
+	if reaction != null and reaction.is_active():
+		reaction.step(dt, wall_bounds, clamp_x)
+		if reaction.is_leaning():
+			stunned = reaction.lean_timer
 		else:
-			show_hurt(3)
+			stunned = 0.0
+		return false
+	if recovery_delay > 0.0:
+		recovery_delay = maxf(0.0, recovery_delay - dt)
 		return false
 	stunned = maxf(0.0, stunned - dt)
 	if stunned > 0.0:

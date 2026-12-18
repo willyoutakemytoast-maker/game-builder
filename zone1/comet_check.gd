@@ -158,10 +158,14 @@ func _run() -> void:
 	_assert_cond(e_near.get_meta("life") == 4 and e_near.grounded, "strike 2 should knock the standing enemy down")
 	_assert_cond(e_behind.get_meta("life") == 6, "enemy behind Comet must not be hit by strike 2")
 
-	# Stomp hits the grounded enemy in front, and does not hit a standing enemy.
+	# Stomp is rejected while falling through the kneeling pose, then lands once fully prone.
 	var stand_life: int = e_behind.get_meta("life")
 	game.comet_hit(3)
-	_assert_cond(e_near.get_meta("life") == 2, "stomp should hit the grounded enemy for 2, got life=%d" % e_near.get_meta("life"))
+	_assert_cond(e_near.get_meta("life") == 4, "stomp during fall pose must be rejected, got life=%d" % e_near.get_meta("life"))
+	for _s in range(12):
+		game.fight(1.0 / 60.0, false)
+	game.comet_hit(3)
+	_assert_cond(e_near.get_meta("life") == 2, "stomp should hit the fully prone enemy for 2, got life=%d" % e_near.get_meta("life"))
 	_assert_cond(e_behind.get_meta("life") == stand_life, "stomp must not hit a standing enemy behind")
 
 	# Flip left. The grounded enemy on the right is now behind and must not be hit.

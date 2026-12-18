@@ -17,7 +17,7 @@ const STANDING_HEIGHT := 108
 @export var sword_reach := 90.0
 @export var lane_tolerance := 18.0
 @export var strike_damage: Array = [1, 1, 1]
-@export var strike_knockback: Array = [12.0, 16.0, 44.0]
+@export var strike_knockback: Array = [0.0, 0.0, 0.0]
 @export var strike_stagger: Array = [0.22, 0.26, 0.36]
 @export var combo_recovery := 0.08
 
