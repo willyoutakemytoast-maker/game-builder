@@ -158,14 +158,18 @@ func advance(dt: float, pressed: bool):
 		host.activate_support()
 	previous = pressed
 	requested = false
+	var tossing: bool = host.is_support_tossing() if host.has_method("is_support_tossing") else host.toss.elapsed >= 0
 	if is_equipped():
-		hint.disabled = not can_activate() or host.toss.elapsed >= 0
+		hint.disabled = not can_activate() or tossing
 	else:
 		var other = host.equipped_support
 		var other_ready: bool = other != null and is_instance_valid(other) and other.has_method("can_activate") and other.can_activate()
-		hint.disabled = not other_ready or host.toss.elapsed >= 0
+		hint.disabled = not other_ready or tossing
 	var pending := cast < 0
-	host.toss.step(dt)
+	if host.has_method("step_support_toss"):
+		host.step_support_toss(dt)
+	else:
+		host.toss.step(dt)
 	if pending and cast == 0:
 		dt = 0
 	if cast >= 0:

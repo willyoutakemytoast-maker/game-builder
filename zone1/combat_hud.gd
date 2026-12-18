@@ -55,6 +55,8 @@ func _draw() -> void:
 		_draw_enemy(enemy)
 	if tuning:
 		_draw_tuner()
+	elif selecting_character:
+		_draw_character_select()
 
 # Project the top of each sprite into HUD pixels. The bar follows depth,
 # camera and attack lean without inheriting the sprite's flip or hit tint.
@@ -87,8 +89,9 @@ func _draw_health() -> void:
 	slash(-20, 0, 60, 42, GOLD)
 	slash(-24, 0, 60, 42, Color("573282"))
 	slash(-37, 0, 60, 42, Color("392254"))
-	draw_texture_rect_region(game.THROW_SHEET, Rect2(3, 2, 40, 40), Rect2(115, 2, 36, 36))
-	heading(64, "ENTER2CREDITS", GOLD)
+	var info: Dictionary = game.get_character_info()
+	draw_texture_rect_region(info["portrait_texture"], Rect2(3, 2, 40, 40), info["portrait_region"])
+	heading(64, info["hud_name"], GOLD)
 	var color := CORAL if health <= 2 else MINT
 	label(239, 18, "HP  %d/%d" % [health, game.MAX_HP], color)
 	for i in game.MAX_HP:
@@ -101,6 +104,10 @@ var slot_text: String:
 	get: return "%d/%d" % [game.bonk_charges, game.MAX_BONKS]
 
 func _draw_bonk() -> void:
+	if game.is_mags():
+		heading(327, "KATANA", CORAL)
+		label(327, 36, "3-HIT COMBO  •  90PX", DIM, 12)
+		return
 	heading(327, "BONK", VIOLET)
 	var color := GOLD if game.bonk_ready else DIM
 	draw_string(body_font, Vector2(327, 36), slot_text, HORIZONTAL_ALIGNMENT_CENTER, 48, 14, color)
@@ -119,36 +126,71 @@ func _draw_stage() -> void:
 		label(550, 36, "WASD / ARROWS   >>", GOLD)
 
 func _draw_keys() -> void:
-	for key in [[745, "J", "YO-YO"], [816, "K", "BONK"], [885, "F2", "TUNE"]]:
+	var attack_label := "SLASH" if game.is_mags() else "YO-YO"
+	var keys := [[732, "J", attack_label], [799, "F1", "HERO"], [868, "F2", "TUNE"]]
+	for key in keys:
 		var x: int = key[0]
-		var width := 25 if key[1] == "F2" else 18
+		var width := 25 if key[1].length() > 1 else 18
 		draw_rect(Rect2(x, 12, width, 19), EDGE)
 		draw_string(body_font, Vector2(x, 26), key[1], HORIZONTAL_ALIGNMENT_CENTER, width, 13, PAPER)
 		label(x + width + 5, 26, key[2], DIM, 12)
 
 const ROWS := ["yoyo", "bonk", "enemy"]
 var tuning := false
+var selecting_character := false
 var row := 0
+var char_cursor := 0
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if event.keycode == KEY_F1:
+		selecting_character = not selecting_character
+		if selecting_character:
+			tuning = false
+			char_cursor = game.Characters.index_of(game.character_id)
+		get_viewport().set_input_as_handled()
+		return
 	if event.keycode == KEY_F2:
 		tuning = not tuning
-	elif not tuning:
+		if tuning:
+			selecting_character = false
+		get_viewport().set_input_as_handled()
 		return
-	else:
+	if selecting_character:
+		var roster: Array = game.get_registered_characters()
 		match event.keycode:
-			KEY_ESCAPE, KEY_ENTER:
-				tuning = false
-			KEY_BACKSPACE:
-				game.damage = game.DEFAULT_DAMAGE.duplicate()
-			KEY_UP, KEY_DOWN:
-				row = wrapi(row + (1 if event.keycode == KEY_DOWN else -1), 0, ROWS.size())
-			KEY_LEFT, KEY_RIGHT:
-				var delta_hp := 1 if event.keycode == KEY_RIGHT else -1
-				var key: String = ROWS[row]
-				game.damage[key] = clampi(game.damage[key] + delta_hp, 1, game.MAX_HP)
+			KEY_ESCAPE:
+				selecting_character = false
+			KEY_LEFT, KEY_UP:
+				char_cursor = wrapi(char_cursor - 1, 0, roster.size())
+			KEY_RIGHT, KEY_DOWN:
+				char_cursor = wrapi(char_cursor + 1, 0, roster.size())
+			KEY_1:
+				game.select_character(roster[0]["id"])
+				selecting_character = false
+			KEY_2:
+				if roster.size() > 1:
+					game.select_character(roster[1]["id"])
+				selecting_character = false
+			KEY_ENTER, KEY_SPACE, KEY_J:
+				game.select_character(roster[char_cursor]["id"])
+				selecting_character = false
+		get_viewport().set_input_as_handled()
+		return
+	if not tuning:
+		return
+	match event.keycode:
+		KEY_ESCAPE, KEY_ENTER:
+			tuning = false
+		KEY_BACKSPACE:
+			game.damage = game.DEFAULT_DAMAGE.duplicate()
+		KEY_UP, KEY_DOWN:
+			row = wrapi(row + (1 if event.keycode == KEY_DOWN else -1), 0, ROWS.size())
+		KEY_LEFT, KEY_RIGHT:
+			var delta_hp := 1 if event.keycode == KEY_RIGHT else -1
+			var key: String = ROWS[row]
+			game.damage[key] = clampi(game.damage[key] + delta_hp, 1, game.MAX_HP)
 	get_viewport().set_input_as_handled()
 
 func _draw_tuner() -> void:
@@ -176,3 +218,27 @@ func _draw_tuner() -> void:
 	label(317, 283, "Up / Down   Select        Left / Right   Adjust", PAPER, 14)
 	label(317, 305, "Backspace   Defaults       F2   Resume", DIM)
 	label(317, 325, "Changes last until you close the game.", DIM, 12)
+
+func _draw_character_select() -> void:
+	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
+	draw_rect(Rect2(236, 108, 496, 250), Color("0a0618aa"))
+	draw_rect(Rect2(232, 104, 496, 250), INK)
+	draw_rect(Rect2(232, 104, 496, 3), GOLD)
+	draw_string(title, Vector2(254, 134), "SELECT FIGHTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
+	label(650, 133, "PAUSED", DIM)
+	var roster: Array = game.get_registered_characters()
+	for i in roster.size():
+		var info: Dictionary = roster[i]
+		var y := 152 + i * 68
+		var selected := i == char_cursor
+		var active: bool = info["id"] == game.character_id
+		draw_rect(Rect2(248, y, 464, 58), EMPTY if selected else Color("1c162d"))
+		if selected:
+			draw_rect(Rect2(248, y, 4, 58), MINT)
+		draw_texture_rect_region(info["portrait_texture"], Rect2(262, y + 9, 40, 40), info["portrait_region"])
+		draw_string(title, Vector2(314, y + 26), "%d. %s" % [i + 1, info["hud_name"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if selected else PAPER)
+		label(314, y + 46, "%s  •  %s" % [info["weapon"], info["style"]], PAPER if selected else DIM, 13)
+		if active:
+			label(644, y + 26, "ACTIVE", MINT, 13)
+	label(254, 308, "Up / Down   Choose        Enter / Space   Confirm", PAPER, 13)
+	label(254, 330, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)

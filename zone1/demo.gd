@@ -1,16 +1,22 @@
 extends Node2D
 
 # Scale ground travel only. Walk cycles use distance; combat uses real time.
+const Characters := preload("res://characters.gd")
+const PlayerInput := preload("res://player_input.gd")
 const WALK_PACE := 0.85
 const PLAYER_SPEED := Vector2(260, 145) * WALK_PACE
 var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
+var mags_sprite := preload("res://Mags/mags.gd").new()
 var actor := Node2D.new()
+var character_id: String = Characters.ENTER2CREDITS_ID
+var player_inputs: Array = [PlayerInput.create_default(0, false)]
 var toss := preload("res://coin/toss.gd").new()
 var support := preload("res://rosa/support.gd").new()
 var equipped_support: Node = null
 var _pending_support_action: Callable = Callable()
+var _pending_support_consume := false
 
 # Six camera-locked waves along zone 1, four thugs each, no reinforcements.
 # camera is the locked left edge and moves 256 px per wave from 0 to 1280.
@@ -50,12 +56,60 @@ func _ready() -> void:
 	hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hero.position.y = -52
 	actor.add_child(hero)
+	mags_sprite.visible = false
+	actor.add_child(mags_sprite)
+	mags_sprite.sword_hit.connect(mags_hit)
+	mags_sprite.summon_apex.connect(_on_mags_summon_apex)
 	actor.add_child(toss)
 	toss.apex.connect(_on_support_coin_apex)
 	equip_support(support)
 	support_drop_pool = [support]
 	support_rng.randomize()
 	refresh()
+
+func is_mags() -> bool:
+	return character_id == Characters.MAGS_NOCTIS_ID
+
+func get_character_info() -> Dictionary:
+	return Characters.get_by_id(character_id)
+
+func get_registered_characters() -> Array:
+	return Characters.all()
+
+func configure_multiplayer_inputs(player_count: int = 2) -> Array:
+	var count := maxi(1, player_count)
+	var mp := count > 1
+	player_inputs.clear()
+	for slot in count:
+		player_inputs.append(PlayerInput.create_default(slot, mp))
+	return player_inputs
+
+func select_character(next_id: String) -> bool:
+	if not Characters.is_registered(next_id):
+		return false
+	cancel_support_toss()
+	silver.cancel()
+	mags_sprite.reset_state()
+	special_wind = 0.0
+	special_hit_done = false
+	yo_taps = 0
+	bonk_tapped = false
+	walk_travel = 0.0
+	character_id = next_id
+	hero.visible = not is_mags()
+	mags_sprite.visible = is_mags()
+	mags_sprite.flip_h = hero.flip_h
+	hero.modulate = Color.WHITE
+	mags_sprite.modulate = Color.WHITE
+	if not is_mags():
+		guard_pose()
+	return true
+
+func cycle_character() -> String:
+	var next_idx := (Characters.index_of(character_id) + 1) % Characters.count()
+	var next_id: String = Characters.get_by_index(next_idx)["id"]
+	select_character(next_id)
+	return character_id
 
 func _exit_tree() -> void:
 	cancel_support_toss()
@@ -64,14 +118,26 @@ func equip_support(next_support: Node) -> void:
 	cancel_support_toss()
 	equipped_support = next_support
 
+func is_support_tossing() -> bool:
+	return toss.elapsed >= 0.0 or (is_mags() and mags_sprite.is_summoning())
+
+func step_support_toss(dt: float) -> void:
+	if is_mags():
+		mags_sprite.step_summon(dt)
+	else:
+		toss.step(dt)
+
 func cancel_support_toss() -> void:
 	_pending_support_action = Callable()
+	_pending_support_consume = false
 	toss.cancel()
+	mags_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
-	if toss.elapsed >= 0.0 or special_wind > 0.0:
+	if is_support_tossing() or special_wind > 0.0:
 		return false
 	var callback := trigger_callback
+	var consume_from_equipped := false
 	if not callback.is_valid():
 		if equipped_support == null:
 			return false
@@ -79,17 +145,36 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 			return false
 		if not equipped_support.has_method("begin_cast"):
 			return false
-		if equipped_support.has_method("consume_charge"):
-			equipped_support.consume_charge()
+		consume_from_equipped = true
 		callback = Callable(equipped_support, "begin_cast")
 	_pending_support_action = callback
 	silver.cancel()
+	mags_sprite.cancel_combo()
 	yo_taps = 0
 	bonk_tapped = false
-	toss.start(hero)
+	if is_mags():
+		_pending_support_consume = consume_from_equipped
+		mags_sprite.flip_h = hero.flip_h
+		mags_sprite.start_summon()
+	else:
+		_pending_support_consume = false
+		if consume_from_equipped and equipped_support.has_method("consume_charge"):
+			equipped_support.consume_charge()
+		toss.start(hero)
 	return true
 
 func _on_support_coin_apex() -> void:
+	var action := _pending_support_action
+	_pending_support_action = Callable()
+	_pending_support_consume = false
+	if action.is_valid():
+		action.call()
+
+func _on_mags_summon_apex() -> void:
+	if _pending_support_consume:
+		_pending_support_consume = false
+		if equipped_support != null and is_instance_valid(equipped_support) and equipped_support.has_method("consume_charge"):
+			equipped_support.consume_charge()
 	var action := _pending_support_action
 	_pending_support_action = Callable()
 	if action.is_valid():
@@ -168,7 +253,7 @@ func step_support_drops(dt: float) -> void:
 		place_support_drop(drop)
 		var spot: Vector2 = drop.get_meta("ground")
 		# Never collect mid coin toss, so a pickup can't cancel or swap during the toss.
-		if toss.elapsed < 0.0 and drop.get_meta("age") >= SUPPORT_DROP_FALL and absf(feet.x - spot.x) < 36.0 and absf(feet.y - spot.y) < 34.0:
+		if not is_support_tossing() and drop.get_meta("age") >= SUPPORT_DROP_FALL and absf(feet.x - spot.x) < 36.0 and absf(feet.y - spot.y) < 34.0:
 			collect_support_drop(drop)
 
 # One support slot: picking up a different support replaces the equipped one,
@@ -232,7 +317,7 @@ func refresh_support_hud() -> void:
 		support.portrait.texture = who.portrait.texture
 	support.hint.text = "SUPPORT   •   E / RT" if charged else "SUPPORT   •   EMPTY"
 	var ready: bool = who != null and is_instance_valid(who) and who.has_method("can_activate") and who.can_activate()
-	support.hint.disabled = not ready or toss.elapsed >= 0.0
+	support.hint.disabled = not ready or is_support_tossing()
 
 func support_has_charge(who) -> bool:
 	if who == null or not is_instance_valid(who):
@@ -255,7 +340,7 @@ func step_support(dt: float, pressed: bool) -> void:
 	else:
 		if pressed:
 			activate_support()
-		toss.step(dt)
+		step_support_toss(dt)
 	# A support replaced mid-summon keeps playing its cast and burns off screen-side.
 	for who in support_drop_pool:
 		if who != equipped_support and is_instance_valid(who) and who.has_method("advance_background"):
@@ -268,56 +353,54 @@ var restart_tapped := false
 var support_tapped := false
 
 func _input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or $HUD/Display.tuning:
+	if not event.is_pressed() or event.is_echo() or $HUD/Display.tuning or $HUD/Display.selecting_character:
 		return
-	if event.is_action_pressed("support_summon"):
+	if event is InputEventKey and event.keycode == KEY_TAB:
+		cycle_character()
+		return
+	if event is InputEventKey and event.keycode == KEY_R:
+		restart_tapped = true
+	var p1 = player_inputs[0]
+	p1.handle_event(event)
+	yo_taps += p1.attack_taps
+	p1.attack_taps = 0
+	if p1.special_tapped:
+		bonk_tapped = true
+		p1.special_tapped = false
+	if p1.support_tapped:
 		support_tapped = true
-	if event is InputEventKey:
-		if event.keycode in [KEY_J, KEY_SPACE]:
-			yo_taps += 1
-		elif event.keycode == KEY_K:
-			bonk_tapped = true
-		elif event.keycode == KEY_R:
-			restart_tapped = true
-	elif event is InputEventJoypadButton:
-		if event.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]:
-			yo_taps += 1
-		elif event.button_index == JOY_BUTTON_Y:
-			bonk_tapped = true
+		p1.support_tapped = false
 
 func _process(delta: float) -> void:
-	if $HUD/Display.tuning:
+	if $HUD/Display.tuning or $HUD/Display.selecting_character:
 		yo_taps = 0
 		bonk_tapped = false
 		restart_tapped = false
 		support_tapped = false
 		return
 	follow_step = 380 * delta
-	var move := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	move += Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-	var yo := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_J)
-	var bonk := Input.is_key_pressed(KEY_K)
-	for pad in Input.get_connected_joypads():
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A) or Input.is_joy_button_pressed(pad, JOY_BUTTON_X):
-			yo = true
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_Y):
-			bonk = true
-	var support_pressed := support_tapped or Input.is_action_pressed("support_summon")
+	var p1 = player_inputs[0]
+	var move: Vector2 = p1.get_move_vector()
+	var yo: bool = p1.is_attack_pressed()
+	var bonk: bool = p1.is_special_pressed()
+	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
 	support_tapped = false
-	var tossing := toss.elapsed >= 0.0
-	var swinging := special_wind > 0.0 or silver.frame >= 0
+	var tossing := is_support_tossing()
+	var swinging := player_attacking()
 	var starting_bonk := (bonk_tapped or (bonk and not bonk_held)) and bonk_ready
 	if tossing or swinging or yo_taps > 0 or yo or starting_bonk:
 		step = Vector2.ZERO
 	else:
 		if move.x != 0:
 			hero.flip_h = move.x < 0
+			mags_sprite.flip_h = hero.flip_h
 		step = move.limit_length() * PLAYER_SPEED * delta
 		feet += step
 	if restart_tapped or Input.is_key_pressed(KEY_R):
 		reset_wave()
 		feet = Vector2(152,397)
 		hero.flip_h = false
+		mags_sprite.flip_h = false
 		refresh()
 		return
 	refresh()
@@ -367,7 +450,7 @@ const MAX_BONKS := 3
 var bonk_charges := MAX_BONKS
 var bonk_held := false
 var bonk_ready: bool:
-	get: return bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
+	get: return not is_mags() and bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
 var special_wind := 0.0
 var special_hit_done := false
 const SPECIAL_WIND := 0.72
@@ -452,7 +535,10 @@ func start_life(recovery: float) -> void:
 	special_wind = 0.0
 	special_hit_done = false
 	hero.modulate = Color.WHITE
-	guard_pose()
+	mags_sprite.modulate = Color.WHITE
+	mags_sprite.reset_state()
+	if not is_mags():
+		guard_pose()
 
 func lane_y(_x: float, lane: int) -> float:
 	# Same three lanes across the zone, including the left stretch.
@@ -611,28 +697,60 @@ func silver_hit(stage: int) -> void:
 		e.position.x += facing * minf(PUSH[stage], space)
 		e.stagger(STAGGER[stage])
 
+func mags_hit(strike_number: int) -> void:
+	actor.position = feet.round()
+	apply_depth_scale(actor, feet.y)
+	mags_sprite.flip_h = hero.flip_h
+	var facing := -1 if mags_sprite.flip_h else 1
+	var wall: float = STREET_MIN_X if facing < 0 else STREET_MAX_X
+	if wave_active:
+		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
+	var strike_dmg: int = mags_sprite.get_strike_damage(strike_number, damage.yoyo)
+	var knockback: float = mags_sprite.get_strike_knockback(strike_number)
+	var stagger_time: float = mags_sprite.get_strike_stagger(strike_number)
+	var targets := mags_sprite.targets_in_reach(enemies)
+	var hit_this_strike: Array = []
+	for e in targets:
+		if hit_this_strike.has(e) or not is_instance_valid(e):
+			continue
+		hit_this_strike.append(e)
+		if hit_enemy(e, strike_dmg):
+			continue
+		var space := maxf(0.0, (wall - e.position.x) * facing)
+		e.position.x += facing * minf(knockback, space)
+		e.stagger(stagger_time)
+
 func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	hurt -= dt
-	if toss.elapsed >= 0.0:
+	mags_sprite.flip_h = hero.flip_h
+	if is_support_tossing():
 		attack = false
 		special_press = false
 		yo_taps = 0
 		bonk_tapped = false
-	var pressed := bonk_tapped or (special_press and not bonk_held)
-	bonk_held = special_press
-	bonk_tapped = false
-	if special_wind > 0.0:
-		special_wind -= dt
-	if pressed and bonk_ready:
-		silver.cancel()
-		bonk_charges -= 1
-		special_wind = SPECIAL_WIND
-		special_hit_done = false
-	if special_wind <= 0.0:
-		silver.advance(dt, attack, yo_taps)
-	yo_taps = 0
-	update_pose()
-	hero.modulate = Color.SALMON if hurt > 0.64 and special_wind <= 0.0 else Color.WHITE
+	if is_mags():
+		bonk_held = special_press
+		bonk_tapped = false
+		mags_sprite.step_combo(dt, attack, yo_taps)
+		yo_taps = 0
+		mags_sprite.step_walk(dt, step.length() > 0.001)
+		mags_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+	else:
+		var pressed := bonk_tapped or (special_press and not bonk_held)
+		bonk_held = special_press
+		bonk_tapped = false
+		if special_wind > 0.0:
+			special_wind -= dt
+		if pressed and bonk_ready:
+			silver.cancel()
+			bonk_charges -= 1
+			special_wind = SPECIAL_WIND
+			special_hit_done = false
+		if special_wind <= 0.0:
+			silver.advance(dt, attack, yo_taps)
+		yo_taps = 0
+		update_pose()
+		hero.modulate = Color.SALMON if hurt > 0.64 and special_wind <= 0.0 else Color.WHITE
 	var push_min := 54.0
 	var push_max := 2186.0
 	if wave_active:
@@ -662,6 +780,8 @@ func player_facing() -> int:
 
 # Enter2Credits is mid yo-yo swing or mid BONK.
 func player_attacking() -> bool:
+	if is_mags():
+		return mags_sprite.is_attacking()
 	return silver.frame >= 0 or special_wind > 0.0
 
 # While the player attacks, thugs circle to the side behind Enter2Credits.
