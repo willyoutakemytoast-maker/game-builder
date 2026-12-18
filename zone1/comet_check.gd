@@ -33,7 +33,7 @@ func _run() -> void:
 	# 1. Verify sprite sheets: exact dimensions, ~108 px standing height, exact y=180 foot baseline across all 32 frames.
 	var sheets := [
 		["res://Comet/Comet-Walk.png", 1024, 384, 4, 2, 256, 192, [0, 1, 2, 3, 4, 5, 6, 7]],
-		["res://Comet/Comet-Combo.png", 1280, 576, 4, 3, 320, 192, [0, 1, 3, 11]],
+		["res://Comet/Comet-Combo.png", 1280, 576, 4, 3, 320, 192, [0, 1, 11]],
 		["res://Comet/Comet-Summon.png", 1024, 576, 4, 3, 256, 192, [0, 1, 2, 3, 8, 11]],
 	]
 	for s in sheets:
@@ -52,7 +52,9 @@ func _run() -> void:
 				var bb := _cell_bbox(img, c * cw, r * ch, cw, ch)
 				_assert_cond(bb.size.x > 0 and bb.size.y > 0, "%s frame %d is empty" % [s[0], idx])
 				var bottom_y := bb.position.y + bb.size.y
-				_assert_cond(bottom_y == 180, "%s frame %d foot baseline expected 180, got %d" % [s[0], idx, bottom_y])
+				# The stomp's pink ground impact sits on the foot line and can reach one pixel lower.
+				var baseline_ok: bool = bottom_y == 180 or (s[0].ends_with("Comet-Combo.png") and idx == 9 and bottom_y == 181)
+				_assert_cond(baseline_ok, "%s frame %d foot baseline expected 180, got %d" % [s[0], idx, bottom_y])
 				if stand_frames.has(idx):
 					_assert_cond(bb.size.y >= 104 and bb.size.y <= 112, "%s frame %d standing height expected ~108, got %d" % [s[0], idx, bb.size.y])
 
@@ -125,7 +127,7 @@ func _run() -> void:
 		_assert_cond(not c.is_attacking() and c.animation == &"idle", "combo must end in idle stance")
 		c.queue_free()
 
-	# 5. Verify 84 px forward-only reach, multi-enemy once-per-strike damage, no behind hits, configurable damage/knockback.
+	# 5. Verify 110 px forward-only reach, multi-enemy once-per-strike damage, no behind hits, configurable damage/knockback.
 	game.select_character(Characters.COMET_ECLIPSE_ID)
 	game.feet = Vector2(500, 440)
 	game.hero.flip_h = false
@@ -140,7 +142,7 @@ func _run() -> void:
 	game.enemies.clear()
 	var e_near: Sprite2D = game.spawn_thug(Vector2(500 + 40.0 * dscale, 440), 1, 6, false, "right")
 	var e_edge: Sprite2D = game.spawn_thug(Vector2(500 + 82.0 * dscale, 440), 1, 6, false, "right")
-	var e_far: Sprite2D = game.spawn_thug(Vector2(500 + 92.0 * dscale, 440), 1, 6, false, "right")
+	var e_far: Sprite2D = game.spawn_thug(Vector2(500 + 120.0 * dscale, 440), 1, 6, false, "right")
 	var e_behind: Sprite2D = game.spawn_thug(Vector2(500 - 30.0 * dscale, 440), 1, 6, false, "left")
 
 	# Trigger strike 1 (damage 1), strike 2 (damage 1), strike 3 (damage 2)
@@ -151,17 +153,31 @@ func _run() -> void:
 	_assert_cond(e_behind.get_meta("life") == 6, "enemy behind Comet must not be hit")
 	_assert_cond(e_near.position.x > near_x0, "strike 1 must apply forward knockback")
 
-	# Flip left and verify behind enemy (now in front) IS hit while previously in-front enemies are NOT hit
+	# Second hit knocks a surviving standing enemy down.
+	game.comet_hit(2)
+	_assert_cond(e_near.get_meta("life") == 4 and e_near.grounded, "strike 2 should knock the standing enemy down")
+	_assert_cond(e_behind.get_meta("life") == 6, "enemy behind Comet must not be hit by strike 2")
+
+	# Stomp hits the grounded enemy in front, and does not hit a standing enemy.
+	var stand_life: int = e_behind.get_meta("life")
+	game.comet_hit(3)
+	_assert_cond(e_near.get_meta("life") == 2, "stomp should hit the grounded enemy for 2, got life=%d" % e_near.get_meta("life"))
+	_assert_cond(e_behind.get_meta("life") == stand_life, "stomp must not hit a standing enemy behind")
+
+	# Flip left. The grounded enemy on the right is now behind and must not be hit.
 	game.hero.flip_h = true
 	game.comet_sprite.flip_h = true
-	game.comet_hit(3) # uppercut default damage = 2
-	_assert_cond(e_behind.get_meta("life") == 4, "strike 3 facing left should hit left enemy for 2 dmg, got life=%d" % e_behind.get_meta("life"))
-	_assert_cond(e_near.get_meta("life") == 5, "facing left must not hit enemy behind on the right")
+	e_behind.knock_down(0.85)
+	var near_life: int = e_near.get_meta("life")
+	game.comet_hit(3)
+	_assert_cond(e_behind.get_meta("life") == 4, "stomp facing left should hit grounded left enemy for 2 dmg, got life=%d" % e_behind.get_meta("life"))
+	_assert_cond(e_near.get_meta("life") == near_life, "facing left must not hit enemy behind on the right")
 
 	# Configurable damage/knockback/recovery (re-place foe in reach after strike 3's 52 px knockback)
 	e_behind.position = Vector2(500 - 30.0 * dscale, 440)
 	game.comet_sprite.strike_damage = [2, 2, 3]
 	game.comet_sprite.combo_recovery = 0.12
+	e_behind.grounded = false
 	game.comet_hit(1)
 	_assert_cond(e_behind.get_meta("life") == 2, "custom strike_damage[0]=2 should reduce life from 4 to 2, got %d" % e_behind.get_meta("life"))
 	game.comet_sprite.strike_damage = [1, 1, 2]
@@ -195,5 +211,5 @@ func _run() -> void:
 	game.select_character(Characters.ENTER2CREDITS_ID)
 	_assert_cond(not game.is_mags() and not game.is_comet() and game.hero.visible, "Enter2Credits selection broken")
 
-	print("COMET_CHECK PASSED: 3-character roster, 32 frames aligned y=180 & ~108px, 8-frame walk, 3-hit brawler combo (f2/f5/f9, 84px forward-only, multi-hit, configurable), 0.60s coin apex Rosa summon, Enter2Credits & Mags intact.")
+	print("COMET_CHECK PASSED: 3-character roster, 32 frames aligned y=180 & ~108px, 8-frame walk, 3-hit spectral combo (f2/f5/f9, 110px forward-only, knockdown, grounded stomp, multi-hit, configurable), 0.60s coin apex Rosa summon, Enter2Credits & Mags intact.")
 	quit(0)

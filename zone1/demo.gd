@@ -520,6 +520,7 @@ func refresh() -> void:
 signal zone_two_requested
 const Thug := preload("res://thug.gd")
 var enemies: Array[Thug] = []
+var corpses: Array[Thug] = []
 var reached := false
 const MAX_HP := 6
 # Playtest adjustments last through R, but never change the saved defaults.
@@ -592,6 +593,10 @@ func reset_wave() -> void:
 	for e in enemies:
 		e.queue_free()
 	enemies.clear()
+	for e in corpses:
+		if is_instance_valid(e):
+			e.queue_free()
+	corpses.clear()
 	clear_daggers()
 	clear_support_drops()
 	wave_index = 0
@@ -740,7 +745,8 @@ func hit_enemy(e: Sprite2D, amount: int) -> bool:
 		return false
 	var drop_at := e.position
 	enemies.erase(e)
-	e.queue_free()
+	e.begin_knockdown()
+	corpses.append(e)
 	note_kill(e.get_meta("tough"))
 	roll_support_drop(drop_at)
 	return true
@@ -828,7 +834,15 @@ func comet_hit(strike_number: int) -> void:
 		if hit_this_strike.has(e) or not is_instance_valid(e):
 			continue
 		hit_this_strike.append(e)
+		# Hits 1 and 2 strike standing enemies. The boot stomp only lands on a grounded enemy.
+		if e.grounded != (strike_number == 3):
+			continue
 		if hit_enemy(e, strike_dmg):
+			if strike_number == 3:
+				e.begin_knockdown(true)
+			continue
+		if strike_number >= 2:
+			e.knock_down(0.85)
 			continue
 		var space := maxf(0.0, (wall - e.position.x) * facing)
 		e.position.x += facing * minf(knockback, space)
@@ -1031,6 +1045,14 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		special_hit_done = true
 		bonk_burst(push_min, push_max)
 	step_daggers(dt)
+	for e in corpses.duplicate():
+		if not is_instance_valid(e):
+			corpses.erase(e)
+			continue
+		apply_depth_scale(e, e.position.y)
+		if e.advance_knockdown(dt):
+			corpses.erase(e)
+			e.queue_free()
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1

@@ -7,15 +7,15 @@ signal summon_apex
 const WALK_STRIDE := 22.0
 const COMBO_FPS := 12.0
 const SUMMON_FPS := 15.0
-const DAMAGE_FRAMES := [2, 5, 9] # zero-indexed: near twin back arms, far twin back arms, grounded human fist uppercut
+const DAMAGE_FRAMES := [2, 5, 9] # zero-indexed: near spectral pair, far spectral pair after the turn, boot stomp
 const LINK_WINDOW := 0.25
 const SUMMON_APEX_FRAME := 9 # 9 / 15.0 = 0.60 s
 const SUMMON_APEX_TIME := float(SUMMON_APEX_FRAME) / SUMMON_FPS
 const SUMMON_FRAME_COUNT := 12
 const STANDING_HEIGHT := 108
 
-@export var brawler_reach := 84.0
-@export var lane_tolerance := 18.0
+@export var brawler_reach := 110.0
+@export var lane_tolerance := 22.0
 @export var strike_damage: Array = [1, 1, 2]
 @export var strike_knockback: Array = [14.0, 18.0, 52.0]
 @export var strike_stagger: Array = [0.24, 0.28, 0.42]
