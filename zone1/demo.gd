@@ -52,6 +52,8 @@ func _ready() -> void:
 	actor.add_child(toss)
 	toss.apex.connect(_on_support_coin_apex)
 	equip_support(support)
+	support_drop_pool = [support]
+	support_rng.randomize()
 	refresh()
 
 func _exit_tree() -> void:
@@ -91,6 +93,111 @@ func _on_support_coin_apex() -> void:
 	_pending_support_action = Callable()
 	if action.is_valid():
 		action.call()
+
+# Support pickups drop from defeated enemies. Every entry is a support character
+# node; add future supports here and they drop through the same logic.
+const SUPPORT_DROP_CHANCE := 0.10
+const SUPPORT_DROP_FALL := 0.65
+const STREET_MIN_X := 54.0
+const STREET_MAX_X := 2186.0
+const STREET_TOP_Y := 373.0
+const STREET_BOTTOM_Y := 520.0
+var support_drop_pool: Array = []
+var support_drops: Array[Sprite2D] = []
+var support_rng := RandomNumberGenerator.new()
+
+func support_drop_bounds() -> Rect2:
+	# While a wave locks the camera the player cannot leave the wave's walls.
+	var min_x := STREET_MIN_X
+	var max_x := STREET_MAX_X
+	if wave_active and wave_index < waves.size():
+		min_x = maxf(min_x, waves[wave_index].min_x)
+		max_x = minf(max_x, waves[wave_index].max_x)
+	return Rect2(min_x, STREET_TOP_Y, max_x - min_x, STREET_BOTTOM_Y - STREET_TOP_Y)
+
+func clamp_support_drop(at: Vector2) -> Vector2:
+	var bounds := support_drop_bounds()
+	return Vector2(clampf(at.x, bounds.position.x, bounds.end.x), clampf(at.y, bounds.position.y, bounds.end.y))
+
+# Roll the 10% chance for one defeated enemy. Returns the drop or null.
+func roll_support_drop(at: Vector2) -> Sprite2D:
+	if support_drop_pool.is_empty():
+		return null
+	if support_rng.randf() >= SUPPORT_DROP_CHANCE:
+		return null
+	var who = support_drop_pool[support_rng.randi_range(0, support_drop_pool.size() - 1)]
+	return spawn_support_drop(at, who)
+
+func spawn_support_drop(at: Vector2, who) -> Sprite2D:
+	var spot := clamp_support_drop(at)
+	var drop := Sprite2D.new()
+	if who != null and "pickup" in who and who.pickup is Sprite2D and who.pickup.texture != null:
+		drop.texture = who.pickup.texture
+		drop.hframes = who.pickup.hframes
+	else:
+		drop.texture = preload("res://rosa/pickup.png")
+		drop.hframes = 8
+	drop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	drop.set_meta("support", who)
+	drop.set_meta("ground", spot)
+	drop.set_meta("age", 0.0)
+	drop.position = spot
+	$Actors.add_child(drop)
+	support_drops.append(drop)
+	place_support_drop(drop)
+	return drop
+
+func place_support_drop(drop: Sprite2D) -> void:
+	var spot: Vector2 = drop.get_meta("ground")
+	var age: float = drop.get_meta("age")
+	# Same fall-in as Rosa's original pickup, then a gentle bob.
+	var lift := 24.0 + roundf(136.0 * pow(maxf(0.0, 1.0 - age / SUPPORT_DROP_FALL), 2.0))
+	if age > SUPPORT_DROP_FALL:
+		lift += roundf(3.0 * sin((age - SUPPORT_DROP_FALL) * 5.0))
+	drop.frame = int(age * 10.0) % drop.hframes
+	drop.position = spot - Vector2(0, lift)
+	apply_depth_scale(drop, spot.y)
+
+func step_support_drops(dt: float) -> void:
+	for drop in support_drops.duplicate():
+		if not is_instance_valid(drop):
+			support_drops.erase(drop)
+			continue
+		drop.set_meta("age", float(drop.get_meta("age")) + dt)
+		place_support_drop(drop)
+		var spot: Vector2 = drop.get_meta("ground")
+		if drop.get_meta("age") >= SUPPORT_DROP_FALL and absf(feet.x - spot.x) < 36.0 and absf(feet.y - spot.y) < 34.0:
+			collect_support_drop(drop)
+
+func collect_support_drop(drop: Sprite2D) -> void:
+	var who = drop.get_meta("support")
+	support_drops.erase(drop)
+	drop.queue_free()
+	if who == null or not is_instance_valid(who):
+		return
+	if who.has_method("grant_charge"):
+		who.grant_charge()
+	elif "charges" in who:
+		who.charges += 1
+	# Equip the dropped support if nothing is equipped, or if the current one is
+	# empty and no coin toss is running (equipping cancels a toss).
+	if equipped_support == null or (equipped_support != who and toss.elapsed < 0.0 and not support_has_charge(equipped_support)):
+		equip_support(who)
+
+func support_has_charge(who) -> bool:
+	if who == null or not is_instance_valid(who):
+		return false
+	if "charges" in who:
+		return who.charges > 0
+	if "stored" in who:
+		return who.stored
+	return who.has_method("can_activate") and who.can_activate()
+
+func clear_support_drops() -> void:
+	for drop in support_drops:
+		if is_instance_valid(drop):
+			drop.queue_free()
+	support_drops.clear()
 
 func step_support(dt: float, pressed: bool) -> void:
 	if equipped_support != null and equipped_support.has_method("advance"):
@@ -161,6 +268,7 @@ func _process(delta: float) -> void:
 		return
 	refresh()
 	step_support(delta, support_pressed)
+	step_support_drops(delta)
 	fight(delta, yo, bonk)
 
 func refresh() -> void:
@@ -264,6 +372,7 @@ func reset_wave() -> void:
 	for e in enemies:
 		e.queue_free()
 	enemies.clear()
+	clear_support_drops()
 	wave_index = 0
 	wave_active = false
 	wave_kills = 0
@@ -389,9 +498,11 @@ func hit_enemy(e: Sprite2D, amount: int) -> bool:
 	if life > 0:
 		e.set_meta("life", life)
 		return false
+	var drop_at := e.position
 	enemies.erase(e)
 	e.queue_free()
 	note_kill(e.get_meta("tough"))
+	roll_support_drop(drop_at)
 	return true
 
 func bonk_burst(push_min: float, push_max: float) -> void:

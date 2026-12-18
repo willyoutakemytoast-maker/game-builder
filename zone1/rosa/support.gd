@@ -15,6 +15,8 @@ var seal := Sprite2D.new()
 var clock := 0.0
 var cast := -1.0
 var stored := false
+# Each collected support pickup adds one charge. stored stays true while charges remain.
+var charges := 0
 var previous := false
 var drop := Vector2(268, 396)
 
@@ -52,9 +54,20 @@ func can_activate() -> bool:
 	return stored and not host.enemies.is_empty()
 
 func consume_charge() -> void:
-	stored = false
+	charges = maxi(0, charges - 1)
+	stored = charges > 0
+	if stored:
+		hint.text = "SUPPORT   •   E / RT"
+		return
 	portrait.hide()
 	hint.text = "ROSA   •   TOSS"
+
+# Called by the zone when the player collects a dropped support pickup.
+func grant_charge() -> void:
+	charges += 1
+	stored = true
+	portrait.show()
+	hint.text = "SUPPORT   •   E / RT"
 
 func begin_cast():
 	hint.text = "ROSA   •   CASTING"
@@ -78,11 +91,13 @@ func reset():
 	clock = 0
 	cast = -1
 	stored = false
+	charges = 0
 	rose.hide()
 	seal.hide()
 	portrait.hide()
-	hint.text = "SUPPORT   •   PICK UP  >"
-	pickup.show()
+	hint.text = "SUPPORT   •   PICK UP DROPS"
+	# Support pickups now drop from defeated enemies; nothing is pre-placed.
+	pickup.hide()
 	pickup.position = drop - Vector2(0, 160)
 
 func advance(dt: float, pressed: bool):
@@ -91,9 +106,7 @@ func advance(dt: float, pressed: bool):
 	pickup.position = drop - Vector2(0, 24 + round(136 * pow(maxf(0, 1 - clock / 0.65), 2)))
 	if pickup.visible and clock >= 0.65 and absf(host.feet.x - drop.x) < 36 and absf(host.feet.y - drop.y) < 34:
 		pickup.hide()
-		portrait.show()
-		stored = true
-		hint.text = "SUPPORT   •   E / RT"
+		grant_charge()
 	if (requested or (pressed and not previous)) and can_activate():
 		host.activate_support()
 	previous = pressed
@@ -117,7 +130,7 @@ func advance(dt: float, pressed: bool):
 			rose.hide()
 			seal.hide()
 			cast = -1
-			hint.text = "SUPPORT   •   EMPTY"
+			hint.text = "SUPPORT   •   E / RT" if stored else "SUPPORT   •   EMPTY"
 	for e in host.enemies.duplicate():
 		if is_instance_valid(e):
 			tick(e, dt if cast < 0 else minf(dt, maxf(0, cast - IGNITION)))

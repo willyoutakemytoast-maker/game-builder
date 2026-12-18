@@ -27,6 +27,27 @@ func expect(ok: bool, label: String) -> void:
 func count_apex() -> void:
 	apex_count += 1
 
+# Drop a support pickup at the player's feet and let it land and be collected.
+func collect_drop(d, who = null) -> void:
+	if who == null:
+		who = d.support
+	d.spawn_support_drop(d.feet, who)
+	d.step_support_drops(1.0)
+
+# Kill one enemy through hit_enemy with a forced drop roll.
+func kill_with_roll(d, e, roll: float) -> void:
+	# Find a seed whose first roll lands on the wanted side of the chance.
+	var seed_value := 0
+	while true:
+		var probe := RandomNumberGenerator.new()
+		probe.seed = seed_value
+		var v := probe.randf()
+		if (roll < 0.10 and v < 0.10) or (roll >= 0.10 and v >= 0.10):
+			break
+		seed_value += 1
+	d.support_rng.seed = seed_value
+	d.hit_enemy(e, 99)
+
 func verify() -> void:
 	var d = load("res://demo.tscn").instantiate()
 	root.add_child(d)
@@ -40,9 +61,12 @@ func verify() -> void:
 
 	# 2. Pickup, HUD button, click activation and exact apex frame
 	d.reset_wave()
-	d.feet = s.drop
+	# No guaranteed pre-placed pickup: Support starts empty and drops come from enemies.
+	expect(not s.pickup.visible and not s.stored and s.charges == 0 and d.support_drops.is_empty(), "no pre-placed support pickup on startup")
 	s.advance(1.0, false)
-	expect(s.hint.disabled and s.stored and s.portrait.visible, "pickup stores Rosa charge before combat")
+	expect(not s.pickup.visible and not s.stored, "sidewalk pickup never appears while walking")
+	collect_drop(d)
+	expect(s.hint.disabled and s.stored and s.charges == 1 and s.portrait.visible and d.support_drops.is_empty(), "dropped pickup stores Rosa charge before combat")
 	d.feet.x = 360.0
 	d.refresh()
 	s.advance(0.02, false)
@@ -67,7 +91,7 @@ func verify() -> void:
 		apex_count = 0
 		d.reset_wave()
 		d.hero.flip_h = true
-		d.feet = s.drop
+		collect_drop(d)
 		s.advance(1.0, false)
 		d.feet.x = 360.0
 		d.refresh()
@@ -76,7 +100,7 @@ func verify() -> void:
 		d.reset_wave()
 		expect(not d.toss.visible and d.hero.visible and apex_count == 0, "reset cancels toss cleanly at %d fps" % fps)
 		# Defeat mid-toss cancels cleanly too
-		d.feet = s.drop
+		collect_drop(d)
 		s.advance(1.0, false)
 		d.feet.x = 360.0
 		d.refresh()
@@ -87,7 +111,7 @@ func verify() -> void:
 		# Full toss at this framerate
 		d.reset_wave()
 		d.hero.flip_h = true
-		d.feet = s.drop
+		collect_drop(d)
 		s.advance(1.0, false)
 		d.feet.x = 360.0
 		d.refresh()
@@ -101,9 +125,9 @@ func verify() -> void:
 
 	# 4. Rosa full 3-second cast, green seal, persistent burn, Zone 1 kill integration, boss/miniboss caps
 	d.reset_wave()
-	d.feet = s.drop
+	collect_drop(d)
 	s.advance(1.0, true)
-	expect(s.stored and s.portrait.visible, "Rosa stored on pickup")
+	expect(s.stored and s.portrait.visible, "Rosa stored on dropped pickup")
 	s.advance(0.01, false)
 	d.feet = Vector2(360, 397)
 	d.refresh()
@@ -170,7 +194,95 @@ func verify() -> void:
 
 	d.equip_support(s)
 	d.reset_wave()
-	expect(s.pickup.visible and not s.stored, "reset restores Rosa pickup")
+	expect(not s.pickup.visible and not s.stored and s.charges == 0 and d.support_drops.is_empty(), "reset clears charges and leaves no pre-placed pickup")
+
+	# 6. Enemy drops: 10% chance, deterministic rolls, clamping, charges, burn kills, cleanup
+	expect(is_equal_approx(d.SUPPORT_DROP_CHANCE, 0.10), "SUPPORT_DROP_CHANCE is 10%")
+	d.feet = Vector2(360, 397)
+	d.refresh()
+	expect(d.wave_active and d.enemies.size() == 3, "Wave 1 active for drop tests")
+	var before: int = d.support_drops.size()
+	kill_with_roll(d, d.enemies[0], 0.5)
+	expect(d.support_drops.size() == before, "losing roll on enemy kill drops nothing")
+	var victim = d.enemies[0]
+	var victim_at: Vector2 = victim.position
+	kill_with_roll(d, victim, 0.05)
+	expect(d.support_drops.size() == before + 1, "winning roll on enemy kill drops a support pickup")
+	var dropped = d.support_drops.back()
+	expect(dropped.get_meta("support") == s and dropped.get_meta("ground").distance_to(d.clamp_support_drop(victim_at)) < 0.01, "drop lands at the defeated enemy and belongs to Rosa")
+	var wave: Dictionary = d.waves[d.wave_index]
+	for at in [Vector2(-300, 200), Vector2(5000, 900), Vector2(wave.max_x + 200.0, 600), Vector2(wave.min_x - 200.0, 300)]:
+		var clamped = d.spawn_support_drop(at, s)
+		var spot: Vector2 = clamped.get_meta("ground")
+		expect(spot.x >= wave.min_x and spot.x <= wave.max_x and spot.y >= 373.0 and spot.y <= 520.0, "drop from %s clamped into walkable bounds (%s)" % [at, spot])
+		expect(is_equal_approx(clamped.scale.x, d.depth_scale(spot.y)), "drop depth-scaled on the street")
+	d.clear_support_drops()
+	d.support_rng.seed = 20261217
+	var wins := 0
+	for _i in 20000:
+		if d.roll_support_drop(Vector2(500, 440)) != null:
+			wins += 1
+	var rate := float(wins) / 20000.0
+	expect(rate > 0.09 and rate < 0.11, "drop rate near 10% over 20000 rolls")
+	print("drop rate over 20000 rolls: %.4f" % rate)
+	d.reset_wave()
+	d.feet = Vector2(360, 397)
+	d.refresh()
+	expect(not s.stored and d.support_drops.is_empty(), "fresh start has no charges or drops")
+	var foe = d.enemies[0]
+	kill_with_roll(d, foe, 0.05)
+	expect(d.support_drops.size() == 1, "enemy kill drops pickup for collection test")
+	d.feet = d.support_drops[0].get_meta("ground")
+	d.step_support_drops(0.3)
+	expect(d.support_drops.size() == 1 and not s.stored, "pickup cannot be collected before it lands")
+	d.step_support_drops(0.5)
+	expect(d.support_drops.is_empty() and s.stored and s.charges == 1 and d.equipped_support == s, "collecting enemy drop equips Rosa with one charge")
+	s.advance(0.02, true)
+	expect(d.toss.visible and not d.hero.visible and not s.stored and s.charges == 0, "E starts Panda's silver coin toss and spends the charge")
+	s.advance(0.57, false)
+	expect(not s.rose.visible, "Rosa waits for the apex after enemy-drop activation")
+	s.advance(0.02, false)
+	expect(s.rose.visible and d.toss.coin == Vector2(34, -156), "Rosa triggers at exact apex after enemy-drop activation")
+	for _i in 20:
+		s.advance(1.0 / 60.0, false)
+	expect(d.hero.visible and not d.toss.visible, "coin toss finishes after enemy-drop activation")
+	collect_drop(d)
+	collect_drop(d)
+	expect(s.charges == 2 and s.stored, "second dropped pickup adds a charge")
+	s.consume_charge()
+	expect(s.charges == 1 and s.stored and s.portrait.visible, "using one of two charges keeps Rosa ready")
+	s.consume_charge()
+	expect(s.charges == 0 and not s.stored and not s.portrait.visible, "using the last charge empties Support")
+	var burn_kills := 0
+	var burn_drops := 0
+	for attempt in 60:
+		if d.enemies.is_empty():
+			break
+		var burning = d.enemies[0]
+		burning.set_meta("life", 1)
+		s.ignite(burning)
+		var count_before: int = d.support_drops.size()
+		s.tick(burning, 1.0)
+		if not d.enemies.has(burning):
+			burn_kills += 1
+		if d.support_drops.size() > count_before:
+			burn_drops += 1
+			expect(d.support_drops.back().get_meta("support") == s, "burn-kill drop belongs to Rosa")
+	expect(burn_kills > 0, "Rosa burn kills run through hit_enemy without errors")
+	print("burn kills: %d, burn-kill drops: %d" % [burn_kills, burn_drops])
+	d.spawn_support_drop(Vector2(500, 420), s)
+	d.spawn_support_drop(Vector2(600, 480), s)
+	var live: Array = d.support_drops.duplicate()
+	expect(live.size() >= 2, "multiple uncollected drops exist before reset")
+	d.reset_wave()
+	expect(d.support_drops.is_empty() and s.charges == 0, "reset clears uncollected drops and charges")
+	await process_frame
+	await process_frame
+	var leaked := 0
+	for drop in live:
+		if is_instance_valid(drop):
+			leaked += 1
+	expect(leaked == 0, "cleared drops are freed without leaks")
 
 	print("SUPPORT_OK" if failures == 0 else "SUPPORT_FAIL (%d failures)" % failures)
 	quit(0 if failures == 0 else 1)
