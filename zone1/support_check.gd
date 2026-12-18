@@ -132,7 +132,7 @@ func verify() -> void:
 	d.feet = Vector2(360, 397)
 	d.refresh()
 	var wave1_initial: int = d.enemies.size()
-	expect(wave1_initial == 3, "Wave 1 starts with 3 thugs")
+	expect(wave1_initial == 4, "Wave 1 starts with 4 thugs")
 	var seal_checked := false
 	for i in 226:
 		s.advance(1.0 / 60.0, i == 0)
@@ -151,7 +151,7 @@ func verify() -> void:
 	for _i in 120:
 		s.advance(1.0 / 60.0, false)
 		d.fight(1.0 / 60.0, false)
-	expect(d.wave_kills >= 3 and d.behind_spawned, "Rosa burn kills trigger Zone 1 wave_kills and reinforcements")
+	expect(d.wave_kills >= 3 and d.enemies.size() + d.wave_kills == 4, "Rosa burn kills count toward wave_kills without adding reinforcements")
 
 	for rank in ["boss", "miniboss"]:
 		var e := Sprite2D.new()
@@ -200,7 +200,7 @@ func verify() -> void:
 	expect(is_equal_approx(d.SUPPORT_DROP_CHANCE, 0.10), "SUPPORT_DROP_CHANCE is 10%")
 	d.feet = Vector2(360, 397)
 	d.refresh()
-	expect(d.wave_active and d.enemies.size() == 3, "Wave 1 active for drop tests")
+	expect(d.wave_active and d.enemies.size() == 4, "Wave 1 active for drop tests")
 	var before: int = d.support_drops.size()
 	kill_with_roll(d, d.enemies[0], 0.5)
 	expect(d.support_drops.size() == before, "losing roll on enemy kill drops nothing")

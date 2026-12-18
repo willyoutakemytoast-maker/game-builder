@@ -1,15 +1,31 @@
 ENTER2CREDITS / ZONE 01
 Import project.godot in Godot 4 and press F5. Move with arrows or WASD.
 Tap Space/J (pad A/X) three times or hold to chain the Silver yo-yo attacks. Tap K (pad Y) for the separate purple BONK special during combat.
-Three BONKs per life. Each gold emblem is one charge. It dims when used, even on a miss. Release and press again after the animation finishes. Waiting, reinforcements and new waves never refill charges.
+Three BONKs per life. Each gold emblem is one charge. It dims when used, even on a miss. Release and press again after the animation finishes. Waiting and new waves never refill charges.
 Each health segment is 1 HP: player 6 (red at 2 or less), regular thugs 3 (coral), tough thugs 6 (gold). Defeat restores health and all three charges in place. R restarts the zone with full health and charges.
 F2 pauses to tune damage: up/down choose an attack, left/right change its damage (1–6), Backspace restores defaults, F2 or Esc resumes. Defaults: yo-yo 1, BONK 2, thug hit 1. Changes survive R, not closing the game.
-Four waves lock scrolling until each group is cleared: 3 thugs by the cafe, 2 after the fire escape, 3 by the tattoo shop (one tougher, tinted red), then 4 by the bookstore and garage (one tougher). Continue right for zone_two_requested.
+Six waves lock scrolling until each group is cleared. Each wave has exactly four thugs and there are no reinforcements.
+  Wave  Trigger  Camera  Walls (min_x..max_x)  Entries (lane)                     Tough thugs
+  1     360      0       54..900               right(0), left(2), bottom(1), right(1)   0
+  2     940      256     310..1156             right(2), bottom(0), left(1), right(0)   0
+  3     1196     512     566..1412             left(0), right(1), bottom(2), right(2)   1
+  4     1452     768     822..1668             right(0), left(1), bottom(2), left(2)    1
+  5     1708     1024    1078..1924            right(1), bottom(0), left(2), bottom(1)  2
+  6     1964     1280    1334..2186            left(0), right(2), bottom(1), bottom(2)  2
+The HUD reads WAVE 1/6 through WAVE 6/6 and counts the thugs left. Continue right for zone_two_requested.
+Entries: "left" and "right" thugs start off the sides of the locked view. "bottom" thugs start below the
+540 px viewport (feet at y 600..630, x inside the view) and walk up onto the street (y 373..520).
+Thugs still walking in are never snapped onto the street; once a thug has entered it stays inside the wave walls.
+While Enter2Credits is attacking (yo-yo combo or BONK), thugs that have entered circle to the side behind
+the player: they arc diagonally toward a line about 62 px above or below the player (the other way if that
+runs off the street edge), pass behind, then line up and punch from behind. When the player is not
+attacking, thugs approach from the front as before.
 Connect this signal to your next scene loader. Zone 2 is not included.
 Silver Combo: SilverCombo/Combo.png (4 x 6, 320 x 192 cells) and Combo.tres supply the poses and timing.
   1-8   Straight Throw: launch forward, contact on 6.
   9-15  Silver Slash: a wide sweep, contact on 13.
   16-24 Overhead Slam: ground burst on 21, then return to guard.
+The combo plays 10% faster than the authored timing (COMBO_SPEED := 1.10 in silver_combo.gd): a full 24-pose combo lasts about 1.452 s instead of 1.597 s, with the same poses, contacts, links and 150 px reach.
 One tap plays one stage. Tap again during the move or within 0.25 s afterward to link. Hold to repeat.
 Per hit, each enemy in reach takes the tuned yo-yo damage once. The slam pushes hardest.
 Mid range: every yo-yo contact reaches two character spaces, 2 x 75 = 150 px from the feet pivot
@@ -31,4 +47,4 @@ Run godot --headless -s check.gd after import for the automated checks.
 
 Normal and tough thugs use the supplied walk and punch animations (street/thug_walk.png and street/thug_punch.png, 4 x 2 cells of 112 x 104 pixels). Their feet share a baseline; their left-facing artwork is mirrored to face right.
 Thugs enter from offscreen on different lanes, then follow the player horizontally and in depth. The closest on each side moves in while the rest stagger behind. A normal punch locks facing, then checks range on pose 5. Dodge by stepping away or changing depth, or interrupt with a hit. Already overlapping bodies can still make immediate contact.
-In wave 4, when the special thug dies, three new special thugs come in from off screen on random lanes.
+Waves never add extra thugs after they start: each of the six waves has exactly four thugs.

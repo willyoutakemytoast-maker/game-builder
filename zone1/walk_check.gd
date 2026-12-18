@@ -92,7 +92,7 @@ func run() -> void:
 	var start: Vector2 = game.feet
 	key(KEY_J, true)
 	var thrown: Array = []
-	for i in 34:
+	for i in 30:
 		game._process(DT)
 		if i == 0:
 			key(KEY_J, false)

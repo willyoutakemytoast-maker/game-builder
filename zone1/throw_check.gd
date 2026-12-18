@@ -164,7 +164,52 @@ func repeat_chain() -> void:
 		if all_poses.is_empty() or all_poses.back() != silver_frame():
 			all_poses.append(silver_frame())
 	key(KEY_J, false)
-	expect(all_poses == range(1,25) + range(1,25), "holding loops from slam to straight throw")
+	# At 10% faster the held combo finishes two loops sooner and starts a third.
+	expect(all_poses.size() >= 48 and all_poses.slice(0, 48) == range(1,25) + range(1,25), "holding loops from slam to straight throw")
+	for i in range(48, all_poses.size()):
+		expect(all_poses[i] == i - 48 + 1, "third loop restarts in order")
+
+# Measure one full 24-pose combo and the contact frames from the visible poses.
+func combo_speed(fps: int) -> void:
+	game.reset_wave()
+	game.feet = Vector2(200, 384)
+	game.hero.flip_h = false
+	var dt := 1.0 / fps
+	var elapsed := 0.0
+	var stage_at := {}
+	var poses := []
+	var contacts := []
+	key(KEY_J, true)
+	var started := false
+	for _tick in range(3 * fps):
+		game._process(dt)
+		var pose := silver_frame()
+		if not started:
+			if pose == 0:
+				continue
+			started = true
+			elapsed = 0.0
+		if pose > 0 and (poses.is_empty() or poses.back() != pose):
+			poses.append(pose)
+		if poses.size() > 1 and pose == 1 and poses[-2] == 24:
+			poses.pop_back()
+			break
+		if pose in [6, 13, 21] and not stage_at.has(pose):
+			stage_at[pose] = elapsed
+		elapsed += dt
+	key(KEY_J, false)
+	game._process(dt)
+	var total := elapsed
+	# Authored durations at speed 15, before COMBO_SPEED.
+	var durations := [1.0,1.4,1.0,0.7,0.65,1.8,0.85,0.9,1.1,0.7,0.7,0.7,1.4,0.7,0.8,0.8,1.1,1.7,0.85,0.55,0.65,1.7,1.0,1.2]
+	var base := 0.0
+	for d in durations:
+		base += d / 15.0
+	var expected: float = base / game.silver.COMBO_SPEED
+	print("combo fps=", fps, " duration=", snappedf(total, 0.001), " expected=", snappedf(expected, 0.001), " old=", snappedf(base, 0.001), " poses=", poses.size(), " contact times=", stage_at)
+	expect(poses == range(1, 25), "all 24 poses at %d fps" % fps)
+	expect(absf(total - expected) <= 1.5 / fps, "full combo lasts authored time / 1.10 at %d fps" % fps)
+	expect(absf(total / base - 1.0 / 1.10) < 0.02, "combo duration is ~9.09%% shorter at %d fps" % fps)
 
 func run() -> void:
 	game = load("res://demo.tscn").instantiate()
@@ -173,6 +218,8 @@ func run() -> void:
 	for fps in [30,60,120]:
 		chain(1, fps, false)
 		chain(-1, fps, true)
+	for fps in [30, 60, 120]:
+		combo_speed(fps)
 	boundaries()
 	special_priority()
 	sweep()

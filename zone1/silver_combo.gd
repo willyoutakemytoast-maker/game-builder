@@ -6,6 +6,8 @@ const CLIP := preload("res://SilverCombo/Combo.tres")
 const SHEET := preload("res://SilverCombo/Combo.png")
 const CONTACTS := [5, 12, 20] # zero-based: throw, slash, slam
 const LINK_WINDOW := 0.25
+# The combo plays 10% faster than the authored SpriteFrames timing.
+const COMBO_SPEED := 1.10
 var frame := -1
 var next_start := 0
 var remaining := 0.0
@@ -20,7 +22,7 @@ func cancel() -> void:
 	was_down = false
 
 func frame_seconds() -> float:
-	return CLIP.get_frame_duration(&"combo", frame) / CLIP.get_animation_speed(&"combo")
+	return CLIP.get_frame_duration(&"combo", frame) / CLIP.get_animation_speed(&"combo") / COMBO_SPEED
 
 func advance(dt: float, down: bool, taps: int) -> void:
 	# Held input can continue at a boundary, but does not accumulate taps.

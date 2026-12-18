@@ -12,24 +12,25 @@ var support := preload("res://rosa/support.gd").new()
 var equipped_support: Node = null
 var _pending_support_action: Callable = Callable()
 
-# Four waves along zone 1. camera is the locked left edge.
-# Each thug is [x, y, life, tough].
+# Six camera-locked waves along zone 1, four thugs each, no reinforcements.
+# camera is the locked left edge and moves 256 px per wave from 0 to 1280.
+# Each thug is [life, tough, entry, lane]: entry is "left", "right" or "bottom".
 # lanes: 0 is back by the shops, 1 is the middle, 2 is the front by the curb.
 var waves := [
-	{"trigger": 360.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0, "pattern": "wave1",
-		"thugs": [[620.0, 0, 3, false], [740.0, 2, 3, false], [860.0, 1, 3, false]]},
-	{"trigger": 980.0, "camera": 420.0, "min_x": 474.0, "max_x": 1320.0, "pattern": "wave2",
-		"thugs": [[1080.0, 0, 3, false], [1240.0, 2, 3, false]]},
-	{"trigger": 1450.0, "camera": 860.0, "min_x": 914.0, "max_x": 1760.0, "pattern": "wave2",
-		"thugs": [[1520.0, 0, 3, false], [1630.0, 2, 6, true], [1740.0, 1, 3, false]]},
-	{"trigger": 1880.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2186.0, "pattern": "final",
-		"thugs": [[1960.0, 0, 3, false], [2040.0, 2, 6, true], [2110.0, 1, 3, false], [2170.0, 2, 3, false]]},
+	{"trigger": 360.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 0], [3, false, "left", 2], [3, false, "bottom", 1], [3, false, "right", 1]]},
+	{"trigger": 940.0, "camera": 256.0, "min_x": 310.0, "max_x": 1156.0,
+		"thugs": [[3, false, "right", 2], [3, false, "bottom", 0], [3, false, "left", 1], [3, false, "right", 0]]},
+	{"trigger": 1196.0, "camera": 512.0, "min_x": 566.0, "max_x": 1412.0,
+		"thugs": [[3, false, "left", 0], [3, false, "right", 1], [3, false, "bottom", 2], [6, true, "right", 2]]},
+	{"trigger": 1452.0, "camera": 768.0, "min_x": 822.0, "max_x": 1668.0,
+		"thugs": [[3, false, "right", 0], [6, true, "left", 1], [3, false, "bottom", 2], [3, false, "left", 2]]},
+	{"trigger": 1708.0, "camera": 1024.0, "min_x": 1078.0, "max_x": 1924.0,
+		"thugs": [[6, true, "right", 1], [3, false, "bottom", 0], [3, false, "left", 2], [6, true, "bottom", 1]]},
+	{"trigger": 1964.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2186.0,
+		"thugs": [[6, true, "left", 0], [3, false, "right", 2], [6, true, "bottom", 1], [3, false, "bottom", 2]]},
 ]
 var wave_kills := 0
-var behind_spawned := false
-var sides_spawned := false
-var specials_spawned := false
-var next_lane := 0
 var wave_index := 0
 var wave_active := false
 
@@ -429,10 +430,6 @@ func reset_wave() -> void:
 	wave_index = 0
 	wave_active = false
 	wave_kills = 0
-	behind_spawned = false
-	sides_spawned = false
-	specials_spawned = false
-	next_lane = 0
 	reached = false
 	bonk_held = false
 	walk_travel = 0.0
@@ -470,80 +467,93 @@ func apply_depth_scale(node: Node2D, y: float) -> void:
 	var s := depth_scale(y)
 	node.scale = Vector2(s, s)
 
-func take_lane() -> int:
-	var lane := next_lane
-	next_lane = (next_lane + 1) % 3
-	return lane
-
 func offscreen_x(from_left: bool, slot: int) -> float:
 	var left: float = waves[wave_index].camera
 	if from_left:
 		return left - 80.0 - slot * 54.0
 	return left + 960.0 + 80.0 + slot * 54.0
 
+# Bottom entries start below the 540 px viewport and walk up onto the street.
+const BOTTOM_ENTRY_Y := 600.0
+
+func offscreen_bottom(slot: int, lane: int) -> Vector2:
+	var left: float = waves[wave_index].camera
+	# Spread across the locked view, clear of the very edges.
+	var x := left + 200.0 + slot * 230.0 + lane * 40.0
+	x = clampf(x, left + 140.0, left + 820.0)
+	return Vector2(x, BOTTOM_ENTRY_Y + slot * 15.0)
+
 func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
+	var entry := "right"
+	if wave_active and x < waves[wave_index].camera:
+		entry = "left"
+	spawn_thug(Vector2(x, lane_y(x, lane)), lane, life, tough, entry)
+
+func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String) -> Thug:
 	var e := Thug.new()
 	e.walk_speed *= WALK_PACE
-	e.position = Vector2(x, lane_y(x, lane))
-	e.flip_h = x < feet.x
+	e.position = at
+	e.flip_h = at.x < feet.x
 	# Offset the initial step so a group doesn't march in lockstep.
 	e.travel = lane * 3 * Thug.STRIDE
 	e.set_meta("life", life)
 	e.set_meta("max_life", life)
 	e.set_meta("tough", tough)
 	e.set_meta("lane", lane)
+	e.set_meta("entry", entry)
+	# Entered once the thug is on the street inside the wave walls; from then on
+	# it stays inside the active wave bounds.
+	var inside_x := at.x >= STREET_MIN_X and at.x <= STREET_MAX_X
+	if wave_active:
+		inside_x = at.x >= waves[wave_index].min_x and at.x <= waves[wave_index].max_x
+	e.set_meta("entered", inside_x and at.y >= STREET_TOP_Y and at.y <= STREET_BOTTOM_Y)
+	e.set_meta("flank_side", 0)
 	e.base_tint = Color(1.0, 0.55, 0.42) if tough else Color.WHITE
 	e.modulate = e.base_tint
 	$Actors.add_child(e)
 	enemies.append(e)
 	apply_depth_scale(e, e.position.y)
+	return e
 
 func start_wave() -> void:
 	wave_active = true
 	wave_kills = 0
-	behind_spawned = false
-	sides_spawned = false
-	specials_spawned = false
-	next_lane = 0
 	var wave: Dictionary = waves[wave_index]
-	var slot := 0
+	var slots := {"left": 0, "right": 0, "bottom": 0}
 	for spec in wave.thugs:
-		add_thug(offscreen_x(false, slot), take_lane(), spec[2], spec[3])
-		slot += 1
+		var entry: String = spec[2]
+		var lane: int = spec[3]
+		var slot: int = slots[entry]
+		slots[entry] = slot + 1
+		if entry == "bottom":
+			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry)
+		else:
+			var x := offscreen_x(entry == "left", slot)
+			spawn_thug(Vector2(x, lane_y(x, lane)), lane, spec[0], spec[1], entry)
 
-func spawn_behind() -> void:
-	behind_spawned = true
-	var facing := -1 if hero.flip_h else 1
-	var from_left := facing > 0
-	for i in 3:
-		add_thug(offscreen_x(from_left, i), take_lane(), 3, false)
-
-func spawn_both_sides() -> void:
-	sides_spawned = true
-	add_thug(offscreen_x(true, 0), take_lane(), 3, false)
-	add_thug(offscreen_x(true, 1), take_lane(), 3, false)
-	add_thug(offscreen_x(false, 0), take_lane(), 3, false)
-
-func spawn_specials() -> void:
-	specials_spawned = true
-	var lanes := [0, 1, 2]
-	lanes.shuffle()
-	for i in 3:
-		var from_left := i == 0
-		add_thug(offscreen_x(from_left, i), lanes[i], 6, true)
-
-func note_kill(tough: bool) -> void:
+func note_kill(_tough: bool) -> void:
 	wave_kills += 1
-	var pattern: String = waves[wave_index].pattern
-	if pattern == "wave1" and wave_kills == 1 and not behind_spawned:
-		spawn_behind()
-	elif pattern == "wave2":
-		if wave_kills == 1 and not behind_spawned:
-			spawn_behind()
-		elif behind_spawned and not sides_spawned and enemies.size() == 2:
-			spawn_both_sides()
-	elif pattern == "final" and tough and not specials_spawned:
-		spawn_specials()
+
+func wave_bounds() -> Vector2:
+	if wave_active and wave_index < waves.size():
+		return Vector2(waves[wave_index].min_x, waves[wave_index].max_x)
+	return Vector2(STREET_MIN_X, STREET_MAX_X)
+
+# Keep entered thugs inside the active wave walls and the street band.
+# Thugs still walking in from the sides or the bottom are left alone.
+func contain_thug(e: Thug) -> void:
+	if not e.get_meta("entered"):
+		var bounds := wave_bounds()
+		var on_street := e.position.y <= STREET_BOTTOM_Y and e.position.y >= STREET_TOP_Y
+		if e.get_meta("entry") == "bottom":
+			if e.position.y <= STREET_BOTTOM_Y:
+				e.set_meta("entered", true)
+		elif e.position.x >= bounds.x and e.position.x <= bounds.y and on_street:
+			e.set_meta("entered", true)
+	if e.get_meta("entered"):
+		var bounds := wave_bounds()
+		e.position.x = clampf(e.position.x, bounds.x, bounds.y)
+		e.position.y = clampf(e.position.y, STREET_TOP_Y, STREET_BOTTOM_Y)
 
 # Return true if the target was defeated, including overkill from tuned hits.
 func hit_enemy(e: Sprite2D, amount: int) -> bool:
@@ -635,7 +645,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
-		var contact: bool = e.advance(dt, feet, approach_spot(e, side))
+		var goal := flank_spot(e) if player_attacking() and e.get_meta("entered") else approach_spot(e, side)
+		var contact: bool = e.advance(dt, feet, goal)
+		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
 		if contact and hurt <= 0.0:
 			hp -= damage.enemy
@@ -644,6 +656,53 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				defeat()
 				refresh()
 				return
+
+func player_facing() -> int:
+	return -1 if hero.flip_h else 1
+
+# Enter2Credits is mid yo-yo swing or mid BONK.
+func player_attacking() -> bool:
+	return silver.frame >= 0 or special_wind > 0.0
+
+# While the player attacks, thugs circle to the side behind Enter2Credits.
+# A thug still in front first steps out of the yo-yo's lane (above or below
+# the player), walks past the player along that line, then closes in behind.
+const FLANK_BACK := 56.0
+const FLANK_SPREAD := 44.0
+const FLANK_LANE := 62.0
+
+func flank_spot(e: Thug) -> Vector2:
+	var facing := player_facing()
+	var bounds := wave_bounds()
+	# Space the thugs behind the player by their order along the street.
+	var mates: Array = []
+	for other in enemies:
+		if other.get_meta("entered"):
+			mates.append(other)
+	mates.sort_custom(func(a, b): return a.position.x < b.position.x if a.position.x != b.position.x else a.get_index() < b.get_index())
+	var rank := maxi(0, mates.find(e))
+	var back_x := feet.x - facing * (FLANK_BACK + FLANK_SPREAD * rank)
+	# Keep the spot inside the wave when the player hugs a wall.
+	if back_x < bounds.x + 8.0 or back_x > bounds.y - 8.0:
+		back_x = feet.x + facing * (FLANK_BACK + FLANK_SPREAD * rank)
+	back_x = clampf(back_x, bounds.x, bounds.y)
+	var rel := (e.position.x - feet.x) * facing
+	var lane_gap := e.position.y - feet.y
+	if rel < -12.0:
+		# Behind: line up on the player's lane and punch.
+		e.set_meta("flank_side", 0)
+		return Vector2(back_x, feet.y)
+	var side: int = e.get_meta("flank_side")
+	if side == 0:
+		side = 1 if lane_gap >= 0.0 else -1
+	# Pick the other way around if this side runs off the street edge.
+	if feet.y + side * FLANK_LANE > STREET_BOTTOM_Y or feet.y + side * FLANK_LANE < STREET_TOP_Y:
+		side = -side
+	e.set_meta("flank_side", side)
+	var pass_y := clampf(feet.y + side * FLANK_LANE, STREET_TOP_Y, STREET_BOTTOM_Y)
+	# Arc diagonally toward the passing line behind the player instead of
+	# stepping straight out, so the thug keeps moving around while in front.
+	return Vector2(back_x, pass_y)
 
 # Spawn lanes are entry points, not rails. The front thug on each side
 # closes to punching distance; the others follow in staggered positions.

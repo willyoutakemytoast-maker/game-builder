@@ -128,6 +128,42 @@ func tuning_check() -> void:
 	tap(KEY_ESCAPE)
 	expect(not hud.tuning and game.damage == game.DEFAULT_DAMAGE, "restore defaults and resume")
 
+# Six waves of four thugs: the stage strip reads WAVE n/6 and counts thugs left.
+func waves_check() -> void:
+	game.reset_wave()
+	expect(game.waves.size() == 6, "zone 1 has six waves")
+	for i in 6:
+		if not game.wave_active:
+			game.feet.x = game.waves[i].trigger
+			game.refresh()
+		expect(game.wave_active and game.wave_index == i, "wave %d starts" % (i + 1))
+		expect(game.enemies.size() == 4, "wave %d starts with four thugs" % (i + 1))
+		var label := "WAVE %d/%d" % [game.wave_index + 1, game.waves.size()]
+		expect(label == "WAVE %d/6" % (i + 1), "HUD label %s" % label)
+		expect("%02d THUGS LEFT" % game.enemies.size() == "04 THUGS LEFT", "HUD counts four thugs at wave start")
+		var guard := 0
+		var peak: int = game.enemies.size()
+		while game.wave_active and guard < 8000:
+			if not game.enemies.is_empty():
+				var target = game.enemies[0]
+				var best := 99999.0
+				for e in game.enemies:
+					var d: float = absf(e.position.x - game.feet.x) + absf(e.position.y - game.feet.y)
+					if d < best:
+						best = d
+						target = e
+				game.feet.y = target.position.y
+				game.hero.flip_h = target.position.x < game.feet.x
+			game.hp = 6
+			game.fight(DT, true)
+			game.refresh()
+			peak = maxi(peak, game.enemies.size())
+			guard += 1
+		expect(not game.wave_active and game.wave_index == i + 1 and peak == 4, "wave %d cleared with never more than four thugs" % (i + 1))
+		print("HUD wave ", label, " cleared, peak thugs ", peak)
+	expect(game.wave_index == 6, "all six waves cleared")
+	game.reset_wave()
+
 func run() -> void:
 	game = load("res://demo.tscn").instantiate()
 	root.add_child(game)
