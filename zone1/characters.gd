@@ -1,12 +1,14 @@
 extends RefCounted
 # Playable character registry for Zone 1.
-# Keeps Enter2Credits as the default (index 0) and registers Mags Noctis alongside.
+# Keeps Enter2Credits as the default (index 0) and registers Mags Noctis and Comet Eclipse alongside.
 
 const ENTER2CREDITS_ID := "enter2credits"
 const MAGS_NOCTIS_ID := "mags_noctis"
+const COMET_ECLIPSE_ID := "comet_eclipse"
 
 const ENTER2CREDITS_PORTRAIT := preload("res://street/panda_throw.png")
 const MAGS_PORTRAIT := preload("res://Mags/Mags-Combo.png")
+const COMET_PORTRAIT := preload("res://Comet/Comet-Combo.png")
 
 const ROSTER := [
 	{
@@ -31,6 +33,18 @@ const ROSTER := [
 		"has_bonk": false,
 		"portrait_texture": MAGS_PORTRAIT,
 		"portrait_region": Rect2(138, 70, 38, 38),
+	},
+	{
+		"id": COMET_ECLIPSE_ID,
+		"name": "Comet Eclipse",
+		"hud_name": "COMET ECLIPSE",
+		"weapon": "BRAWLER",
+		"style": "4-arm back strikes & fist uppercut",
+		"reach": 84.0,
+		"standing_height": 108,
+		"has_bonk": false,
+		"portrait_texture": COMET_PORTRAIT,
+		"portrait_region": Rect2(146, 68, 38, 38),
 	},
 ]
 

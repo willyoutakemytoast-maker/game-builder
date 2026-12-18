@@ -108,6 +108,10 @@ func _draw_bonk() -> void:
 		heading(327, "KATANA", CORAL)
 		label(327, 36, "3-HIT COMBO  •  90PX", DIM, 12)
 		return
+	if game.is_comet():
+		heading(327, "BRAWLER", VIOLET)
+		label(327, 36, "3-HIT COMBO  •  84PX", DIM, 12)
+		return
 	heading(327, "BONK", VIOLET)
 	var color := GOLD if game.bonk_ready else DIM
 	draw_string(body_font, Vector2(327, 36), slot_text, HORIZONTAL_ALIGNMENT_CENTER, 48, 14, color)
@@ -126,7 +130,7 @@ func _draw_stage() -> void:
 		label(550, 36, "WASD / ARROWS   >>", GOLD)
 
 func _draw_keys() -> void:
-	var attack_label := "SLASH" if game.is_mags() else "YO-YO"
+	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else "YO-YO")
 	var keys := [[732, "J", attack_label], [799, "F1", "HERO"], [868, "F2", "TUNE"]]
 	for key in keys:
 		var x: int = key[0]
@@ -172,6 +176,10 @@ func _input(event: InputEvent) -> void:
 			KEY_2:
 				if roster.size() > 1:
 					game.select_character(roster[1]["id"])
+				selecting_character = false
+			KEY_3:
+				if roster.size() > 2:
+					game.select_character(roster[2]["id"])
 				selecting_character = false
 			KEY_ENTER, KEY_SPACE, KEY_J:
 				game.select_character(roster[char_cursor]["id"])
@@ -220,16 +228,18 @@ func _draw_tuner() -> void:
 	label(317, 325, "Changes last until you close the game.", DIM, 12)
 
 func _draw_character_select() -> void:
-	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
-	draw_rect(Rect2(236, 108, 496, 250), Color("0a0618aa"))
-	draw_rect(Rect2(232, 104, 496, 250), INK)
-	draw_rect(Rect2(232, 104, 496, 3), GOLD)
-	draw_string(title, Vector2(254, 134), "SELECT FIGHTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
-	label(650, 133, "PAUSED", DIM)
 	var roster: Array = game.get_registered_characters()
+	var panel_h := 114 + roster.size() * 68
+	var panel_y := 86
+	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
+	draw_rect(Rect2(236, panel_y + 4, 496, panel_h), Color("0a0618aa"))
+	draw_rect(Rect2(232, panel_y, 496, panel_h), INK)
+	draw_rect(Rect2(232, panel_y, 496, 3), GOLD)
+	draw_string(title, Vector2(254, panel_y + 30), "SELECT FIGHTER", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
+	label(650, panel_y + 29, "PAUSED", DIM)
 	for i in roster.size():
 		var info: Dictionary = roster[i]
-		var y := 152 + i * 68
+		var y := panel_y + 48 + i * 68
 		var selected := i == char_cursor
 		var active: bool = info["id"] == game.character_id
 		draw_rect(Rect2(248, y, 464, 58), EMPTY if selected else Color("1c162d"))
@@ -240,5 +250,5 @@ func _draw_character_select() -> void:
 		label(314, y + 46, "%s  •  %s" % [info["weapon"], info["style"]], PAPER if selected else DIM, 13)
 		if active:
 			label(644, y + 26, "ACTIVE", MINT, 13)
-	label(254, 308, "Up / Down   Choose        Enter / Space   Confirm", PAPER, 13)
-	label(254, 330, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)
+	label(254, panel_y + panel_h - 46, "Up / Down / 1-3   Choose        Enter / Space   Confirm", PAPER, 13)
+	label(254, panel_y + panel_h - 24, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)
