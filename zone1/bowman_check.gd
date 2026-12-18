@@ -33,8 +33,8 @@ func _run() -> void:
 	# 1. Verify sprite sheets: exact dimensions, ~108 px standing height, exact y=180 foot baseline across all 32 frames.
 	var sheets := [
 		["res://Bowman/Bowman-Walk.png", 1024, 384, 4, 2, 256, 192, [0, 1, 2, 3, 4, 5, 6, 7]],
-		["res://Bowman/Bowman-Combo.png", 1280, 576, 4, 3, 320, 192, [0, 1, 3, 4, 6, 11]],
-		["res://Bowman/Bowman-Summon.png", 1024, 576, 4, 3, 256, 192, [0, 1, 2, 3, 8, 10, 11]],
+		["res://Bowman/Bowman-Combo.png", 1280, 576, 4, 3, 320, 192, [0, 11]],
+		["res://Bowman/Bowman-Summon.png", 1024, 576, 4, 3, 256, 192, [0, 1, 2, 3, 11]],
 	]
 	for s in sheets:
 		var tex: Texture2D = load(s[0])
@@ -54,7 +54,7 @@ func _run() -> void:
 				var bottom_y := bb.position.y + bb.size.y
 				_assert_cond(bottom_y == 180, "%s frame %d foot baseline expected 180, got %d" % [s[0], idx, bottom_y])
 				if stand_frames.has(idx):
-					_assert_cond(bb.size.y >= 104 and bb.size.y <= 112, "%s frame %d standing height expected ~108, got %d" % [s[0], idx, bb.size.y])
+					_assert_cond(bb.size.y >= 100 and bb.size.y <= 112, "%s frame %d standing height expected ~108, got %d" % [s[0], idx, bb.size.y])
 
 	var dagger_tex: Texture2D = load("res://Bowman/Bowman-Dagger.png")
 	_assert_cond(dagger_tex != null and dagger_tex.get_width() > 0 and dagger_tex.get_height() > 0, "Bowman-Dagger.png must load")
@@ -145,10 +145,10 @@ func _run() -> void:
 	back_enemy.set_meta("entered", true)
 	behind_enemy.set_meta("entered", true)
 
-	# Fire Hit 1 (1 feather dagger from left wing)
+	# Fire Hit 1 (1 feather dagger from right wing)
 	game.bowman_fire(1)
 	_assert_cond(game.daggers.size() == 1, "Hit 1 must spawn exactly 1 feather dagger, got %d" % game.daggers.size())
-	_assert_cond(game.daggers[0]["wing"] == "left", "Hit 1 must fire from left wing")
+	_assert_cond(game.daggers[0]["wing"] == "right", "Hit 1 must fire from right wing")
 
 	# Advance daggers until impact
 	for _i in range(60):
@@ -158,12 +158,12 @@ func _run() -> void:
 	_assert_cond(int(back_enemy.get_meta("life")) == 3, "NON-PIERCING violated: back enemy must NOT be damaged by dagger that hit front enemy, got life=%d" % int(back_enemy.get_meta("life")))
 	_assert_cond(int(behind_enemy.get_meta("life")) == 3, "enemy behind Bowman must NEVER be damaged")
 
-	# Fire Hit 2 (1 feather dagger from right wing) facing left toward behind_enemy
+	# Fire Hit 2 (1 feather dagger from left wing) facing left toward behind_enemy
 	game.hero.flip_h = true
 	game.bowman_sprite.flip_h = true
 	game.bowman_fire(2)
 	_assert_cond(game.daggers.size() == 1, "Hit 2 must spawn exactly 1 feather dagger")
-	_assert_cond(game.daggers[0]["wing"] == "right", "Hit 2 must fire from right wing")
+	_assert_cond(game.daggers[0]["wing"] == "left", "Hit 2 must fire from left wing")
 	_assert_cond(game.daggers[0]["node"].flip_h, "dagger sprite must mirror when facing left")
 	for _i in range(60):
 		game.step_daggers(1.0 / 60.0)

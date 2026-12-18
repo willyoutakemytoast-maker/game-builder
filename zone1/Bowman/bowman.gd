@@ -7,7 +7,7 @@ const DAGGER_TEXTURE := preload("res://Bowman/Bowman-Dagger.png")
 const WALK_FPS := 10.0
 const COMBO_FPS := 12.0
 const SUMMON_FPS := 15.0
-const FIRE_FRAMES := [2, 5, 9] # zero-indexed: left wing (1 dagger), right wing (1 dagger), both wings (3-dagger spread)
+const FIRE_FRAMES := [2, 5, 9] # zero-indexed: right wing (1 dagger), left wing (1 dagger), both wings (3-dagger spread)
 const LINK_WINDOW := 0.25
 const SUMMON_APEX_FRAME := 9 # 9 / 15.0 = 0.60 s
 const SUMMON_APEX_TIME := float(SUMMON_APEX_FRAME) / SUMMON_FPS
@@ -202,7 +202,7 @@ func build_volley(strike_number: int, origin: Vector2, facing: int, depth_s: flo
 	var kb := get_strike_knockback(strike_number)
 	var stag := get_strike_stagger(strike_number)
 	if strike_number == 1:
-		# Hit 1: left wing sweeps forward to launch 1 feather dagger
+		# Hit 1: right wing sweeps forward to launch 1 feather dagger
 		volley.append({
 			"pos": origin + Vector2(dir * 34.0 * depth_s, 0.0),
 			"vel": Vector2(dir * dagger_speed, 0.0),
@@ -214,10 +214,10 @@ func build_volley(strike_number: int, origin: Vector2, facing: int, depth_s: flo
 			"max_range": dagger_range,
 			"hit_radius": dagger_hit_radius,
 			"lane_tolerance": lane_tolerance,
-			"wing": "left",
+			"wing": "right",
 		})
 	elif strike_number == 2:
-		# Hit 2: right wing sweeps forward to launch 1 feather dagger
+		# Hit 2: left wing sweeps forward to launch 1 feather dagger
 		volley.append({
 			"pos": origin + Vector2(dir * 36.0 * depth_s, 0.0),
 			"vel": Vector2(dir * dagger_speed, 0.0),
@@ -229,7 +229,7 @@ func build_volley(strike_number: int, origin: Vector2, facing: int, depth_s: flo
 			"max_range": dagger_range,
 			"hit_radius": dagger_hit_radius,
 			"lane_tolerance": lane_tolerance,
-			"wing": "right",
+			"wing": "left",
 		})
 	else:
 		# Hit 3: both wings thrust forward to launch a 3-dagger spread
