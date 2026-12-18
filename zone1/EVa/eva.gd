@@ -3,21 +3,24 @@ extends AnimatedSprite2D
 signal whip_hit(number: int)
 signal summon_apex
 
-const WALK_FPS := 10.0
-const COMBO_FPS := 12.0
+const WALK_FPS := 7.0
+const COMBO_FPS := 15.0
 const SUMMON_FPS := 15.0
-const DAMAGE_FRAMES := [2, 5, 9] # zero-indexed: 1st forward whip swipe, 2nd reverse whip swipe, 3rd overhead downward whip slam
+const COMBO_FRAME_COUNT := 16
+const DAMAGE_FRAMES := [3, 6, 13] # zero-indexed: 1st horizontal swipe, 2nd reverse horizontal swipe, 3rd overhead downward slam
+const LINK_BREAK_FRAMES := [5, 9] # natural chain pause boundaries between strike 1->2 and strike 2->3
 const LINK_WINDOW := 0.25
 const SUMMON_APEX_FRAME := 9 # 9 / 15.0 = 0.60 s
 const SUMMON_APEX_TIME := float(SUMMON_APEX_FRAME) / SUMMON_FPS
 const SUMMON_FRAME_COUNT := 12
-const STANDING_HEIGHT := 103
+const STANDING_HEIGHT := 95
 
-@export var whip_reach := 135.0
-@export var lane_tolerance := 20.0
+@export var move_speed := Vector2(140.0, 90.0)
+@export var whip_reach := 134.0
+@export var lane_tolerance := 22.0
 @export var strike_damage: Array = [1, 1, 2]
 @export var strike_knockback: Array = [16.0, 20.0, 56.0]
-@export var strike_stagger: Array = [0.24, 0.28, 0.44]
+@export var strike_stagger: Array = [0.24, 0.24, 0.40]
 @export var combo_recovery := 0.08
 
 var combo_frame := -1
@@ -54,6 +57,9 @@ func is_in_recovery() -> bool:
 
 func is_summoning() -> bool:
 	return summon_elapsed >= 0.0
+
+func busy() -> bool:
+	return is_attacking() or is_summoning()
 
 func cancel_combo() -> void:
 	combo_frame = -1
@@ -137,7 +143,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 
 	while combo_remaining <= 0.000001:
 		combo_frame += 1
-		if combo_frame == 4 or combo_frame == 7:
+		if LINK_BREAK_FRAMES.has(combo_frame):
 			combo_next_start = combo_frame
 			if combo_queued == 0 and not down:
 				combo_frame = -1
@@ -146,7 +152,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 				frame = 0
 				return
 			combo_queued = maxi(0, combo_queued - 1)
-		elif combo_frame >= 12:
+		elif combo_frame >= COMBO_FRAME_COUNT:
 			combo_next_start = 0
 			combo_frame = -1
 			combo_remaining = 0.0
@@ -189,7 +195,7 @@ func get_strike_stagger(strike_number: int) -> float:
 	var idx := strike_number - 1
 	if idx >= 0 and idx < strike_stagger.size():
 		return strike_stagger[idx]
-	return 0.26
+	return 0.24
 
 func targets_in_reach(enemies: Array) -> Array[Node2D]:
 	var targets: Array[Node2D] = []

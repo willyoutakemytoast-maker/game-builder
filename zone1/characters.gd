@@ -66,13 +66,13 @@ const ROSTER := [
 		"id": EVA_ID,
 		"name": "E-Va",
 		"hud_name": "E-VA",
-		"weapon": "NEON WHIP",
-		"style": "Mid-long whip swipes & overhead slam",
-		"reach": 135.0,
-		"standing_height": 103,
+		"weapon": "NEON GREEN WHIP",
+		"style": "Mid-range crowd control",
+		"reach": 134.0,
+		"standing_height": 95,
 		"has_bonk": false,
 		"portrait_texture": EVA_PORTRAIT,
-		"portrait_region": Rect2(137, 74, 40, 40),
+		"portrait_region": Rect2(142, 83, 40, 40),
 	},
 ]
 

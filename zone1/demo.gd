@@ -95,6 +95,11 @@ func is_bowman() -> bool:
 func is_eva() -> bool:
 	return character_id == Characters.EVA_ID
 
+func current_move_speed() -> Vector2:
+	if is_eva():
+		return eva_sprite.move_speed
+	return PLAYER_SPEED
+
 func get_character_info() -> Dictionary:
 	return Characters.get_by_id(character_id)
 
@@ -469,7 +474,7 @@ func _process(delta: float) -> void:
 			comet_sprite.flip_h = hero.flip_h
 			bowman_sprite.flip_h = hero.flip_h
 			eva_sprite.flip_h = hero.flip_h
-		step = move.limit_length() * PLAYER_SPEED * delta
+		step = move.limit_length() * current_move_speed() * delta
 		feet += step
 	if restart_tapped or Input.is_key_pressed(KEY_R):
 		reset_wave()

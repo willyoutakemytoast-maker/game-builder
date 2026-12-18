@@ -4,28 +4,28 @@
 [ext_resource type="Texture2D" path="res://EVa/EVa-Summon.png" id="Summon"]
 [sub_resource type="AtlasTexture" id="Walk0"]
 atlas=ExtResource("Walk")
-region=Rect2(0,0,256,192)
+region=Rect2(0,0,320,192)
 [sub_resource type="AtlasTexture" id="Walk1"]
 atlas=ExtResource("Walk")
-region=Rect2(256,0,256,192)
+region=Rect2(320,0,320,192)
 [sub_resource type="AtlasTexture" id="Walk2"]
 atlas=ExtResource("Walk")
-region=Rect2(512,0,256,192)
+region=Rect2(640,0,320,192)
 [sub_resource type="AtlasTexture" id="Walk3"]
 atlas=ExtResource("Walk")
-region=Rect2(768,0,256,192)
+region=Rect2(960,0,320,192)
 [sub_resource type="AtlasTexture" id="Walk4"]
 atlas=ExtResource("Walk")
-region=Rect2(0,192,256,192)
+region=Rect2(0,192,320,192)
 [sub_resource type="AtlasTexture" id="Walk5"]
 atlas=ExtResource("Walk")
-region=Rect2(256,192,256,192)
+region=Rect2(320,192,320,192)
 [sub_resource type="AtlasTexture" id="Walk6"]
 atlas=ExtResource("Walk")
-region=Rect2(512,192,256,192)
+region=Rect2(640,192,320,192)
 [sub_resource type="AtlasTexture" id="Walk7"]
 atlas=ExtResource("Walk")
-region=Rect2(768,192,256,192)
+region=Rect2(960,192,320,192)
 [sub_resource type="AtlasTexture" id="Combo0"]
 atlas=ExtResource("Combo")
 region=Rect2(0,0,320,192)
@@ -62,41 +62,53 @@ region=Rect2(640,384,320,192)
 [sub_resource type="AtlasTexture" id="Combo11"]
 atlas=ExtResource("Combo")
 region=Rect2(960,384,320,192)
+[sub_resource type="AtlasTexture" id="Combo12"]
+atlas=ExtResource("Combo")
+region=Rect2(0,576,320,192)
+[sub_resource type="AtlasTexture" id="Combo13"]
+atlas=ExtResource("Combo")
+region=Rect2(320,576,320,192)
+[sub_resource type="AtlasTexture" id="Combo14"]
+atlas=ExtResource("Combo")
+region=Rect2(640,576,320,192)
+[sub_resource type="AtlasTexture" id="Combo15"]
+atlas=ExtResource("Combo")
+region=Rect2(960,576,320,192)
 [sub_resource type="AtlasTexture" id="Summon0"]
 atlas=ExtResource("Summon")
-region=Rect2(0,0,256,192)
+region=Rect2(0,0,320,192)
 [sub_resource type="AtlasTexture" id="Summon1"]
 atlas=ExtResource("Summon")
-region=Rect2(256,0,256,192)
+region=Rect2(320,0,320,192)
 [sub_resource type="AtlasTexture" id="Summon2"]
 atlas=ExtResource("Summon")
-region=Rect2(512,0,256,192)
+region=Rect2(640,0,320,192)
 [sub_resource type="AtlasTexture" id="Summon3"]
 atlas=ExtResource("Summon")
-region=Rect2(768,0,256,192)
+region=Rect2(960,0,320,192)
 [sub_resource type="AtlasTexture" id="Summon4"]
 atlas=ExtResource("Summon")
-region=Rect2(0,192,256,192)
+region=Rect2(0,192,320,192)
 [sub_resource type="AtlasTexture" id="Summon5"]
 atlas=ExtResource("Summon")
-region=Rect2(256,192,256,192)
+region=Rect2(320,192,320,192)
 [sub_resource type="AtlasTexture" id="Summon6"]
 atlas=ExtResource("Summon")
-region=Rect2(512,192,256,192)
+region=Rect2(640,192,320,192)
 [sub_resource type="AtlasTexture" id="Summon7"]
 atlas=ExtResource("Summon")
-region=Rect2(768,192,256,192)
+region=Rect2(960,192,320,192)
 [sub_resource type="AtlasTexture" id="Summon8"]
 atlas=ExtResource("Summon")
-region=Rect2(0,384,256,192)
+region=Rect2(0,384,320,192)
 [sub_resource type="AtlasTexture" id="Summon9"]
 atlas=ExtResource("Summon")
-region=Rect2(256,384,256,192)
+region=Rect2(320,384,320,192)
 [sub_resource type="AtlasTexture" id="Summon10"]
 atlas=ExtResource("Summon")
-region=Rect2(512,384,256,192)
+region=Rect2(640,384,320,192)
 [sub_resource type="AtlasTexture" id="Summon11"]
 atlas=ExtResource("Summon")
-region=Rect2(768,384,256,192)
+region=Rect2(960,384,320,192)
 [resource]
-animations=[{"name":&"walk","speed":10.0,"loop":true,"frames":[{"duration":1.0,"texture":SubResource("Walk0")},{"duration":1.0,"texture":SubResource("Walk1")},{"duration":1.0,"texture":SubResource("Walk2")},{"duration":1.0,"texture":SubResource("Walk3")},{"duration":1.0,"texture":SubResource("Walk4")},{"duration":1.0,"texture":SubResource("Walk5")},{"duration":1.0,"texture":SubResource("Walk6")},{"duration":1.0,"texture":SubResource("Walk7")}]},{"name":&"combo","speed":12.0,"loop":false,"frames":[{"duration":1.0,"texture":SubResource("Combo0")},{"duration":1.0,"texture":SubResource("Combo1")},{"duration":1.0,"texture":SubResource("Combo2")},{"duration":1.0,"texture":SubResource("Combo3")},{"duration":1.0,"texture":SubResource("Combo4")},{"duration":1.0,"texture":SubResource("Combo5")},{"duration":1.0,"texture":SubResource("Combo6")},{"duration":1.0,"texture":SubResource("Combo7")},{"duration":1.0,"texture":SubResource("Combo8")},{"duration":1.0,"texture":SubResource("Combo9")},{"duration":1.0,"texture":SubResource("Combo10")},{"duration":1.0,"texture":SubResource("Combo11")}]},{"name":&"summon","speed":15.0,"loop":false,"frames":[{"duration":1.0,"texture":SubResource("Summon0")},{"duration":1.0,"texture":SubResource("Summon1")},{"duration":1.0,"texture":SubResource("Summon2")},{"duration":1.0,"texture":SubResource("Summon3")},{"duration":1.0,"texture":SubResource("Summon4")},{"duration":1.0,"texture":SubResource("Summon5")},{"duration":1.0,"texture":SubResource("Summon6")},{"duration":1.0,"texture":SubResource("Summon7")},{"duration":1.0,"texture":SubResource("Summon8")},{"duration":1.0,"texture":SubResource("Summon9")},{"duration":1.0,"texture":SubResource("Summon10")},{"duration":1.0,"texture":SubResource("Summon11")}]},{"name":&"idle","speed":1.0,"loop":true,"frames":[{"duration":1.0,"texture":SubResource("Combo0")}]}]
+animations=[{"name":&"walk","speed":7.0,"loop":true,"frames":[{"duration":1.0,"texture":SubResource("Walk0")},{"duration":1.0,"texture":SubResource("Walk1")},{"duration":1.0,"texture":SubResource("Walk2")},{"duration":1.0,"texture":SubResource("Walk3")},{"duration":1.0,"texture":SubResource("Walk4")},{"duration":1.0,"texture":SubResource("Walk5")},{"duration":1.0,"texture":SubResource("Walk6")},{"duration":1.0,"texture":SubResource("Walk7")}]},{"name":&"combo","speed":15.0,"loop":false,"frames":[{"duration":1.0,"texture":SubResource("Combo0")},{"duration":1.0,"texture":SubResource("Combo1")},{"duration":1.0,"texture":SubResource("Combo2")},{"duration":1.0,"texture":SubResource("Combo3")},{"duration":1.0,"texture":SubResource("Combo4")},{"duration":1.0,"texture":SubResource("Combo5")},{"duration":1.0,"texture":SubResource("Combo6")},{"duration":1.0,"texture":SubResource("Combo7")},{"duration":1.0,"texture":SubResource("Combo8")},{"duration":1.0,"texture":SubResource("Combo9")},{"duration":1.0,"texture":SubResource("Combo10")},{"duration":1.0,"texture":SubResource("Combo11")},{"duration":1.0,"texture":SubResource("Combo12")},{"duration":1.0,"texture":SubResource("Combo13")},{"duration":1.0,"texture":SubResource("Combo14")},{"duration":1.0,"texture":SubResource("Combo15")}]},{"name":&"summon","speed":15.0,"loop":false,"frames":[{"duration":1.0,"texture":SubResource("Summon0")},{"duration":1.0,"texture":SubResource("Summon1")},{"duration":1.0,"texture":SubResource("Summon2")},{"duration":1.0,"texture":SubResource("Summon3")},{"duration":1.0,"texture":SubResource("Summon4")},{"duration":1.0,"texture":SubResource("Summon5")},{"duration":1.0,"texture":SubResource("Summon6")},{"duration":1.0,"texture":SubResource("Summon7")},{"duration":1.0,"texture":SubResource("Summon8")},{"duration":1.0,"texture":SubResource("Summon9")},{"duration":1.0,"texture":SubResource("Summon10")},{"duration":1.0,"texture":SubResource("Summon11")}]},{"name":&"idle","speed":1.0,"loop":true,"frames":[{"duration":1.0,"texture":SubResource("Combo0")}]}]
