@@ -559,6 +559,10 @@ const MAX_HP := 6
 # Playtest adjustments last through R, but never change the saved defaults.
 const DEFAULT_DAMAGE := {"yoyo": 1, "bonk": 2, "enemy": 1}
 var damage := DEFAULT_DAMAGE.duplicate()
+# F2 tuning: extra HP added to every thug on top of its authored life.
+# Regular thugs (3) and tough thugs (6) both get it, so tough stays tougher.
+const MAX_ENEMY_BONUS := 9
+var enemy_hp_bonus := 0
 var hp := MAX_HP
 var silver := preload("res://silver_combo.gd").new()
 var hurt := 0.0
@@ -714,8 +718,9 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String) -
 	e.flip_h = at.x < feet.x
 	# Offset the initial step so a group doesn't march in lockstep.
 	e.travel = lane * 3 * Thug.STRIDE
-	e.set_meta("life", life)
-	e.set_meta("max_life", life)
+	e.set_meta("base_life", life)
+	e.set_meta("life", maxi(1, life + enemy_hp_bonus))
+	e.set_meta("max_life", maxi(1, life + enemy_hp_bonus))
 	e.set_meta("tough", tough)
 	e.set_meta("lane", lane)
 	e.set_meta("entry", entry)
@@ -772,6 +777,24 @@ func contain_thug(e: Thug) -> void:
 		var bounds := wave_bounds()
 		e.position.x = clampf(e.position.x, bounds.x, bounds.y)
 		e.position.y = clampf(e.position.y, STREET_TOP_Y, STREET_BOTTOM_Y)
+
+# Change the toughness bonus. Living thugs gain or lose the same HP on both
+# current and max life, so damage already taken is kept. Lowering never kills:
+# current life stays at least 1.
+func set_enemy_hp_bonus(value: int) -> void:
+	var next := clampi(value, 0, MAX_ENEMY_BONUS)
+	if next == enemy_hp_bonus:
+		return
+	enemy_hp_bonus = next
+	for e in enemies:
+		if not is_instance_valid(e):
+			continue
+		var base: int = e.get_meta("base_life", e.get_meta("max_life"))
+		var old_max: int = e.get_meta("max_life")
+		var new_max := maxi(1, base + enemy_hp_bonus)
+		var life: int = e.get_meta("life") + (new_max - old_max)
+		e.set_meta("max_life", new_max)
+		e.set_meta("life", clampi(life, 1, new_max))
 
 # Return true if the target was defeated, including overkill from tuned hits.
 func hit_enemy(e: Sprite2D, amount: int) -> bool:

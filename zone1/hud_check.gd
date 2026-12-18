@@ -164,6 +164,80 @@ func waves_check() -> void:
 	expect(game.wave_index == 6, "all six waves cleared")
 	game.reset_wave()
 
+# F2 row four: ENEMY HP bonus, 0..MAX_ENEMY_BONUS, applied to living and new thugs.
+func toughness_check() -> void:
+	game.reset_wave()
+	game.damage = game.DEFAULT_DAMAGE.duplicate()
+	game.set_enemy_hp_bonus(0)
+	hud.row = 0
+	game.feet = Vector2(240, 447)
+	game.add_thug(300, 1, 3, false)
+	game.add_thug(170, 2, 6, true)
+	var basic = game.enemies[0]
+	var tough = game.enemies[1]
+	game.hit_enemy(basic, 1)
+	expect(basic.get_meta("life") == 2, "regular thug damaged to 2 before tuning")
+	tap(KEY_F2)
+	expect(hud.tuning, "F2 opens tuning for toughness")
+	for _i in 3:
+		tap(KEY_DOWN)
+	expect(hud.row == 3, "Down three times selects the ENEMY HP row")
+	tap(KEY_LEFT)
+	expect(game.enemy_hp_bonus == 0, "bonus cannot go below 0")
+	tap(KEY_RIGHT)
+	tap(KEY_RIGHT)
+	expect(game.enemy_hp_bonus == 2, "Right twice raises toughness bonus to +2")
+	expect(basic.get_meta("life") == 4 and basic.get_meta("max_life") == 5, "damaged living regular thug gains +2 on life and max")
+	expect(tough.get_meta("life") == 8 and tough.get_meta("max_life") == 8, "living tough thug gains +2")
+	expect(tough.get_meta("max_life") - basic.get_meta("max_life") == 3, "tough stays tougher than regular")
+	game.add_thug(340, 0, 3, false)
+	game.add_thug(200, 1, 6, true)
+	expect(game.enemies[2].get_meta("life") == 5 and game.enemies[3].get_meta("life") == 8, "new spawns use the current bonus")
+	for _i in 12:
+		tap(KEY_RIGHT)
+	expect(game.enemy_hp_bonus == game.MAX_ENEMY_BONUS, "bonus stops at the maximum")
+	expect(hud.enemy_bar(game.enemies[3]).size.x <= hud.MAX_BAR_WIDTH, "tough thug bar stays within the width cap")
+	for _i in 12:
+		tap(KEY_LEFT)
+	tap(KEY_RIGHT)
+	tap(KEY_RIGHT)
+	expect(game.enemy_hp_bonus == 2, "Left lowers the bonus back to +2")
+	# Damage the regular thug down to 1, then drop the bonus to 0.
+	game.hit_enemy(basic, basic.get_meta("life") - 1)
+	expect(basic.get_meta("life") == 1, "regular thug at 1 HP")
+	tap(KEY_LEFT)
+	tap(KEY_LEFT)
+	expect(game.enemy_hp_bonus == 0, "bonus lowered to 0")
+	expect(game.enemies.has(basic) and basic.get_meta("life") == 1, "lowering the bonus does not kill a thug")
+	expect(basic.get_meta("max_life") == 3, "regular max returns to authored 3")
+	expect(tough.get_meta("life") == 6 and tough.get_meta("max_life") == 6, "tough returns to authored 6")
+	# Raise again and check Backspace restores everything.
+	tap(KEY_RIGHT)
+	tap(KEY_RIGHT)
+	tap(KEY_RIGHT)
+	expect(game.enemy_hp_bonus == 3 and tough.get_meta("max_life") == 9, "bonus raised to +3")
+	game.damage["bonk"] = 4
+	tap(KEY_BACKSPACE)
+	expect(game.enemy_hp_bonus == 0 and game.damage == game.DEFAULT_DAMAGE, "Backspace restores damage defaults and toughness 0")
+	expect(tough.get_meta("max_life") == 6 and basic.get_meta("max_life") == 3, "Backspace returns living thugs to authored HP")
+	expect(game.enemies.has(basic) and basic.get_meta("life") >= 1, "Backspace does not kill")
+	tap(KEY_RIGHT)
+	tap(KEY_F2)
+	expect(not hud.tuning and game.enemy_hp_bonus == 1, "bonus kept after closing the menu")
+	game.reset_wave()
+	expect(game.enemy_hp_bonus == 1, "bonus persists across a wave reset")
+	game.feet.x = game.waves[0].trigger
+	game.refresh()
+	expect(game.wave_active and game.enemies.size() == 4, "first wave starts")
+	for e in game.enemies:
+		expect(e.get_meta("max_life") == 4, "wave thugs spawn with the bonus")
+	game.reset_wave()
+	tap(KEY_F2)
+	tap(KEY_BACKSPACE)
+	tap(KEY_ESCAPE)
+	expect(game.enemy_hp_bonus == 0 and not hud.tuning, "toughness back to 0")
+	hud.row = 0
+
 func run() -> void:
 	game = load("res://demo.tscn").instantiate()
 	root.add_child(game)
@@ -175,5 +249,6 @@ func run() -> void:
 		slot_check()
 		enemies_check()
 		tuning_check()
+		toughness_check()
 	print("HUD_OK" if not failures else "HUD_FAIL")
 	quit(0 if not failures else 1)

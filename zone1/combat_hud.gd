@@ -9,6 +9,7 @@ const CORAL := Color("ff5368")
 const VIOLET := Color("c277ff")
 const DIM := Color("b8afcd")
 const EMPTY := Color("312944")
+const MAX_BAR_WIDTH := 80
 var body_font := ThemeDB.fallback_font
 @onready var game = owner
 var title := FontVariation.new()
@@ -65,6 +66,8 @@ func enemy_bar(enemy: Sprite2D) -> Rect2:
 	var top := enemy.get_global_transform_with_canvas() * head
 	var capacity: int = enemy.get_meta("max_life")
 	var width := capacity * (9 if capacity > 3 else 13) - 1
+	# Toughness tuning can raise capacity; keep the bar from growing too wide.
+	width = mini(width, MAX_BAR_WIDTH)
 	return Rect2(roundf(top.x - width * 0.5), roundf(top.y) - 11, width, 5)
 
 func _draw_enemy(enemy: Sprite2D) -> void:
@@ -151,7 +154,7 @@ func _draw_keys() -> void:
 		draw_string(body_font, Vector2(x, 26), key[1], HORIZONTAL_ALIGNMENT_CENTER, width, 13, PAPER)
 		label(x + width + 5, 26, key[2], DIM, 12)
 
-const ROWS := ["yoyo", "bonk", "enemy"]
+const ROWS := ["yoyo", "bonk", "enemy", "toughness"]
 var tuning := false
 var selecting_character := false
 var row := 0
@@ -217,39 +220,51 @@ func _input(event: InputEvent) -> void:
 			tuning = false
 		KEY_BACKSPACE:
 			game.damage = game.DEFAULT_DAMAGE.duplicate()
+			game.set_enemy_hp_bonus(0)
 		KEY_UP, KEY_DOWN:
 			row = wrapi(row + (1 if event.keycode == KEY_DOWN else -1), 0, ROWS.size())
 		KEY_LEFT, KEY_RIGHT:
 			var delta_hp := 1 if event.keycode == KEY_RIGHT else -1
 			var key: String = ROWS[row]
-			game.damage[key] = clampi(game.damage[key] + delta_hp, 1, game.MAX_HP)
+			if key == "toughness":
+				game.set_enemy_hp_bonus(game.enemy_hp_bonus + delta_hp)
+			else:
+				game.damage[key] = clampi(game.damage[key] + delta_hp, 1, game.MAX_HP)
 	get_viewport().set_input_as_handled()
 
 func _draw_tuner() -> void:
 	draw_rect(Rect2(0, 44, 960, 496), Color("0c071955"))
-	draw_rect(Rect2(296, 103, 376, 240), Color("0a0618aa"))
-	draw_rect(Rect2(292, 98, 376, 240), INK)
-	draw_rect(Rect2(292, 98, 376, 3), GOLD)
-	draw_string(title, Vector2(314, 128), "DAMAGE PER HIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
-	label(595, 127, "PAUSED", DIM)
-	var names := ["YO-YO", "BONK", "THUG HIT"]
-	var colors := [MINT, VIOLET, CORAL]
+	draw_rect(Rect2(296, 100, 376, 282), Color("0a0618aa"))
+	draw_rect(Rect2(292, 95, 376, 282), INK)
+	draw_rect(Rect2(292, 95, 376, 3), GOLD)
+	draw_string(title, Vector2(314, 125), "BALANCE", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
+	label(595, 124, "PAUSED", DIM)
+	var names := ["YO-YO", "BONK", "THUG HIT", "ENEMY HP"]
+	var colors := [MINT, VIOLET, CORAL, GOLD]
 	for i in ROWS.size():
-		var y := 143 + i * 39
-		var value: int = game.damage[ROWS[i]]
+		var y := 140 + i * 39
+		var toughness: bool = ROWS[i] == "toughness"
+		var value: int = game.enemy_hp_bonus if toughness else game.damage[ROWS[i]]
 		var color: Color = colors[i]
+		var can_down: bool = value > (0 if toughness else 1)
+		var can_up: bool = value < (game.MAX_ENEMY_BONUS if toughness else game.MAX_HP)
 		if i == row:
 			draw_rect(Rect2(305, y, 350, 35), EMPTY)
 			draw_rect(Rect2(305, y, 4, 35), color)
-			label(558, y + 23, "<", GOLD if value > 1 else EDGE, 16)
-			label(628, y + 23, ">", GOLD if value < game.MAX_HP else EDGE, 16)
+			label(558, y + 23, "<", GOLD if can_down else EDGE, 16)
+			label(628, y + 23, ">", GOLD if can_up else EDGE, 16)
 		label(318, y + 23, names[i], PAPER if i == row else DIM, 15)
-		for j in game.MAX_HP:
-			slash(426 + j * 18, y + 12, 15, 11, color if j < value else EDGE)
-		label(586, y + 23, "%d HP" % value, color, 14)
-	label(317, 283, "Up / Down   Select        Left / Right   Adjust", PAPER, 14)
-	label(317, 305, "Backspace   Defaults       F2   Resume", DIM)
-	label(317, 325, "Changes last until you close the game.", DIM, 12)
+		if toughness:
+			# Show the bonus over each thug's authored HP, e.g. "+2".
+			label(426, y + 23, "%d / %d HP" % [3 + value, 6 + value], DIM, 12)
+			label(586, y + 23, "+%d HP" % value, color, 14)
+		else:
+			for j in game.MAX_HP:
+				slash(426 + j * 18, y + 12, 15, 11, color if j < value else EDGE)
+			label(586, y + 23, "%d HP" % value, color, 14)
+	label(317, 319, "Up / Down   Select        Left / Right   Adjust", PAPER, 14)
+	label(317, 341, "Backspace   Defaults       F2   Resume", DIM)
+	label(317, 361, "Changes last until you close the game.", DIM, 12)
 
 func _draw_character_select() -> void:
 	var roster: Array = game.get_registered_characters()
