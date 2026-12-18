@@ -3,7 +3,8 @@ extends AnimatedSprite2D
 signal brawler_hit(number: int)
 signal summon_apex
 
-const WALK_FPS := 10.0
+# Walk follows Enter2Credits: one walk frame per 22 px traveled (demo.gd WALK_STRIDE).
+const WALK_STRIDE := 22.0
 const COMBO_FPS := 12.0
 const SUMMON_FPS := 15.0
 const DAMAGE_FRAMES := [2, 5, 9] # zero-indexed: near twin back arms, far twin back arms, grounded human fist uppercut
@@ -29,7 +30,7 @@ var recovery_remaining := 0.0
 
 var summon_elapsed := -1.0
 var summon_apex_emitted := false
-var walk_clock := 0.0
+var walk_travel := 0.0
 
 func _init() -> void:
 	sprite_frames = preload("res://Comet/Comet.tres")
@@ -76,13 +77,13 @@ func cancel_summon() -> void:
 func reset_state() -> void:
 	cancel_combo()
 	cancel_summon()
-	walk_clock = 0.0
+	walk_travel = 0.0
 	animation = &"idle"
 	frame = 0
 
 func start_summon() -> void:
 	cancel_combo()
-	walk_clock = 0.0
+	walk_travel = 0.0
 	summon_elapsed = 0.0
 	summon_apex_emitted = false
 	animation = &"summon"
@@ -161,15 +162,17 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 		if hit_idx >= 0:
 			brawler_hit.emit(hit_idx + 1)
 
-func step_walk(dt: float, moving: bool) -> void:
+func step_walk(_dt: float, moving: bool, distance: float = 0.0) -> void:
 	if is_summoning() or is_attacking():
+		# Movement is locked during attacks/summons, so restart the stride like Enter2Credits does when stopped.
+		walk_travel = 0.0
 		return
 	if moving:
-		walk_clock += dt
+		walk_travel += distance
 		animation = &"walk"
-		frame = int(floor(walk_clock * WALK_FPS)) % 8
+		frame = int(walk_travel / WALK_STRIDE) % 8
 	else:
-		walk_clock = 0.0
+		walk_travel = 0.0
 		animation = &"idle"
 		frame = 0
 

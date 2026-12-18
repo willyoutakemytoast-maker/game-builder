@@ -982,21 +982,21 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		bonk_tapped = false
 		mags_sprite.step_combo(dt, attack, yo_taps)
 		yo_taps = 0
-		mags_sprite.step_walk(dt, step.length() > 0.001)
+		mags_sprite.step_walk(dt, step.length() > 0.001, step.length())
 		mags_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	elif is_comet():
 		bonk_held = special_press
 		bonk_tapped = false
 		comet_sprite.step_combo(dt, attack, yo_taps)
 		yo_taps = 0
-		comet_sprite.step_walk(dt, step.length() > 0.001)
+		comet_sprite.step_walk(dt, step.length() > 0.001, step.length())
 		comet_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	elif is_bowman():
 		bonk_held = special_press
 		bonk_tapped = false
 		bowman_sprite.step_combo(dt, attack, yo_taps)
 		yo_taps = 0
-		bowman_sprite.step_walk(dt, step.length() > 0.001)
+		bowman_sprite.step_walk(dt, step.length() > 0.001, step.length())
 		bowman_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	elif is_eva():
 		bonk_held = special_press

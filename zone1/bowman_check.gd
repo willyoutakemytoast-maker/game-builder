@@ -100,7 +100,7 @@ func _run() -> void:
 	_assert_cond(game.bowman_sprite.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "nearest-neighbor filtering required")
 	var walk_frames := {}
 	for _i in range(40):
-		game.bowman_sprite.step_walk(0.025, true)
+		game.bowman_sprite.step_walk(0.025, true, 6.0)
 		_assert_cond(game.bowman_sprite.animation == &"walk", "walk animation expected")
 		walk_frames[game.bowman_sprite.frame] = true
 	_assert_cond(walk_frames.size() == 8, "all 8 walk frames must be visited, got %d" % walk_frames.size())
