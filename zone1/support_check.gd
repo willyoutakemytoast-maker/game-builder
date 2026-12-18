@@ -284,5 +284,76 @@ func verify() -> void:
 			leaked += 1
 	expect(leaked == 0, "cleared drops are freed without leaks")
 
+	# 7. Replacement: picking up a different support swaps the single support slot.
+	d.equip_support(s)
+	d.reset_wave()
+	d.feet = Vector2(360, 397)
+	d.refresh()
+	var support_b := MockSupport.new()
+	support_b.host = d
+	support_b.charges = 0
+	d.add_child(support_b)
+	d.support_drop_pool = [s, support_b]
+	collect_drop(d, s)
+	collect_drop(d, s)
+	expect(d.equipped_support == s and s.charges == 2, "same support picked up again adds a charge (Rosa has 2)")
+	d.spawn_support_drop(d.feet, support_b)
+	d.step_support_drops(1.0)
+	expect(d.equipped_support == support_b, "picking up Support B replaces equipped Rosa")
+	expect(s.charges == 0 and not s.stored, "replaced Rosa's unused charges are cleared")
+	expect(support_b.charges == 1, "Support B is equipped with 1 charge")
+	expect(d.support_drops.is_empty(), "Support B pickup is consumed")
+	d.step_support(0.02, true)
+	expect(d.toss.visible and not d.hero.visible and support_b.consumed == 1 and support_b.charges == 0, "Support press starts Panda's coin toss and spends Support B's charge")
+	for _i in 34:
+		d.step_support(1.0 / 60.0, false)
+	expect(support_b.casts == 0 and not s.rose.visible, "Support B waits for the apex")
+	d.step_support(1.0 / 60.0, false)
+	expect(support_b.casts == 1 and d.toss.coin == Vector2(34, -156) and not s.rose.visible, "Support B triggers at the exact apex, Rosa does not")
+	for _i in 15:
+		d.step_support(1.0 / 60.0, false)
+	expect(support_b.casts == 1 and d.hero.visible and not d.toss.visible, "coin toss finishes after Support B")
+	# Swap back: Rosa's icon replaces Support B.
+	support_b.charges = 1
+	collect_drop(d, s)
+	expect(d.equipped_support == s and s.charges == 1 and s.stored and support_b.charges == 0, "picking up Rosa's icon replaces Support B with Rosa (1 charge)")
+	expect(s.portrait.visible and s.portrait.texture == s.portrait_texture, "Support portrait shows Rosa again")
+
+	# Mid-toss: a landed drop under the player waits until the toss finishes.
+	collect_drop(d, s)
+	expect(s.charges == 2, "same-support pickup adds a charge again")
+	s.advance(0.02, true)
+	expect(d.toss.visible and d.equipped_support == s, "toss running for mid-toss pickup test")
+	d.spawn_support_drop(d.feet, support_b)
+	for _i in 30:
+		d.step_support_drops(1.0 / 60.0)
+		d.step_support(1.0 / 60.0, false)
+	expect(d.support_drops.size() == 1 and d.equipped_support == s and d.toss.visible, "drop is not collected during the coin toss")
+	for _i in 20:
+		d.step_support(1.0 / 60.0, false)
+	expect(not d.toss.visible and s.rose.visible, "toss finished and Rosa summoned")
+	d.step_support_drops(0.3)
+	expect(d.support_drops.is_empty() and d.equipped_support == support_b and support_b.charges == 1, "drop is collected right after the toss and replaces Rosa")
+	expect(s.charges == 0 and not s.stored, "Rosa's leftover charge cleared on replacement after toss")
+	var rose_was_visible: bool = s.rose.visible
+	for _i in 60:
+		d.step_support(1.0 / 60.0, false)
+		d.fight(1.0 / 60.0, false)
+	expect(rose_was_visible and s.rose.frame > 0, "replaced Rosa's summon keeps playing")
+	var burning := false
+	for e in d.enemies:
+		if e.has_meta("fire"):
+			burning = true
+	for _i in 150:
+		d.step_support(1.0 / 60.0, false)
+		d.fight(1.0 / 60.0, false)
+	expect(not s.rose.visible and s.cast < 0, "replaced Rosa's summon finishes cleanly in the background")
+	for e in d.enemies:
+		if e.has_meta("fire"):
+			burning = true
+	expect(burning, "replaced Rosa's flames still ignite enemies")
+	d.support_drop_pool = [s]
+	d.equip_support(s)
+
 	print("SUPPORT_OK" if failures == 0 else "SUPPORT_FAIL (%d failures)" % failures)
 	quit(0 if failures == 0 else 1)

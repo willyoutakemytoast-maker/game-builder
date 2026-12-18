@@ -166,23 +166,72 @@ func step_support_drops(dt: float) -> void:
 		drop.set_meta("age", float(drop.get_meta("age")) + dt)
 		place_support_drop(drop)
 		var spot: Vector2 = drop.get_meta("ground")
-		if drop.get_meta("age") >= SUPPORT_DROP_FALL and absf(feet.x - spot.x) < 36.0 and absf(feet.y - spot.y) < 34.0:
+		# Never collect mid coin toss, so a pickup can't cancel or swap during the toss.
+		if toss.elapsed < 0.0 and drop.get_meta("age") >= SUPPORT_DROP_FALL and absf(feet.x - spot.x) < 36.0 and absf(feet.y - spot.y) < 34.0:
 			collect_support_drop(drop)
 
+# One support slot: picking up a different support replaces the equipped one,
+# clearing the old support's unused charges and giving the new one 1 charge.
+# Picking up the same support again adds a charge.
 func collect_support_drop(drop: Sprite2D) -> void:
 	var who = drop.get_meta("support")
 	support_drops.erase(drop)
 	drop.queue_free()
 	if who == null or not is_instance_valid(who):
 		return
+	var previous = equipped_support
+	if previous != null and is_instance_valid(previous) and previous != who:
+		clear_support_charges(previous)
+		set_support_charges(who, 1)
+		equip_support(who)
+		refresh_support_hud()
+		return
+	grant_support_charge(who)
+	if equipped_support == null:
+		equip_support(who)
+	refresh_support_hud()
+
+func grant_support_charge(who) -> void:
 	if who.has_method("grant_charge"):
 		who.grant_charge()
 	elif "charges" in who:
-		who.charges += 1
-	# Equip the dropped support if nothing is equipped, or if the current one is
-	# empty and no coin toss is running (equipping cancels a toss).
-	if equipped_support == null or (equipped_support != who and toss.elapsed < 0.0 and not support_has_charge(equipped_support)):
-		equip_support(who)
+		who.charges = int(who.charges) + 1
+		if "stored" in who:
+			who.stored = true
+
+func set_support_charges(who, count: int) -> void:
+	if who.has_method("set_charges"):
+		who.set_charges(count)
+		return
+	if "charges" in who:
+		who.charges = count
+	if "stored" in who:
+		who.stored = count > 0
+
+func clear_support_charges(who) -> void:
+	if who == null or not is_instance_valid(who):
+		return
+	if who.has_method("clear_charges"):
+		who.clear_charges()
+		return
+	set_support_charges(who, 0)
+
+# Rosa owns the shared Support portrait/button, so mirror the equipped support there.
+func refresh_support_hud() -> void:
+	if not is_instance_valid(support):
+		return
+	var who = equipped_support
+	if who == support or who == null:
+		support.portrait.texture = support.portrait_texture
+		support.portrait.visible = support.charges > 0
+		return
+	var charged := support_has_charge(who)
+	support.portrait.visible = charged
+	if who != null and is_instance_valid(who) and "portrait" in who and who.portrait is Sprite2D and who.portrait.texture != null:
+		support.portrait.texture = who.portrait.texture
+	support.hint.text = "SUPPORT   •   E / RT" if charged else "SUPPORT   •   EMPTY"
+	var ready: bool = who != null and is_instance_valid(who) and who.has_method("can_activate") and who.can_activate()
+	support.hint.disabled = not ready or toss.elapsed >= 0.0
 
 func support_has_charge(who) -> bool:
 	if who == null or not is_instance_valid(who):
@@ -206,6 +255,10 @@ func step_support(dt: float, pressed: bool) -> void:
 		if pressed:
 			activate_support()
 		toss.step(dt)
+	# A support replaced mid-summon keeps playing its cast and burns off screen-side.
+	for who in support_drop_pool:
+		if who != equipped_support and is_instance_valid(who) and who.has_method("advance_background"):
+			who.advance_background(dt)
 
 # A complete tap can arrive between display updates. Ignore key repeat.
 var yo_taps := 0

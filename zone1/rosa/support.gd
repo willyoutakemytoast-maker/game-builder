@@ -8,6 +8,7 @@ const INTERVAL = 0.75
 var host
 var pickup := Sprite2D.new()
 var portrait := Sprite2D.new()
+var portrait_texture: Texture2D = preload("icon32.png")
 var hint := Button.new()
 var requested := false
 var rose := Sprite2D.new()
@@ -33,7 +34,14 @@ func _ready():
 	hint.position = Vector2(48, 48)
 	hint.custom_minimum_size = Vector2(211, 36)
 	hint.focus_mode = Control.FOCUS_NONE
-	hint.pressed.connect(func(): requested = true)
+	hint.pressed.connect(func():
+		if is_equipped():
+			requested = true
+		elif host.equipped_support != null and host.equipped_support.has_method("request_activation"):
+			host.equipped_support.request_activation()
+		elif host.has_method("activate_support"):
+			host.activate_support()
+	)
 	hint.modulate = Color("acff68")
 	host.get_node("HUD").add_child(hint)
 	rose.texture = preload("summon.png")
@@ -68,6 +76,45 @@ func grant_charge() -> void:
 	stored = true
 	portrait.show()
 	hint.text = "SUPPORT   •   E / RT"
+
+# Replaced by a different support: drop unused charges and HUD, but let an
+# active summon and its flames finish (see advance_background).
+func clear_charges() -> void:
+	charges = 0
+	stored = false
+	portrait.hide()
+	if cast < 0:
+		hint.text = "SUPPORT   •   EMPTY"
+
+func set_charges(count: int) -> void:
+	charges = maxi(0, count)
+	stored = charges > 0
+	portrait.visible = stored
+	hint.text = "SUPPORT   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+
+func is_equipped() -> bool:
+	return host == null or not ("equipped_support" in host) or host.equipped_support == self
+
+# Keep a replaced Rosa's summon, seal and burns running without touching input,
+# the coin toss or the shared Support HUD.
+func advance_background(dt: float) -> void:
+	if cast >= 0:
+		var old := cast
+		cast += dt
+		rose.frame = mini(23, int(cast * CAST_FPS))
+		seal.visible = rose.frame >= 12 and rose.frame <= 19
+		seal.frame = clampi(rose.frame - 12, 0, 7)
+		seal.position = Vector2(48, -82) if rose.frame != 19 else Vector2(44, -79)
+		if old < IGNITION and cast >= IGNITION:
+			for enemy in host.enemies:
+				ignite(enemy)
+		if cast >= DURATION:
+			rose.hide()
+			seal.hide()
+			cast = -1
+	for e in host.enemies.duplicate():
+		if is_instance_valid(e):
+			tick(e, dt if cast < 0 else minf(dt, maxf(0, cast - IGNITION)))
 
 func begin_cast():
 	hint.text = "ROSA   •   CASTING"
@@ -111,7 +158,12 @@ func advance(dt: float, pressed: bool):
 		host.activate_support()
 	previous = pressed
 	requested = false
-	hint.disabled = not can_activate() or host.toss.elapsed >= 0
+	if is_equipped():
+		hint.disabled = not can_activate() or host.toss.elapsed >= 0
+	else:
+		var other = host.equipped_support
+		var other_ready: bool = other != null and is_instance_valid(other) and other.has_method("can_activate") and other.can_activate()
+		hint.disabled = not other_ready or host.toss.elapsed >= 0
 	var pending := cast < 0
 	host.toss.step(dt)
 	if pending and cast == 0:
