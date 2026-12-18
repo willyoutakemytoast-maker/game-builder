@@ -112,6 +112,10 @@ func _draw_bonk() -> void:
 		heading(327, "BRAWLER", VIOLET)
 		label(327, 36, "3-HIT COMBO  •  84PX", DIM, 12)
 		return
+	if game.is_bowman():
+		heading(327, "DAGGERS", VIOLET)
+		label(327, 36, "1-1-3 SPREAD  •  RANGED", DIM, 12)
+		return
 	heading(327, "BONK", VIOLET)
 	var color := GOLD if game.bonk_ready else DIM
 	draw_string(body_font, Vector2(327, 36), slot_text, HORIZONTAL_ALIGNMENT_CENTER, 48, 14, color)
@@ -130,7 +134,7 @@ func _draw_stage() -> void:
 		label(550, 36, "WASD / ARROWS   >>", GOLD)
 
 func _draw_keys() -> void:
-	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else "YO-YO")
+	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else ("DAGGER" if game.is_bowman() else "YO-YO"))
 	var keys := [[732, "J", attack_label], [799, "F1", "HERO"], [868, "F2", "TUNE"]]
 	for key in keys:
 		var x: int = key[0]
@@ -181,6 +185,10 @@ func _input(event: InputEvent) -> void:
 				if roster.size() > 2:
 					game.select_character(roster[2]["id"])
 				selecting_character = false
+			KEY_4:
+				if roster.size() > 3:
+					game.select_character(roster[3]["id"])
+				selecting_character = false
 			KEY_ENTER, KEY_SPACE, KEY_J:
 				game.select_character(roster[char_cursor]["id"])
 				selecting_character = false
@@ -229,8 +237,10 @@ func _draw_tuner() -> void:
 
 func _draw_character_select() -> void:
 	var roster: Array = game.get_registered_characters()
-	var panel_h := 114 + roster.size() * 68
-	var panel_y := 86
+	var row_pitch := 64
+	var row_h := 56
+	var panel_h := 110 + roster.size() * row_pitch
+	var panel_y := 64
 	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
 	draw_rect(Rect2(236, panel_y + 4, 496, panel_h), Color("0a0618aa"))
 	draw_rect(Rect2(232, panel_y, 496, panel_h), INK)
@@ -239,16 +249,16 @@ func _draw_character_select() -> void:
 	label(650, panel_y + 29, "PAUSED", DIM)
 	for i in roster.size():
 		var info: Dictionary = roster[i]
-		var y := panel_y + 48 + i * 68
+		var y := panel_y + 46 + i * row_pitch
 		var selected := i == char_cursor
 		var active: bool = info["id"] == game.character_id
-		draw_rect(Rect2(248, y, 464, 58), EMPTY if selected else Color("1c162d"))
+		draw_rect(Rect2(248, y, 464, row_h), EMPTY if selected else Color("1c162d"))
 		if selected:
-			draw_rect(Rect2(248, y, 4, 58), MINT)
-		draw_texture_rect_region(info["portrait_texture"], Rect2(262, y + 9, 40, 40), info["portrait_region"])
-		draw_string(title, Vector2(314, y + 26), "%d. %s" % [i + 1, info["hud_name"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if selected else PAPER)
-		label(314, y + 46, "%s  •  %s" % [info["weapon"], info["style"]], PAPER if selected else DIM, 13)
+			draw_rect(Rect2(248, y, 4, row_h), MINT)
+		draw_texture_rect_region(info["portrait_texture"], Rect2(262, y + 8, 40, 40), info["portrait_region"])
+		draw_string(title, Vector2(314, y + 25), "%d. %s" % [i + 1, info["hud_name"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if selected else PAPER)
+		label(314, y + 44, "%s  •  %s" % [info["weapon"], info["style"]], PAPER if selected else DIM, 13)
 		if active:
-			label(644, y + 26, "ACTIVE", MINT, 13)
-	label(254, panel_y + panel_h - 46, "Up / Down / 1-3   Choose        Enter / Space   Confirm", PAPER, 13)
-	label(254, panel_y + panel_h - 24, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)
+			label(644, y + 25, "ACTIVE", MINT, 13)
+	label(254, panel_y + panel_h - 44, "Up / Down / 1-%d   Choose        Enter / Space   Confirm" % roster.size(), PAPER, 13)
+	label(254, panel_y + panel_h - 22, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)

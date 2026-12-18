@@ -10,6 +10,8 @@ var feet := Vector2(152,397)
 var hero := Sprite2D.new()
 var mags_sprite := preload("res://Mags/mags.gd").new()
 var comet_sprite := preload("res://Comet/comet.gd").new()
+var bowman_sprite := preload("res://Bowman/bowman.gd").new()
+var daggers: Array[Dictionary] = []
 var actor := Node2D.new()
 var character_id: String = Characters.ENTER2CREDITS_ID
 var player_inputs: Array = [PlayerInput.create_default(0, false)]
@@ -65,6 +67,10 @@ func _ready() -> void:
 	actor.add_child(comet_sprite)
 	comet_sprite.brawler_hit.connect(comet_hit)
 	comet_sprite.summon_apex.connect(_on_comet_summon_apex)
+	bowman_sprite.visible = false
+	actor.add_child(bowman_sprite)
+	bowman_sprite.dagger_fire.connect(bowman_fire)
+	bowman_sprite.summon_apex.connect(_on_bowman_summon_apex)
 	actor.add_child(toss)
 	toss.apex.connect(_on_support_coin_apex)
 	equip_support(support)
@@ -77,6 +83,9 @@ func is_mags() -> bool:
 
 func is_comet() -> bool:
 	return character_id == Characters.COMET_ECLIPSE_ID
+
+func is_bowman() -> bool:
+	return character_id == Characters.BOWMAN_ID
 
 func get_character_info() -> Dictionary:
 	return Characters.get_by_id(character_id)
@@ -97,23 +106,28 @@ func select_character(next_id: String) -> bool:
 		return false
 	cancel_support_toss()
 	silver.cancel()
+	clear_daggers()
 	mags_sprite.reset_state()
 	comet_sprite.reset_state()
+	bowman_sprite.reset_state()
 	special_wind = 0.0
 	special_hit_done = false
 	yo_taps = 0
 	bonk_tapped = false
 	walk_travel = 0.0
 	character_id = next_id
-	hero.visible = not is_mags() and not is_comet()
+	hero.visible = not is_mags() and not is_comet() and not is_bowman()
 	mags_sprite.visible = is_mags()
 	comet_sprite.visible = is_comet()
+	bowman_sprite.visible = is_bowman()
 	mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
+	bowman_sprite.flip_h = hero.flip_h
 	hero.modulate = Color.WHITE
 	mags_sprite.modulate = Color.WHITE
 	comet_sprite.modulate = Color.WHITE
-	if not is_mags() and not is_comet():
+	bowman_sprite.modulate = Color.WHITE
+	if not is_mags() and not is_comet() and not is_bowman():
 		guard_pose()
 	return true
 
@@ -124,6 +138,7 @@ func cycle_character() -> String:
 	return character_id
 
 func _exit_tree() -> void:
+	clear_daggers()
 	cancel_support_toss()
 
 func equip_support(next_support: Node) -> void:
@@ -131,13 +146,15 @@ func equip_support(next_support: Node) -> void:
 	equipped_support = next_support
 
 func is_support_tossing() -> bool:
-	return toss.elapsed >= 0.0 or (is_mags() and mags_sprite.is_summoning()) or (is_comet() and comet_sprite.is_summoning())
+	return toss.elapsed >= 0.0 or (is_mags() and mags_sprite.is_summoning()) or (is_comet() and comet_sprite.is_summoning()) or (is_bowman() and bowman_sprite.is_summoning())
 
 func step_support_toss(dt: float) -> void:
 	if is_mags():
 		mags_sprite.step_summon(dt)
 	elif is_comet():
 		comet_sprite.step_summon(dt)
+	elif is_bowman():
+		bowman_sprite.step_summon(dt)
 	else:
 		toss.step(dt)
 
@@ -147,6 +164,7 @@ func cancel_support_toss() -> void:
 	toss.cancel()
 	mags_sprite.cancel_summon()
 	comet_sprite.cancel_summon()
+	bowman_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
 	if is_support_tossing() or special_wind > 0.0:
@@ -166,6 +184,7 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 	silver.cancel()
 	mags_sprite.cancel_combo()
 	comet_sprite.cancel_combo()
+	bowman_sprite.cancel_combo()
 	yo_taps = 0
 	bonk_tapped = false
 	if is_mags():
@@ -176,6 +195,10 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 		_pending_support_consume = consume_from_equipped
 		comet_sprite.flip_h = hero.flip_h
 		comet_sprite.start_summon()
+	elif is_bowman():
+		_pending_support_consume = consume_from_equipped
+		bowman_sprite.flip_h = hero.flip_h
+		bowman_sprite.start_summon()
 	else:
 		_pending_support_consume = false
 		if consume_from_equipped and equipped_support.has_method("consume_charge"):
@@ -201,6 +224,9 @@ func _on_mags_summon_apex() -> void:
 		action.call()
 
 func _on_comet_summon_apex() -> void:
+	_on_mags_summon_apex()
+
+func _on_bowman_summon_apex() -> void:
 	_on_mags_summon_apex()
 
 # Support pickups drop from defeated enemies. Every entry is a support character
@@ -418,6 +444,7 @@ func _process(delta: float) -> void:
 			hero.flip_h = move.x < 0
 			mags_sprite.flip_h = hero.flip_h
 			comet_sprite.flip_h = hero.flip_h
+			bowman_sprite.flip_h = hero.flip_h
 		step = move.limit_length() * PLAYER_SPEED * delta
 		feet += step
 	if restart_tapped or Input.is_key_pressed(KEY_R):
@@ -426,6 +453,7 @@ func _process(delta: float) -> void:
 		hero.flip_h = false
 		mags_sprite.flip_h = false
 		comet_sprite.flip_h = false
+		bowman_sprite.flip_h = false
 		refresh()
 		return
 	refresh()
@@ -475,7 +503,7 @@ const MAX_BONKS := 3
 var bonk_charges := MAX_BONKS
 var bonk_held := false
 var bonk_ready: bool:
-	get: return not is_mags() and not is_comet() and bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
+	get: return not is_mags() and not is_comet() and not is_bowman() and bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
 var special_wind := 0.0
 var special_hit_done := false
 const SPECIAL_WIND := 0.72
@@ -534,6 +562,7 @@ func reset_wave() -> void:
 	for e in enemies:
 		e.queue_free()
 	enemies.clear()
+	clear_daggers()
 	clear_support_drops()
 	wave_index = 0
 	wave_active = false
@@ -564,7 +593,10 @@ func start_life(recovery: float) -> void:
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
 	comet_sprite.reset_state()
-	if not is_mags() and not is_comet():
+	bowman_sprite.modulate = Color.WHITE
+	bowman_sprite.reset_state()
+	clear_daggers()
+	if not is_mags() and not is_comet() and not is_bowman():
 		guard_pose()
 
 func lane_y(_x: float, lane: int) -> float:
@@ -770,10 +802,120 @@ func comet_hit(strike_number: int) -> void:
 		e.position.x += facing * minf(knockback, space)
 		e.stagger(stagger_time)
 
+func clear_daggers() -> void:
+	for d in daggers:
+		var node: Node = d.get("node")
+		if is_instance_valid(node):
+			node.queue_free()
+	daggers.clear()
+
+func bowman_fire(strike_number: int) -> void:
+	actor.position = feet.round()
+	apply_depth_scale(actor, feet.y)
+	bowman_sprite.flip_h = hero.flip_h
+	var facing := -1 if bowman_sprite.flip_h else 1
+	var depth_s := depth_scale(feet.y)
+	var volley := bowman_sprite.build_volley(strike_number, feet, facing, depth_s)
+	for spec in volley:
+		var spr := Sprite2D.new()
+		spr.texture = bowman_sprite.DAGGER_TEXTURE
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.flip_h = facing < 0
+		spr.offset = Vector2(0.0, float(spec["visual_y"]))
+		var vel: Vector2 = spec["vel"]
+		spr.rotation = atan2(vel.y * 0.45, absf(vel.x)) * facing
+		var pos: Vector2 = spec["pos"]
+		spr.position = pos.round()
+		apply_depth_scale(spr, pos.y)
+		$Actors.add_child(spr)
+		daggers.append({
+			"node": spr,
+			"pos": pos,
+			"vel": vel,
+			"facing": facing,
+			"traveled": 0.0,
+			"max_range": float(spec["max_range"]),
+			"damage": int(spec["damage"]),
+			"knockback": float(spec["knockback"]),
+			"stagger": float(spec["stagger"]),
+			"hit_radius": float(spec["hit_radius"]),
+			"lane_tolerance": float(spec["lane_tolerance"]),
+			"wing": String(spec["wing"]),
+		})
+
+func step_daggers(dt: float) -> void:
+	if daggers.is_empty():
+		return
+	var bounds := wave_bounds()
+	var min_x := bounds.x - 48.0
+	var max_x := bounds.y + 48.0
+	var wall_left: float = waves[wave_index].min_x if wave_active else STREET_MIN_X
+	var wall_right: float = waves[wave_index].max_x if wave_active else STREET_MAX_X
+	var remaining: Array[Dictionary] = []
+	for d in daggers:
+		var node: Sprite2D = d["node"]
+		var prev_pos: Vector2 = d["pos"]
+		var vel: Vector2 = d["vel"]
+		var facing: int = d["facing"]
+		var next_pos := prev_pos + vel * dt
+		var traveled: float = float(d["traveled"]) + absf(vel.x) * dt
+		var hit_radius: float = float(d["hit_radius"])
+		var lane_tol: float = float(d["lane_tolerance"])
+		var seg_min_x := minf(prev_pos.x, next_pos.x) - hit_radius
+		var seg_max_x := maxf(prev_pos.x, next_pos.x) + hit_radius
+		var dx := next_pos.x - prev_pos.x
+
+		# Non-piercing: find the closest enemy along this dagger's forward segment and stop on impact.
+		var hit_target: Node2D = null
+		var best_dist := INF
+		for e in enemies:
+			if not is_instance_valid(e):
+				continue
+			if e.position.x < seg_min_x or e.position.x > seg_max_x:
+				continue
+			var forward_from_prev := (e.position.x - prev_pos.x) * facing
+			if forward_from_prev < -hit_radius:
+				continue
+			var t := clampf((e.position.x - prev_pos.x) / dx, 0.0, 1.0) if absf(dx) > 0.0001 else 0.0
+			var sample_y := lerpf(prev_pos.y, next_pos.y, t)
+			if absf(e.position.y - sample_y) > lane_tol:
+				continue
+			var dist := forward_from_prev
+			if dist < best_dist:
+				best_dist = dist
+				hit_target = e
+
+		if hit_target != null:
+			var dmg: int = int(d["damage"])
+			var kb: float = float(d["knockback"])
+			var stag: float = float(d["stagger"])
+			var wall := wall_left if facing < 0 else wall_right
+			if not hit_enemy(hit_target, dmg):
+				var space := maxf(0.0, (wall - hit_target.position.x) * facing)
+				hit_target.position.x += facing * minf(kb, space)
+				hit_target.stagger(stag)
+			if is_instance_valid(node):
+				node.queue_free()
+			continue
+
+		if traveled >= float(d["max_range"]) or next_pos.x < min_x or next_pos.x > max_x or next_pos.y < STREET_TOP_Y - 24.0 or next_pos.y > STREET_BOTTOM_Y + 24.0:
+			if is_instance_valid(node):
+				node.queue_free()
+			continue
+
+		d["pos"] = next_pos
+		d["traveled"] = traveled
+		if is_instance_valid(node):
+			node.position = next_pos.round()
+			apply_depth_scale(node, next_pos.y)
+		remaining.append(d)
+	daggers = remaining
+
 func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	hurt -= dt
 	mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
+	bowman_sprite.flip_h = hero.flip_h
 	if is_support_tossing():
 		attack = false
 		special_press = false
@@ -793,6 +935,13 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		comet_sprite.step_walk(dt, step.length() > 0.001)
 		comet_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+	elif is_bowman():
+		bonk_held = special_press
+		bonk_tapped = false
+		bowman_sprite.step_combo(dt, attack, yo_taps)
+		yo_taps = 0
+		bowman_sprite.step_walk(dt, step.length() > 0.001)
+		bowman_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	else:
 		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
@@ -818,6 +967,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	if special_wind > 0.0 and not special_hit_done and bonk_t >= SPECIAL_HIT_T:
 		special_hit_done = true
 		bonk_burst(push_min, push_max)
+	step_daggers(dt)
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
@@ -842,6 +992,8 @@ func player_attacking() -> bool:
 		return mags_sprite.is_attacking()
 	if is_comet():
 		return comet_sprite.is_attacking()
+	if is_bowman():
+		return bowman_sprite.is_attacking()
 	return silver.frame >= 0 or special_wind > 0.0
 
 # While the player attacks, thugs circle to the side behind Enter2Credits.

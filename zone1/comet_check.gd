@@ -63,7 +63,7 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 
-	_assert_cond(Characters.count() == 3, "expected 3 registered characters, got %d" % Characters.count())
+	_assert_cond(Characters.count() >= 3, "expected at least 3 registered characters, got %d" % Characters.count())
 	_assert_cond(Characters.is_registered(Characters.ENTER2CREDITS_ID), "enter2credits missing")
 	_assert_cond(Characters.is_registered(Characters.MAGS_NOCTIS_ID), "mags_noctis missing")
 	_assert_cond(Characters.is_registered(Characters.COMET_ECLIPSE_ID), "comet_eclipse missing")
@@ -73,7 +73,9 @@ func _run() -> void:
 	_assert_cond(game.cycle_character() == Characters.MAGS_NOCTIS_ID, "1st cycle should select mags_noctis")
 	_assert_cond(game.cycle_character() == Characters.COMET_ECLIPSE_ID, "2nd cycle should select comet_eclipse")
 	_assert_cond(game.is_comet() and game.comet_sprite.visible and not game.hero.visible and not game.mags_sprite.visible, "comet sprite visibility mismatch")
-	_assert_cond(game.cycle_character() == Characters.ENTER2CREDITS_ID, "3rd cycle should wrap to enter2credits")
+	for _wrap in range(Characters.count() - 2):
+		game.cycle_character()
+	_assert_cond(game.character_id == Characters.ENTER2CREDITS_ID, "cycling through full roster should wrap to enter2credits")
 
 	# F1 + KEY_3 HUD selection
 	var hud := game.get_node("HUD/Display")

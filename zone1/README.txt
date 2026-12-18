@@ -52,3 +52,11 @@ Playable Characters (characters.gd):
 - Enter2Credits (default): Mid-range yo-yo combo (150 px reach) + BONK special.
 - Mags Noctis (res://Mags/): Fast, controlled 3-hit Katana combo at 12 FPS (damage frames 2, 5, 9; 90 px reach; grounded upward finisher; resheathe; configurable damage/knockback/recovery), 8-frame walk, and built-in silver coin toss support summon activating at the 0.60 s peak (frame 9 at 15 FPS). Press F1 to open Character Select or Tab to quick-switch during gameplay.
 - Comet Eclipse (res://Comet/): Close-to-mid-range brawler with four pale clawed back arms (two per side). 3-hit brawler combo at 12 FPS (damage frames 2, 5, 9: near twin back arms, far twin back arms, grounded human fist uppercut; 84 px reach; configurable damage/knockback/recovery), 8-frame walk, and silver coin toss support summon activating at the 0.60 s peak (frame 9 at 15 FPS).
+
+Bowman (Playable Long-Range Fighter)
+- Folder: zone1/Bowman/ (Bowman-Walk.png, Bowman-Combo.png, Bowman-Summon.png, Bowman-Dagger.png, Bowman.tres, bowman.gd).
+- Select with F1 -> 4 (or cycle with Tab).
+- 3-hit feather-dagger combo at 12 FPS (fire frames 2, 5, 9): left wing launches 1 feather dagger, right wing launches 1 feather dagger, both wings forward launch a 3-dagger spread.
+- Non-piercing projectiles: each feather dagger stops immediately upon hitting its first enemy.
+- Silver coin toss support summon triggers Rosa at the 0.60 s peak (frame 9).
+- Verification: godot --headless --path zone1 --script res://bowman_check.gd
