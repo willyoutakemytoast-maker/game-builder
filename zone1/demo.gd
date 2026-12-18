@@ -12,6 +12,8 @@ var mags_sprite := preload("res://Mags/mags.gd").new()
 var comet_sprite := preload("res://Comet/comet.gd").new()
 var bowman_sprite := preload("res://Bowman/bowman.gd").new()
 var eva_sprite := preload("res://EVa/eva.gd").new()
+var kyubi_sprite := preload("res://Kyubi/kyubi.gd").new()
+var kyubi_struck := {}
 var daggers: Array[Dictionary] = []
 var actor := Node2D.new()
 var character_id: String = Characters.ENTER2CREDITS_ID
@@ -76,6 +78,11 @@ func _ready() -> void:
 	actor.add_child(eva_sprite)
 	eva_sprite.whip_hit.connect(eva_hit)
 	eva_sprite.summon_apex.connect(_on_eva_summon_apex)
+	kyubi_sprite.visible = false
+	actor.add_child(kyubi_sprite)
+	kyubi_sprite.sweep_started.connect(func(_stage): kyubi_struck.clear())
+	kyubi_sprite.sweep_active.connect(kyubi_strike)
+	kyubi_sprite.summon_apex.connect(_on_kyubi_summon_apex)
 	actor.add_child(toss)
 	toss.apex.connect(_on_support_coin_apex)
 	equip_support(support)
@@ -95,9 +102,14 @@ func is_bowman() -> bool:
 func is_eva() -> bool:
 	return character_id == Characters.EVA_ID
 
+func is_kyubi() -> bool:
+	return character_id == Characters.DARK_KYUBI_ID
+
 func current_move_speed() -> Vector2:
 	if is_eva():
 		return eva_sprite.move_speed
+	if is_kyubi():
+		return kyubi_sprite.move_speed
 	return PLAYER_SPEED
 
 func get_character_info() -> Dictionary:
@@ -124,27 +136,33 @@ func select_character(next_id: String) -> bool:
 	comet_sprite.reset_state()
 	bowman_sprite.reset_state()
 	eva_sprite.reset_state()
+	kyubi_sprite.reset_state()
+	kyubi_struck.clear()
 	special_wind = 0.0
 	special_hit_done = false
 	yo_taps = 0
 	bonk_tapped = false
 	walk_travel = 0.0
 	character_id = next_id
-	hero.visible = not is_mags() and not is_comet() and not is_bowman() and not is_eva()
+	hero.visible = not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi()
 	mags_sprite.visible = is_mags()
 	comet_sprite.visible = is_comet()
 	bowman_sprite.visible = is_bowman()
 	eva_sprite.visible = is_eva()
+	kyubi_sprite.visible = is_kyubi()
 	mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
 	bowman_sprite.flip_h = hero.flip_h
 	eva_sprite.flip_h = hero.flip_h
+	kyubi_sprite.flip_h = hero.flip_h
+	kyubi_sprite.sync_beasts()
 	hero.modulate = Color.WHITE
 	mags_sprite.modulate = Color.WHITE
 	comet_sprite.modulate = Color.WHITE
 	bowman_sprite.modulate = Color.WHITE
 	eva_sprite.modulate = Color.WHITE
-	if not is_mags() and not is_comet() and not is_bowman() and not is_eva():
+	kyubi_sprite.modulate = Color.WHITE
+	if not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi():
 		guard_pose()
 	return true
 
@@ -163,7 +181,7 @@ func equip_support(next_support: Node) -> void:
 	equipped_support = next_support
 
 func is_support_tossing() -> bool:
-	return toss.elapsed >= 0.0 or (is_mags() and mags_sprite.is_summoning()) or (is_comet() and comet_sprite.is_summoning()) or (is_bowman() and bowman_sprite.is_summoning()) or (is_eva() and eva_sprite.is_summoning())
+	return toss.elapsed >= 0.0 or (is_mags() and mags_sprite.is_summoning()) or (is_comet() and comet_sprite.is_summoning()) or (is_bowman() and bowman_sprite.is_summoning()) or (is_eva() and eva_sprite.is_summoning()) or (is_kyubi() and kyubi_sprite.is_summoning())
 
 func step_support_toss(dt: float) -> void:
 	if is_mags():
@@ -174,6 +192,8 @@ func step_support_toss(dt: float) -> void:
 		bowman_sprite.step_summon(dt)
 	elif is_eva():
 		eva_sprite.step_summon(dt)
+	elif is_kyubi():
+		kyubi_sprite.step_summon(dt)
 	else:
 		toss.step(dt)
 
@@ -185,6 +205,7 @@ func cancel_support_toss() -> void:
 	comet_sprite.cancel_summon()
 	bowman_sprite.cancel_summon()
 	eva_sprite.cancel_summon()
+	kyubi_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
 	if is_support_tossing() or special_wind > 0.0:
@@ -206,6 +227,8 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 	comet_sprite.cancel_combo()
 	bowman_sprite.cancel_combo()
 	eva_sprite.cancel_combo()
+	kyubi_sprite.cancel_combo()
+	kyubi_struck.clear()
 	yo_taps = 0
 	bonk_tapped = false
 	if is_mags():
@@ -224,6 +247,10 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 		_pending_support_consume = consume_from_equipped
 		eva_sprite.flip_h = hero.flip_h
 		eva_sprite.start_summon()
+	elif is_kyubi():
+		_pending_support_consume = consume_from_equipped
+		kyubi_sprite.flip_h = hero.flip_h
+		kyubi_sprite.start_summon()
 	else:
 		_pending_support_consume = false
 		if consume_from_equipped and equipped_support.has_method("consume_charge"):
@@ -255,6 +282,9 @@ func _on_bowman_summon_apex() -> void:
 	_on_mags_summon_apex()
 
 func _on_eva_summon_apex() -> void:
+	_on_mags_summon_apex()
+
+func _on_kyubi_summon_apex() -> void:
 	_on_mags_summon_apex()
 
 # Support pickups drop from defeated enemies. Every entry is a support character
@@ -474,6 +504,7 @@ func _process(delta: float) -> void:
 			comet_sprite.flip_h = hero.flip_h
 			bowman_sprite.flip_h = hero.flip_h
 			eva_sprite.flip_h = hero.flip_h
+			kyubi_sprite.flip_h = hero.flip_h
 		step = move.limit_length() * current_move_speed() * delta
 		feet += step
 	if restart_tapped or Input.is_key_pressed(KEY_R):
@@ -484,6 +515,8 @@ func _process(delta: float) -> void:
 		comet_sprite.flip_h = false
 		bowman_sprite.flip_h = false
 		eva_sprite.flip_h = false
+		kyubi_sprite.flip_h = false
+		kyubi_sprite.sync_beasts()
 		refresh()
 		return
 	refresh()
@@ -534,7 +567,7 @@ const MAX_BONKS := 3
 var bonk_charges := MAX_BONKS
 var bonk_held := false
 var bonk_ready: bool:
-	get: return not is_mags() and not is_comet() and not is_bowman() and not is_eva() and bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
+	get: return not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi() and bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
 var special_wind := 0.0
 var special_hit_done := false
 const SPECIAL_WIND := 0.72
@@ -632,8 +665,11 @@ func start_life(recovery: float) -> void:
 	bowman_sprite.reset_state()
 	eva_sprite.modulate = Color.WHITE
 	eva_sprite.reset_state()
+	kyubi_sprite.modulate = Color.WHITE
+	kyubi_sprite.reset_state()
+	kyubi_struck.clear()
 	clear_daggers()
-	if not is_mags() and not is_comet() and not is_bowman() and not is_eva():
+	if not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi():
 		guard_pose()
 
 func lane_y(_x: float, lane: int) -> float:
@@ -871,6 +907,34 @@ func eva_hit(strike_number: int) -> void:
 		e.position.x += facing * minf(knockback, space)
 		e.stagger(stagger_time)
 
+func kyubi_strike(stage_number: int, reach: float) -> void:
+	actor.position = feet.round()
+	apply_depth_scale(actor, feet.y)
+	kyubi_sprite.flip_h = hero.flip_h
+	var strike_dmg: int = kyubi_sprite.get_strike_damage(stage_number, damage.yoyo)
+	var knockback: float = kyubi_sprite.get_strike_knockback(stage_number)
+	var stagger_time: float = kyubi_sprite.get_strike_stagger(stage_number)
+	var reach_sq := reach * reach
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or kyubi_struck.has(e.get_instance_id()):
+			continue
+		var diff: Vector2 = e.position - feet
+		if diff.length_squared() > reach_sq:
+			continue
+		kyubi_struck[e.get_instance_id()] = true
+		if hit_enemy(e, strike_dmg):
+			continue
+		var push_dir := diff.normalized() if diff.length_squared() > 0.0001 else Vector2(-1.0 if kyubi_sprite.flip_h else 1.0, 0.0)
+		var pushed: Vector2 = e.position + push_dir * knockback
+		if e.get_meta("entered"):
+			var bounds := wave_bounds()
+			pushed.x = clampf(pushed.x, bounds.x, bounds.y)
+			pushed.y = clampf(pushed.y, STREET_TOP_Y, STREET_BOTTOM_Y)
+		else:
+			pushed.y = clampf(pushed.y, STREET_TOP_Y, STREET_BOTTOM_Y)
+		e.position = pushed
+		e.stagger(stagger_time)
+
 func clear_daggers() -> void:
 	for d in daggers:
 		var node: Node = d.get("node")
@@ -986,6 +1050,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	comet_sprite.flip_h = hero.flip_h
 	bowman_sprite.flip_h = hero.flip_h
 	eva_sprite.flip_h = hero.flip_h
+	kyubi_sprite.flip_h = hero.flip_h
 	if is_support_tossing():
 		attack = false
 		special_press = false
@@ -1019,6 +1084,14 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		eva_sprite.step_walk(dt, step.length() > 0.001)
 		eva_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+	elif is_kyubi():
+		bonk_held = special_press
+		bonk_tapped = false
+		kyubi_sprite.step_combo(dt, attack, yo_taps)
+		yo_taps = 0
+		kyubi_sprite.step_walk(dt, step.length() > 0.001)
+		kyubi_sprite.step_beasts(dt)
+		kyubi_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	else:
 		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
@@ -1061,6 +1134,15 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
 		if contact and hurt <= 0.0:
+			if is_kyubi() and kyubi_sprite.guard_rear(side):
+				var bounds := wave_bounds()
+				var pushed_x: float = e.position.x + side * 22.0
+				if e.get_meta("entered"):
+					pushed_x = clampf(pushed_x, bounds.x, bounds.y)
+				e.position.x = pushed_x
+				e.stagger(0.38)
+				kyubi_sprite.sync_beasts()
+				continue
 			hp -= damage.enemy
 			hurt = 0.88
 			if hp <= 0:
@@ -1081,6 +1163,8 @@ func player_attacking() -> bool:
 		return bowman_sprite.is_attacking()
 	if is_eva():
 		return eva_sprite.is_attacking()
+	if is_kyubi():
+		return kyubi_sprite.is_attacking()
 	return silver.frame >= 0 or special_wind > 0.0
 
 # While the player attacks, thugs circle to the side behind Enter2Credits.

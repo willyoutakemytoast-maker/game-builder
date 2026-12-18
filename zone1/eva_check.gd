@@ -54,7 +54,7 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 
-	_assert_cond(Characters.count() == 5, "expected 5 registered characters, got %d" % Characters.count())
+	_assert_cond(Characters.count() >= 5, "expected at least 5 registered characters, got %d" % Characters.count())
 	_assert_cond(Characters.is_registered(Characters.EVA_ID), "e_va missing from registry")
 	_assert_cond(Characters.get_by_id(Characters.BOWMAN_ID)["name"] == "Bowman", "Bowman must remain named Bowman")
 	_assert_cond(game.character_id == Characters.ENTER2CREDITS_ID, "default character must remain Enter2Credits")
@@ -67,7 +67,10 @@ func _run() -> void:
 	_assert_cond(game.cycle_character() == Characters.EVA_ID, "4th Tab cycle -> e_va")
 	_assert_cond(game.is_eva() and game.eva_sprite.visible and not game.hero.visible and not game.mags_sprite.visible and not game.comet_sprite.visible and not game.bowman_sprite.visible, "E-Va visibility mismatch")
 	_assert_cond(game.current_move_speed() == Vector2(140.0, 90.0), "E-Va move speed must be (140, 90), got %s" % game.current_move_speed())
-	_assert_cond(game.cycle_character() == Characters.ENTER2CREDITS_ID, "5th Tab cycle -> wrap to enter2credits")
+	var wrapped_id := ""
+	for _wrap in range(Characters.count() - 4):
+		wrapped_id = game.cycle_character()
+	_assert_cond(wrapped_id == Characters.ENTER2CREDITS_ID, "cycling through remaining roster -> wrap to enter2credits")
 
 	var hud := game.get_node("HUD/Display")
 	var f1 := InputEventKey.new()

@@ -7,12 +7,14 @@ const MAGS_NOCTIS_ID := "mags_noctis"
 const COMET_ECLIPSE_ID := "comet_eclipse"
 const BOWMAN_ID := "bowman"
 const EVA_ID := "e_va"
+const DARK_KYUBI_ID := "dark_kyubi"
 
 const ENTER2CREDITS_PORTRAIT := preload("res://street/panda_throw.png")
 const MAGS_PORTRAIT := preload("res://Mags/Mags-Combo.png")
 const COMET_PORTRAIT := preload("res://Comet/Comet-Combo.png")
 const BOWMAN_PORTRAIT := preload("res://Bowman/Bowman-Combo.png")
 const EVA_PORTRAIT := preload("res://EVa/EVa-Combo.png")
+const KYUBI_PORTRAIT := preload("res://Kyubi/Kyubi-Combo.png")
 
 const ROSTER := [
 	{
@@ -73,6 +75,18 @@ const ROSTER := [
 		"has_bonk": false,
 		"portrait_texture": EVA_PORTRAIT,
 		"portrait_region": Rect2(142, 83, 40, 40),
+	},
+	{
+		"id": DARK_KYUBI_ID,
+		"name": "Dark Kyubi",
+		"hud_name": "DARK KYUBI",
+		"weapon": "SHADOW BEASTS",
+		"style": "360° beast orbit & rear guard",
+		"reach": 156.0,
+		"standing_height": 104,
+		"has_bonk": false,
+		"portrait_texture": KYUBI_PORTRAIT,
+		"portrait_region": Rect2(108, 72, 40, 40),
 	},
 ]
 

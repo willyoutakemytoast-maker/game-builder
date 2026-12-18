@@ -116,6 +116,14 @@ func _draw_bonk() -> void:
 		heading(327, "DAGGERS", VIOLET)
 		label(327, 36, "1-1-3 SPREAD  •  RANGED", DIM, 12)
 		return
+	if game.is_eva():
+		heading(327, "WHIP", MINT)
+		label(327, 36, "3-HIT COMBO  •  134PX", DIM, 12)
+		return
+	if game.is_kyubi():
+		heading(327, "BEASTS", VIOLET)
+		label(327, 36, "360° ORBIT  •  2-3-4 FOXES", DIM, 12)
+		return
 	heading(327, "BONK", VIOLET)
 	var color := GOLD if game.bonk_ready else DIM
 	draw_string(body_font, Vector2(327, 36), slot_text, HORIZONTAL_ALIGNMENT_CENTER, 48, 14, color)
@@ -134,7 +142,7 @@ func _draw_stage() -> void:
 		label(550, 36, "WASD / ARROWS   >>", GOLD)
 
 func _draw_keys() -> void:
-	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else ("DAGGER" if game.is_bowman() else "YO-YO"))
+	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else ("DAGGER" if game.is_bowman() else ("WHIP" if game.is_eva() else ("ORBIT" if game.is_kyubi() else "YO-YO"))))
 	var keys := [[732, "J", attack_label], [799, "F1", "HERO"], [868, "F2", "TUNE"]]
 	for key in keys:
 		var x: int = key[0]
@@ -193,6 +201,10 @@ func _input(event: InputEvent) -> void:
 				if roster.size() > 4:
 					game.select_character(roster[4]["id"])
 				selecting_character = false
+			KEY_6:
+				if roster.size() > 5:
+					game.select_character(roster[5]["id"])
+				selecting_character = false
 			KEY_ENTER, KEY_SPACE, KEY_J:
 				game.select_character(roster[char_cursor]["id"])
 				selecting_character = false
@@ -244,7 +256,7 @@ func _draw_character_select() -> void:
 	var row_pitch := 58
 	var row_h := 52
 	var panel_h := 106 + roster.size() * row_pitch
-	var panel_y := 52
+	var panel_y := 48
 	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
 	draw_rect(Rect2(236, panel_y + 4, 496, panel_h), Color("0a0618aa"))
 	draw_rect(Rect2(232, panel_y, 496, panel_h), INK)
