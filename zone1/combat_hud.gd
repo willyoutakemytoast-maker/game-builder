@@ -189,6 +189,10 @@ func _input(event: InputEvent) -> void:
 				if roster.size() > 3:
 					game.select_character(roster[3]["id"])
 				selecting_character = false
+			KEY_5:
+				if roster.size() > 4:
+					game.select_character(roster[4]["id"])
+				selecting_character = false
 			KEY_ENTER, KEY_SPACE, KEY_J:
 				game.select_character(roster[char_cursor]["id"])
 				selecting_character = false
@@ -237,10 +241,10 @@ func _draw_tuner() -> void:
 
 func _draw_character_select() -> void:
 	var roster: Array = game.get_registered_characters()
-	var row_pitch := 64
-	var row_h := 56
-	var panel_h := 110 + roster.size() * row_pitch
-	var panel_y := 64
+	var row_pitch := 58
+	var row_h := 52
+	var panel_h := 106 + roster.size() * row_pitch
+	var panel_y := 52
 	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
 	draw_rect(Rect2(236, panel_y + 4, 496, panel_h), Color("0a0618aa"))
 	draw_rect(Rect2(232, panel_y, 496, panel_h), INK)

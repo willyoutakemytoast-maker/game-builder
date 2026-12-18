@@ -1,16 +1,18 @@
 extends RefCounted
 # Playable character registry for Zone 1.
-# Keeps Enter2Credits as the default (index 0) and registers Mags Noctis, Comet Eclipse, and Bowman alongside.
+# Keeps Enter2Credits as the default (index 0) and registers Mags Noctis, Comet Eclipse, Bowman, and E-Va alongside.
 
 const ENTER2CREDITS_ID := "enter2credits"
 const MAGS_NOCTIS_ID := "mags_noctis"
 const COMET_ECLIPSE_ID := "comet_eclipse"
 const BOWMAN_ID := "bowman"
+const EVA_ID := "e_va"
 
 const ENTER2CREDITS_PORTRAIT := preload("res://street/panda_throw.png")
 const MAGS_PORTRAIT := preload("res://Mags/Mags-Combo.png")
 const COMET_PORTRAIT := preload("res://Comet/Comet-Combo.png")
 const BOWMAN_PORTRAIT := preload("res://Bowman/Bowman-Combo.png")
+const EVA_PORTRAIT := preload("res://EVa/EVa-Combo.png")
 
 const ROSTER := [
 	{
@@ -59,6 +61,18 @@ const ROSTER := [
 		"has_bonk": false,
 		"portrait_texture": BOWMAN_PORTRAIT,
 		"portrait_region": Rect2(150, 72, 42, 42),
+	},
+	{
+		"id": EVA_ID,
+		"name": "E-Va",
+		"hud_name": "E-VA",
+		"weapon": "NEON WHIP",
+		"style": "Mid-long whip swipes & overhead slam",
+		"reach": 135.0,
+		"standing_height": 103,
+		"has_bonk": false,
+		"portrait_texture": EVA_PORTRAIT,
+		"portrait_region": Rect2(137, 74, 40, 40),
 	},
 ]
 
