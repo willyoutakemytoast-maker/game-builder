@@ -20,7 +20,17 @@ var _bonk_rain_cast_damage: Dictionary = {}
 # cast_id -> {enemy instance id: true}; each enemy is hit once per rain.
 var _bonk_rain_cast_hit: Dictionary = {}
 var comet_sprite := preload("res://Comet/comet.gd").new()
+const HolyLightFx := preload("res://Bowman/holy_light_fx.gd")
+const HOLY_LIGHT_TICK_DAMAGE := 1
+const HOLY_LIGHT_FREEZE_DURATION := 2.0
+const HOLY_LIGHT_MINIBOSS_FREEZE := 1.0
+const HOLY_LIGHT_BOSS_FREEZE := 0.5
 var bowman_sprite := preload("res://Bowman/bowman.gd").new()
+var bowman_holy_light = HolyLightFx.new()
+var coop_holy_lights: Dictionary = {}
+var _holy_light_cast_counter := 0
+var _holy_light_cast_id := ""
+var _holy_light_cast_damage: Dictionary = {}
 var eva_sprite := preload("res://EVa/eva.gd").new()
 var kyubi_sprite := preload("res://Kyubi/kyubi.gd").new()
 var kyubi_struck := {}
@@ -87,6 +97,11 @@ func _ready() -> void:
 	actor.add_child(bowman_sprite)
 	bowman_sprite.dagger_fire.connect(bowman_fire)
 	bowman_sprite.summon_apex.connect(_on_bowman_summon_apex)
+	add_child(bowman_holy_light)
+	bowman_holy_light.setup(actor, bowman_sprite, self, depth_scale)
+	bowman_holy_light.target_frozen.connect(_on_bowman_holy_light_frozen)
+	bowman_holy_light.target_burn.connect(_on_bowman_holy_light_burn)
+	bowman_holy_light.target_released.connect(_on_bowman_holy_light_released)
 	eva_sprite.visible = false
 	actor.add_child(eva_sprite)
 	eva_sprite.whip_hit.connect(eva_hit)
@@ -146,6 +161,7 @@ func select_character(next_id: String) -> bool:
 	silver.cancel()
 	clear_daggers()
 	mags_bonk_rain.cancel(false)
+	bowman_holy_light.cancel(false)
 	mags_sprite.reset_state()
 	comet_sprite.reset_state()
 	bowman_sprite.reset_state()
@@ -157,6 +173,7 @@ func select_character(next_id: String) -> bool:
 	yo_taps = 0
 	bonk_tapped = false
 	bonk_rain_pending = false
+	holy_light_pending = false
 	walk_travel = 0.0
 	character_id = next_id
 	hero.visible = not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi()
@@ -167,7 +184,8 @@ func select_character(next_id: String) -> bool:
 	kyubi_sprite.visible = is_kyubi()
 	mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
-	bowman_sprite.flip_h = hero.flip_h
+	if not is_bowman_holy_light_active():
+		bowman_sprite.flip_h = hero.flip_h
 	eva_sprite.flip_h = hero.flip_h
 	kyubi_sprite.flip_h = hero.flip_h
 	kyubi_sprite.sync_beasts()
@@ -223,7 +241,7 @@ func cancel_support_toss() -> void:
 	kyubi_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
-	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active():
+	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_bowman_holy_light_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -518,7 +536,8 @@ func _process(delta: float) -> void:
 			if not is_mags_bonk_rain_active():
 				mags_sprite.flip_h = hero.flip_h
 			comet_sprite.flip_h = hero.flip_h
-			bowman_sprite.flip_h = hero.flip_h
+			if not is_bowman_holy_light_active():
+				bowman_sprite.flip_h = hero.flip_h
 			eva_sprite.flip_h = hero.flip_h
 			kyubi_sprite.flip_h = hero.flip_h
 		step = move.limit_length() * current_move_speed() * delta
@@ -588,6 +607,8 @@ var bonk_charges := MAX_BONKS
 var bonk_held := false
 # Mags pressed K while no enemy was on screen yet and is still holding it.
 var bonk_rain_pending := false
+# Bowman pressed K while no enemy was on screen yet and is still holding it.
+var holy_light_pending := false
 var bonk_ready: bool:
 	get:
 		if bonk_charges <= 0 or enemies.is_empty() or wave_index >= waves.size():
@@ -595,7 +616,10 @@ var bonk_ready: bool:
 		if is_mags():
 			# Ready only when at least one enemy is actually on screen to target.
 			return not is_mags_bonk_rain_active() and not is_support_tossing() and not get_bonk_rain_targets(feet).is_empty()
-		if is_comet() or is_bowman() or is_eva() or is_kyubi():
+		if is_bowman():
+			# Ready only when at least one enemy is actually on screen to target.
+			return not is_bowman_holy_light_active() and not is_support_tossing() and not get_holy_light_target_enemies(feet).is_empty()
+		if is_comet() or is_eva() or is_kyubi():
 			return false
 		return special_wind <= 0.0
 var special_wind := 0.0
@@ -668,9 +692,14 @@ func reset_wave() -> void:
 	reached = false
 	bonk_held = false
 	bonk_rain_pending = false
+	holy_light_pending = false
 	walk_travel = 0.0
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
+		if is_instance_valid(ctrl):
+			ctrl.cancel(true, MAX_BONKS)
+	for slot in coop_holy_lights:
+		var ctrl = coop_holy_lights[slot]
 		if is_instance_valid(ctrl):
 			ctrl.cancel(true, MAX_BONKS)
 	start_life(0.0)
@@ -695,6 +724,8 @@ func start_life(recovery: float) -> void:
 	mags_bonk_rain.cancel(true, MAX_BONKS)
 	_bonk_rain_cast_damage.clear()
 	_bonk_rain_cast_hit.clear()
+	bowman_holy_light.cancel(true, MAX_BONKS)
+	_holy_light_cast_damage.clear()
 	mags_sprite.modulate = Color.WHITE
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
@@ -843,6 +874,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		e.set_meta("life", life)
 		return false
 	e.set_meta("life", 0)
+	if e.has_method("clear_all_freezes"):
+		e.clear_all_freezes()
 	var drop_at := e.position
 	enemies.erase(e)
 	if auto_knockdown and e.has_method("begin_knockdown"):
@@ -1109,6 +1142,139 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 			cast_hit[e.get_instance_id()] = true
 			struck.append(e)
 	return struck
+
+
+func is_bowman_holy_light_active() -> bool:
+	return bowman_holy_light != null and bowman_holy_light.is_active()
+
+func get_holy_light_target_enemies(origin: Vector2 = feet) -> Array[Sprite2D]:
+	return get_bonk_rain_target_enemies(origin)
+
+func cast_bowman_holy_light(targets_override: Array = [], facing_override: int = 0) -> bool:
+	if not is_bowman() or bonk_charges <= 0 or is_bowman_holy_light_active() or is_support_tossing():
+		return false
+	var targets: Array = targets_override if not targets_override.is_empty() else get_holy_light_target_enemies(feet)
+	if targets.is_empty():
+		return false
+	bowman_sprite.cancel_combo()
+	bowman_holy_light.set_charges(bonk_charges)
+	var facing := facing_override if facing_override != 0 else player_facing()
+	if not bowman_holy_light.cast(targets, facing):
+		return false
+	bonk_charges = bowman_holy_light.get_charges()
+	_holy_light_cast_counter += 1
+	_holy_light_cast_id = "p1_holy_light_%d" % _holy_light_cast_counter
+	_holy_light_cast_damage[_holy_light_cast_id] = {}
+	return true
+
+func create_coop_holy_light(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
+	if coop_holy_lights.has(slot) and is_instance_valid(coop_holy_lights[slot]):
+		coop_holy_lights[slot].cleanup()
+		coop_holy_lights[slot].queue_free()
+	var ctrl = HolyLightFx.new()
+	add_child(ctrl)
+	ctrl.setup(anchor, sprite, self, depth_scale)
+	ctrl.set_charges(MAX_BONKS)
+	ctrl.set_meta("cast_id", "")
+	ctrl.target_frozen.connect(func(target: Node, _facing: int) -> void:
+		_resolve_holy_light_frozen(target, str(ctrl.get_meta("cast_id", "coop_hl_%d" % slot)))
+	)
+	ctrl.target_burn.connect(func(target: Node, dmg: int, tick_index: int, facing: int) -> void:
+		_resolve_holy_light_burn(target, dmg, tick_index, facing, str(ctrl.get_meta("cast_id", "coop_hl_%d" % slot)))
+	)
+	ctrl.target_released.connect(func(target: Node) -> void:
+		_resolve_holy_light_released(target, str(ctrl.get_meta("cast_id", "coop_hl_%d" % slot)))
+	)
+	coop_holy_lights[slot] = ctrl
+	return ctrl
+
+func cast_coop_holy_light(slot: int, origin: Vector2, facing: int, targets_override: Array = []) -> bool:
+	if not coop_holy_lights.has(slot) or not is_instance_valid(coop_holy_lights[slot]):
+		return false
+	var ctrl = coop_holy_lights[slot]
+	if ctrl.is_active() or ctrl.get_charges() <= 0:
+		return false
+	var targets: Array = targets_override if not targets_override.is_empty() else get_holy_light_target_enemies(origin)
+	if targets.is_empty():
+		return false
+	if not ctrl.cast(targets, facing):
+		return false
+	_holy_light_cast_counter += 1
+	var cid := "coop_%d_holy_light_%d" % [slot, _holy_light_cast_counter]
+	ctrl.set_meta("cast_id", cid)
+	_holy_light_cast_damage[cid] = {}
+	return true
+
+func _on_bowman_holy_light_frozen(target: Node, _facing: int) -> void:
+	_resolve_holy_light_frozen(target, _holy_light_cast_id)
+
+func _on_bowman_holy_light_burn(target: Node, dmg: int, tick_index: int, facing: int) -> void:
+	_resolve_holy_light_burn(target, dmg, tick_index, facing, _holy_light_cast_id)
+
+func _on_bowman_holy_light_released(target: Node) -> void:
+	_resolve_holy_light_released(target, _holy_light_cast_id)
+
+func _resolve_holy_light_frozen(target: Node, cast_id: String) -> void:
+	if not is_instance_valid(target) or not enemies.has(target):
+		return
+	if not target.has_method("apply_freeze"):
+		return
+	var rank: String = str(target.get_meta("rank", "normal"))
+	var dur := HOLY_LIGHT_FREEZE_DURATION
+	if rank == "boss":
+		dur = HOLY_LIGHT_BOSS_FREEZE
+	elif rank == "miniboss":
+		dur = HOLY_LIGHT_MINIBOSS_FREEZE
+	target.apply_freeze(cast_id, dur)
+
+func _resolve_holy_light_burn(target: Node, amount: int, tick_index: int, facing: int, cast_id: String) -> bool:
+	if not is_instance_valid(target) or not enemies.has(target):
+		return false
+	var e := target as Sprite2D
+	if e == null:
+		return false
+	if not _holy_light_cast_damage.has(cast_id):
+		_holy_light_cast_damage[cast_id] = {}
+	var cast_dmg: Dictionary = _holy_light_cast_damage[cast_id]
+	var rank: String = str(e.get_meta("rank", "normal"))
+	var dmg := maxi(1, amount)
+	if BOSS_BONK_CAPS.has(rank):
+		var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+		var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
+		var used := int(cast_dmg.get(e.get_instance_id(), 0))
+		dmg = mini(dmg, maxi(0, cap - used))
+		if dmg <= 0:
+			return false
+		cast_dmg[e.get_instance_id()] = used + dmg
+	var aid := next_attack_id("%s_burn_%d" % [cast_id, tick_index])
+	var lean_lvl := (tick_index - 1) % 2
+	var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
+	if rx != null and rx.can_accept_standing_hit():
+		return apply_reaction_strike(e, "lean", facing, dmg, {
+			"attack_id": aid,
+			"duration": 0.24,
+			"lean_level": lean_lvl,
+			"allow_grounded": true,
+		})
+	var ko := hit_enemy(e, dmg, false)
+	if ko:
+		if rx != null:
+			rx.mark_attack_applied(aid)
+			if rx.is_airborne():
+				rx.defeated = true
+			else:
+				rx.start_defeated(rx.is_grounded(), facing)
+		elif e.has_method("begin_knockdown"):
+			e.begin_knockdown(false)
+	elif e.has_method("apply_frozen_damage_reaction"):
+		e.apply_frozen_damage_reaction(facing, lean_lvl, 0.24, aid)
+	return true
+
+func _resolve_holy_light_released(target: Node, cast_id: String) -> void:
+	if not is_instance_valid(target):
+		return
+	if target.has_method("release_freeze"):
+		target.release_freeze(cast_id)
 
 func bonk_burst(push_min: float, push_max: float) -> void:
 	for e in enemies.duplicate():
@@ -1401,12 +1567,23 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		comet_sprite.step_walk(dt, step.length() > 0.001, step.length())
 		comet_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	elif is_bowman():
+		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
 		bonk_tapped = false
-		bowman_sprite.step_combo(dt, attack, yo_taps)
+		if not special_press:
+			holy_light_pending = false
+		if pressed and bonk_charges > 0 and not is_bowman_holy_light_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+			if not cast_bowman_holy_light() and special_press and get_holy_light_target_enemies(feet).is_empty():
+				holy_light_pending = true
+		elif holy_light_pending and special_press and bonk_ready:
+			if cast_bowman_holy_light():
+				holy_light_pending = false
+		bowman_holy_light.step(dt)
+		if not is_bowman_holy_light_active():
+			bowman_sprite.step_combo(dt, attack, yo_taps)
+			bowman_sprite.step_walk(dt, step.length() > 0.001, step.length())
 		yo_taps = 0
-		bowman_sprite.step_walk(dt, step.length() > 0.001, step.length())
-		bowman_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+		bowman_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_bowman_holy_light_active() else Color.WHITE
 	elif is_eva():
 		bonk_held = special_press
 		bonk_tapped = false
@@ -1449,6 +1626,10 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		bonk_burst(push_min, push_max)
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
+		if is_instance_valid(ctrl):
+			ctrl.step(dt)
+	for slot in coop_holy_lights:
+		var ctrl = coop_holy_lights[slot]
 		if is_instance_valid(ctrl):
 			ctrl.step(dt)
 	step_daggers(dt)
@@ -1513,7 +1694,7 @@ func player_attacking() -> bool:
 	if is_comet():
 		return comet_sprite.is_attacking()
 	if is_bowman():
-		return bowman_sprite.is_attacking()
+		return bowman_sprite.is_attacking() or is_bowman_holy_light_active()
 	if is_eva():
 		return eva_sprite.is_attacking()
 	if is_kyubi():

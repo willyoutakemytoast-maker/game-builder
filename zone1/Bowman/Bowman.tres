@@ -1,8 +1,9 @@
-[gd_resource type="SpriteFrames" load_steps=36 format=3]
+[gd_resource type="SpriteFrames" load_steps=43 format=3]
 
 [ext_resource type="Texture2D" path="res://Bowman/Bowman-Walk.png" id="Walk"]
 [ext_resource type="Texture2D" path="res://Bowman/Bowman-Combo.png" id="Combo"]
 [ext_resource type="Texture2D" path="res://Bowman/Bowman-Summon.png" id="Summon"]
+[ext_resource type="Texture2D" path="res://Bowman/Bowman-Bible.png" id="Bible"]
 
 [sub_resource type="AtlasTexture" id="Walk0"]
 atlas = ExtResource("Walk")
@@ -132,6 +133,30 @@ region = Rect2(512, 384, 256, 192)
 atlas = ExtResource("Summon")
 region = Rect2(768, 384, 256, 192)
 
+[sub_resource type="AtlasTexture" id="Bible0"]
+atlas = ExtResource("Bible")
+region = Rect2(0, 0, 160, 128)
+
+[sub_resource type="AtlasTexture" id="Bible1"]
+atlas = ExtResource("Bible")
+region = Rect2(160, 0, 160, 128)
+
+[sub_resource type="AtlasTexture" id="Bible2"]
+atlas = ExtResource("Bible")
+region = Rect2(320, 0, 160, 128)
+
+[sub_resource type="AtlasTexture" id="Bible3"]
+atlas = ExtResource("Bible")
+region = Rect2(0, 128, 160, 128)
+
+[sub_resource type="AtlasTexture" id="Bible4"]
+atlas = ExtResource("Bible")
+region = Rect2(160, 128, 160, 128)
+
+[sub_resource type="AtlasTexture" id="Bible5"]
+atlas = ExtResource("Bible")
+region = Rect2(320, 128, 160, 128)
+
 [resource]
 animations = [{
 "frames": [{
@@ -251,5 +276,28 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Bible0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Bible1")
+}, {
+"duration": 1.0,
+"texture": SubResource("Bible2")
+}, {
+"duration": 1.0,
+"texture": SubResource("Bible3")
+}, {
+"duration": 1.0,
+"texture": SubResource("Bible4")
+}, {
+"duration": 1.0,
+"texture": SubResource("Bible5")
+}],
+"loop": false,
+"name": &"holy_light",
 "speed": 10.0
 }]

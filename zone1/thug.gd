@@ -25,6 +25,11 @@ var down_time := 0.0
 var recovery_delay := 0.0
 const KNOCKDOWN_TIME := 0.85
 var base_tint := Color.WHITE
+# Overlapping freeze status tokens (source_id -> remaining seconds). Auto-expires to prevent permanent freeze.
+var freeze_sources: Dictionary = {}
+var freeze_damage_flash := 0.0
+const FROZEN_TINT := Color("9cd8ff")
+const FROZEN_FLASH_TINT := Color(1.0, 0.72, 0.54, 1.0)
 
 var reaction: EnemyReaction = null
 
@@ -90,8 +95,66 @@ func walk_to(goal: Vector2, dt: float) -> void:
 	travel = fmod(travel + distance, STRIDE * 8.0)
 	frame = floori(travel / STRIDE)
 
+func is_frozen() -> bool:
+	return not down and not freeze_sources.is_empty()
+
+func apply_freeze(source_id: String, duration: float) -> void:
+	if down or duration <= 0.0:
+		return
+	punch_time = -1.0
+	stunned = 0.0
+	var prev: float = float(freeze_sources.get(source_id, 0.0))
+	freeze_sources[source_id] = maxf(prev, duration)
+	_apply_frozen_tint()
+
+func release_freeze(source_id: String) -> void:
+	if not freeze_sources.has(source_id):
+		return
+	freeze_sources.erase(source_id)
+	if freeze_sources.is_empty() and not down:
+		freeze_damage_flash = 0.0
+		modulate = base_tint
+		if reaction == null or not reaction.is_active():
+			guard()
+
+func clear_all_freezes() -> void:
+	freeze_sources.clear()
+	freeze_damage_flash = 0.0
+	modulate = base_tint
+
+func _apply_frozen_tint() -> void:
+	if down:
+		return
+	if freeze_damage_flash > 0.0:
+		modulate = Color(FROZEN_FLASH_TINT.r, FROZEN_FLASH_TINT.g, FROZEN_FLASH_TINT.b, modulate.a)
+	else:
+		var icy := base_tint.lerp(FROZEN_TINT, 0.35)
+		modulate = Color(icy.r, icy.g, icy.b, modulate.a)
+
+func apply_frozen_damage_reaction(attacker_facing: int, level: int = 0, duration: float = 0.24, attack_id: Variant = null) -> bool:
+	if down:
+		return false
+	freeze_damage_flash = 0.16
+	var dir := attacker_facing if attacker_facing != 0 else (-1 if flip_h else 1)
+	if reaction != null:
+		reaction.flash_timer = maxf(reaction.flash_timer, 0.16)
+		if reaction.can_accept_standing_hit():
+			var ok := apply_lean(level, dir, duration, attack_id)
+			_apply_frozen_tint()
+			return ok
+		else:
+			reaction.mark_attack_applied(attack_id)
+			_apply_frozen_tint()
+			return true
+	show_hurt(clampi(level, 0, 1))
+	_apply_frozen_tint()
+	return true
+
 func stagger(duration: float) -> void:
 	if down or (reaction != null and (reaction.is_grounded() or reaction.is_airborne())):
+		return
+	if is_frozen():
+		apply_frozen_damage_reaction(-1 if flip_h else 1, 0, clampf(duration, 0.18, 0.30))
 		return
 	punch_time = -1.0
 	stunned = duration
@@ -109,6 +172,10 @@ func apply_lean(level: int, attacker_facing: int, duration: float = 0.34, attack
 	punch_time = -1.0
 	stunned = reaction.lean_timer
 	stunned_total = maxf(stunned, 0.001)
+	if is_frozen():
+		freeze_damage_flash = 0.16
+		reaction.flash_timer = maxf(reaction.flash_timer, 0.16)
+		_apply_frozen_tint()
 	return true
 
 func apply_launch(attacker_facing: int, is_ko: bool = false, attack_id: Variant = null) -> bool:
@@ -153,6 +220,7 @@ func knock_down(duration: float = KNOCKDOWN_TIME, fall_duration: float = 0.0, at
 	reaction.start_knockdown(face, duration, fall_duration, false, null)
 
 func begin_knockdown(lying: bool = false) -> void:
+	clear_all_freezes()
 	down = true
 	punch_time = -1.0
 	stunned = 0.0
@@ -182,6 +250,26 @@ func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), cla
 # the player's current position on the extended fist, so dodges work.
 func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = false) -> bool:
 	next_attack = maxf(0.0, next_attack - dt)
+	freeze_damage_flash = maxf(0.0, freeze_damage_flash - dt)
+	if not freeze_sources.is_empty():
+		for src_id in freeze_sources.keys():
+			var rem: float = float(freeze_sources[src_id]) - dt
+			if rem <= 0.0:
+				freeze_sources.erase(src_id)
+			else:
+				freeze_sources[src_id] = rem
+		if freeze_sources.is_empty() and not down:
+			freeze_damage_flash = 0.0
+			modulate = base_tint
+			if reaction == null or not reaction.is_active():
+				guard()
+	if is_frozen():
+		punch_time = -1.0
+		if reaction != null and reaction.is_active():
+			reaction.step(dt, wall_bounds, clamp_x)
+			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
+		_apply_frozen_tint()
+		return false
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)
 		if reaction.is_leaning():

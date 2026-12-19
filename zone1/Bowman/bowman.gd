@@ -35,6 +35,7 @@ var recovery_remaining := 0.0
 var summon_elapsed := -1.0
 var summon_apex_emitted := false
 var walk_travel := 0.0
+var holy_light_active := false
 
 func _init() -> void:
 	sprite_frames = preload("res://Bowman/Bowman.tres")
@@ -60,6 +61,25 @@ func is_in_recovery() -> bool:
 func is_summoning() -> bool:
 	return summon_elapsed >= 0.0
 
+func is_casting_holy_light() -> bool:
+	return holy_light_active
+
+func apply_holy_light_pose(pose_index: int, facing_flip_h: bool) -> void:
+	holy_light_active = true
+	# Bowman-Bible.png cells are 160x128 with foot anchor (80, 128); centered=true -> offset (0, -64).
+	offset = Vector2(0, -64)
+	flip_h = facing_flip_h
+	animation = &"holy_light"
+	frame = clampi(pose_index, 0, 5)
+
+func clear_holy_light_pose(facing_flip_h: bool) -> void:
+	holy_light_active = false
+	offset = Vector2(0, -84)
+	flip_h = facing_flip_h
+	if not is_attacking() and not is_summoning():
+		animation = &"idle"
+		frame = 0
+
 func cancel_combo() -> void:
 	combo_frame = -1
 	combo_next_start = 0
@@ -67,18 +87,20 @@ func cancel_combo() -> void:
 	combo_queued = 0
 	combo_was_down = false
 	recovery_remaining = 0.0
-	if not is_summoning():
+	if not is_summoning() and not is_casting_holy_light():
 		animation = &"idle"
 		frame = 0
 
 func cancel_summon() -> void:
 	summon_elapsed = -1.0
 	summon_apex_emitted = false
-	if not is_attacking():
+	if not is_attacking() and not is_casting_holy_light():
 		animation = &"idle"
 		frame = 0
 
 func reset_state() -> void:
+	holy_light_active = false
+	offset = Vector2(0, -84)
 	cancel_combo()
 	cancel_summon()
 	walk_travel = 0.0
@@ -113,7 +135,7 @@ func step_summon(dt: float) -> void:
 	frame = next_frame
 
 func step_combo(dt: float, down: bool, taps: int) -> void:
-	if is_summoning():
+	if is_summoning() or is_casting_holy_light():
 		combo_queued = 0
 		combo_was_down = false
 		return
@@ -167,7 +189,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 			dagger_fire.emit(fire_idx + 1)
 
 func step_walk(_dt: float, moving: bool, distance: float = 0.0) -> void:
-	if is_summoning() or is_attacking():
+	if is_summoning() or is_attacking() or is_casting_holy_light():
 		# Movement is locked during attacks/summons, so restart the stride like Enter2Credits does when stopped.
 		walk_travel = 0.0
 		return
