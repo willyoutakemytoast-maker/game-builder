@@ -288,11 +288,11 @@ func cancel(restore_charges: bool = false, default_charges: int = 3) -> void:
 	_queue_redraw_all()
 
 func _on_target_latched(target: Variant) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		target_latched.emit(target)
 
 func _on_target_unlatched(target: Variant) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		target_unlatched.emit(target)
 
 func _on_blast(center: Vector2, radius: float, damage: int, mascot: Dictionary) -> void:

@@ -197,15 +197,18 @@ func get_beam_top_y() -> float:
 	return 44.0
 
 func get_target_pos(e: Variant) -> Vector2:
-	if e is Node2D and is_instance_valid(e):
+	# Keyed by the enemy object itself: a freed enemy still compares equal as a
+	# Dictionary key, so its last known position is kept for the fading pillar.
+	if is_instance_valid(e) and e is Node2D:
 		var pos: Vector2 = e.position
-		_target_positions[e.get_instance_id()] = pos
+		_target_positions[e] = pos
 		return pos
-	var eid: int = e.get_instance_id() if e is Object else 0
-	return _target_positions.get(eid, Vector2.ZERO)
+	if typeof(e) == TYPE_OBJECT:
+		return _target_positions.get(e, Vector2.ZERO)
+	return Vector2.ZERO
 
 func is_target_living_frozen(e: Variant) -> bool:
-	if not (e is Node2D) or not is_instance_valid(e):
+	if not is_instance_valid(e) or not (e is Node2D):
 		return false
 	if world_root != null and "enemies" in world_root and not world_root.enemies.has(e):
 		return false
@@ -234,8 +237,8 @@ func cast(living_targets: Array, direction: int) -> bool:
 	_target_positions.clear()
 	_burn_flashes.clear()
 	for e in skill.targets:
-		if e is Node2D and is_instance_valid(e):
-			_target_positions[e.get_instance_id()] = e.position
+		if is_instance_valid(e) and e is Node2D:
+			_target_positions[e] = e.position
 	_sync_visuals()
 	return true
 
@@ -250,8 +253,8 @@ func step(dt: float) -> void:
 			_burn_flashes[eid] = rem
 	var active_before: bool = skill.time >= 0.0
 	for e in skill.targets:
-		if e is Node2D and is_instance_valid(e):
-			_target_positions[e.get_instance_id()] = e.position
+		if is_instance_valid(e) and e is Node2D:
+			_target_positions[e] = e.position
 	skill.advance(dt)
 	if active_before or _was_active:
 		_sync_visuals()
@@ -273,16 +276,16 @@ func cancel(restore_charges: bool = false, default_charges: int = 3) -> void:
 	_queue_redraw_all()
 
 func _on_skill_frozen(target: Variant) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		target_frozen.emit(target, _cast_facing)
 
 func _on_skill_burn(target: Variant, dmg: int) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		_burn_flashes[target.get_instance_id()] = 0.16
 		target_burn.emit(target, dmg, skill.ticks, _cast_facing)
 
 func _on_skill_released(target: Variant) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		target_released.emit(target)
 
 func _sync_visuals() -> void:

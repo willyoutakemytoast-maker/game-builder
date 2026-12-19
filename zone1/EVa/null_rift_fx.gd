@@ -240,7 +240,7 @@ func pin_held() -> void:
 		if s.done or not (s.held or float(s.fall) >= 0.0):
 			continue
 		var e = s.unit
-		if e is Node2D and is_instance_valid(e):
+		if is_instance_valid(e) and e is Node2D:
 			e.position = s.anchor
 
 # Called by the host when a held target reaches 0 HP.
@@ -326,16 +326,16 @@ func cancel(restore_charges: bool = false, default_charges: int = 3) -> void:
 	_queue_redraw_all()
 
 func _on_skill_held(target: Variant) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		target_held.emit(target)
 
 func _on_skill_pulse(target: Variant, dmg: int, tick_index: int) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		_pulse_flashes[target.get_instance_id()] = 0.16
 		target_pulse.emit(target, dmg, tick_index, _cast_facing)
 
 func _on_skill_freed(target: Variant) -> void:
-	if target is Node and is_instance_valid(target):
+	if is_instance_valid(target) and target is Node:
 		target_freed.emit(target)
 
 func _on_skill_finished() -> void:

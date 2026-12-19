@@ -54,12 +54,12 @@ static func _target_alive(e: Variant) -> bool:
 static func _target_pos(e: Variant, fallback: Vector2 = Vector2.ZERO) -> Vector2:
 	if e is Dictionary:
 		return Vector2(e.get("pos", fallback))
-	if e is Node2D and is_instance_valid(e):
+	if is_instance_valid(e) and e is Node2D:
 		return e.position
 	return fallback
 
 static func _target_scale(e: Variant) -> float:
-	if e is Node2D and is_instance_valid(e):
+	if is_instance_valid(e) and e is Node2D:
 		return maxf(0.5, absf(e.scale.y))
 	return 1.0
 
@@ -157,7 +157,7 @@ func _dec_latch(m: Dictionary) -> void:
 	var next: int = maxi(0, int(_latched_counts[key]) - 1)
 	if next == 0:
 		_latched_counts.erase(key)
-		if m.target is Object and is_instance_valid(m.target):
+		if is_instance_valid(m.target) and m.target is Object:
 			target_unlatched.emit(m.target)
 		elif m.target is Dictionary:
 			target_unlatched.emit(m.target)
