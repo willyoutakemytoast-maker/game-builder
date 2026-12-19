@@ -8,7 +8,15 @@ const PLAYER_SPEED := Vector2(260, 145) * WALK_PACE
 var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
+const BonkRainFx := preload("res://BonkRain/bonk_rain_fx.gd")
+const BONK_RAIN_DAMAGE := 1
+const BOSS_BONK_CAPS := {"miniboss": 0.15, "boss": 0.05}
 var mags_sprite := preload("res://Mags/mags.gd").new()
+var mags_bonk_rain = BonkRainFx.new()
+var coop_bonk_rains: Dictionary = {}
+var _bonk_rain_cast_counter := 0
+var _bonk_rain_cast_id := ""
+var _bonk_rain_cast_damage: Dictionary = {}
 var comet_sprite := preload("res://Comet/comet.gd").new()
 var bowman_sprite := preload("res://Bowman/bowman.gd").new()
 var eva_sprite := preload("res://EVa/eva.gd").new()
@@ -66,6 +74,9 @@ func _ready() -> void:
 	actor.add_child(mags_sprite)
 	mags_sprite.sword_hit.connect(mags_hit)
 	mags_sprite.summon_apex.connect(_on_mags_summon_apex)
+	add_child(mags_bonk_rain)
+	mags_bonk_rain.setup(actor, mags_sprite, self, depth_scale)
+	mags_bonk_rain.rock_impact.connect(_on_mags_bonk_rain_impact)
 	comet_sprite.visible = false
 	actor.add_child(comet_sprite)
 	comet_sprite.brawler_hit.connect(comet_hit)
@@ -132,6 +143,7 @@ func select_character(next_id: String) -> bool:
 	cancel_support_toss()
 	silver.cancel()
 	clear_daggers()
+	mags_bonk_rain.cancel(false)
 	mags_sprite.reset_state()
 	comet_sprite.reset_state()
 	bowman_sprite.reset_state()
@@ -208,7 +220,7 @@ func cancel_support_toss() -> void:
 	kyubi_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
-	if is_support_tossing() or special_wind > 0.0:
+	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -500,7 +512,8 @@ func _process(delta: float) -> void:
 	else:
 		if move.x != 0:
 			hero.flip_h = move.x < 0
-			mags_sprite.flip_h = hero.flip_h
+			if not is_mags_bonk_rain_active():
+				mags_sprite.flip_h = hero.flip_h
 			comet_sprite.flip_h = hero.flip_h
 			bowman_sprite.flip_h = hero.flip_h
 			eva_sprite.flip_h = hero.flip_h
@@ -571,7 +584,14 @@ const MAX_BONKS := 3
 var bonk_charges := MAX_BONKS
 var bonk_held := false
 var bonk_ready: bool:
-	get: return not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi() and bonk_charges > 0 and special_wind <= 0.0 and not enemies.is_empty() and wave_index < waves.size()
+	get:
+		if bonk_charges <= 0 or enemies.is_empty() or wave_index >= waves.size():
+			return false
+		if is_mags():
+			return not is_mags_bonk_rain_active() and not is_support_tossing()
+		if is_comet() or is_bowman() or is_eva() or is_kyubi():
+			return false
+		return special_wind <= 0.0
 var special_wind := 0.0
 var special_hit_done := false
 const SPECIAL_WIND := 0.72
@@ -642,6 +662,10 @@ func reset_wave() -> void:
 	reached = false
 	bonk_held = false
 	walk_travel = 0.0
+	for slot in coop_bonk_rains:
+		var ctrl = coop_bonk_rains[slot]
+		if is_instance_valid(ctrl):
+			ctrl.cancel(true, MAX_BONKS)
 	start_life(0.0)
 
 func defeat() -> void:
@@ -661,6 +685,8 @@ func start_life(recovery: float) -> void:
 	special_wind = 0.0
 	special_hit_done = false
 	hero.modulate = Color.WHITE
+	mags_bonk_rain.cancel(true, MAX_BONKS)
+	_bonk_rain_cast_damage.clear()
 	mags_sprite.modulate = Color.WHITE
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
@@ -833,7 +859,7 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 		if mode == "stomp":
 			if not rx.can_accept_stomp():
 				return false
-		elif not rx.can_accept_standing_hit():
+		elif not opts.get("allow_grounded", false) and not rx.can_accept_standing_hit():
 			return false
 	elif mode == "stomp":
 		return false
@@ -933,6 +959,114 @@ func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector
 				"fall_duration": 0.16,
 			}):
 				struck.append(e)
+	return struck
+
+func is_mags_bonk_rain_active() -> bool:
+	return mags_bonk_rain != null and mags_bonk_rain.is_active()
+
+func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
+	var living: Array[Sprite2D] = []
+	for e in enemies:
+		if is_instance_valid(e):
+			living.append(e)
+	living.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool:
+		return a.position.distance_squared_to(origin) < b.position.distance_squared_to(origin)
+	)
+	var out: Array[Vector2] = []
+	for e in living:
+		out.append(e.position)
+	return out
+
+func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override: int = 0) -> bool:
+	if not is_mags() or bonk_charges <= 0 or is_mags_bonk_rain_active() or is_support_tossing():
+		return false
+	var targets: Array[Vector2] = targets_override if not targets_override.is_empty() else get_bonk_rain_targets(feet)
+	if targets.is_empty():
+		return false
+	mags_sprite.cancel_combo()
+	mags_bonk_rain.set_charges(bonk_charges)
+	var facing := facing_override if facing_override != 0 else player_facing()
+	if not mags_bonk_rain.cast(targets, facing):
+		return false
+	bonk_charges = mags_bonk_rain.get_charges()
+	_bonk_rain_cast_counter += 1
+	_bonk_rain_cast_id = "p1_bonk_rain_%d" % _bonk_rain_cast_counter
+	_bonk_rain_cast_damage[_bonk_rain_cast_id] = {}
+	return true
+
+func create_coop_bonk_rain(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
+	if coop_bonk_rains.has(slot) and is_instance_valid(coop_bonk_rains[slot]):
+		coop_bonk_rains[slot].cleanup()
+		coop_bonk_rains[slot].queue_free()
+	var ctrl = BonkRainFx.new()
+	add_child(ctrl)
+	ctrl.setup(anchor, sprite, self, depth_scale)
+	ctrl.set_charges(MAX_BONKS)
+	ctrl.set_meta("cast_id", "")
+	ctrl.rock_impact.connect(func(point: Vector2, radius: float, rock_index: int, facing: int) -> void:
+		_resolve_bonk_rain_impact(point, radius, rock_index, facing, str(ctrl.get_meta("cast_id", "coop_%d" % slot)))
+	)
+	coop_bonk_rains[slot] = ctrl
+	return ctrl
+
+func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_override: Array[Vector2] = []) -> bool:
+	if not coop_bonk_rains.has(slot) or not is_instance_valid(coop_bonk_rains[slot]):
+		return false
+	var ctrl = coop_bonk_rains[slot]
+	if ctrl.is_active() or ctrl.get_charges() <= 0:
+		return false
+	var targets: Array[Vector2] = targets_override if not targets_override.is_empty() else get_bonk_rain_targets(origin)
+	if targets.is_empty():
+		return false
+	if not ctrl.cast(targets, facing):
+		return false
+	_bonk_rain_cast_counter += 1
+	var cid := "coop_%d_bonk_rain_%d" % [slot, _bonk_rain_cast_counter]
+	ctrl.set_meta("cast_id", cid)
+	_bonk_rain_cast_damage[cid] = {}
+	return true
+
+func _on_mags_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int) -> void:
+	_resolve_bonk_rain_impact(point, radius, rock_index, facing, _bonk_rain_cast_id)
+
+func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int, cast_id: String) -> Array[Sprite2D]:
+	var struck: Array[Sprite2D] = []
+	var aid := next_attack_id("%s_rock_%d" % [cast_id, rock_index])
+	var wall: float = STREET_MIN_X if facing < 0 else STREET_MAX_X
+	if wave_active:
+		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
+	if not _bonk_rain_cast_damage.has(cast_id):
+		_bonk_rain_cast_damage[cast_id] = {}
+	var cast_dmg: Dictionary = _bonk_rain_cast_damage[cast_id]
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		if e.position.distance_to(point) > radius:
+			continue
+		var rank: String = str(e.get_meta("rank", "normal"))
+		var dmg := BONK_RAIN_DAMAGE
+		if BOSS_BONK_CAPS.has(rank):
+			var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+			var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
+			var used := int(cast_dmg.get(e.get_instance_id(), 0))
+			dmg = mini(dmg, maxi(0, cap - used))
+			if dmg <= 0:
+				continue
+			cast_dmg[e.get_instance_id()] = used + dmg
+		var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
+		var can_kd := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.knockdownable)
+		var mode := "knockdown" if can_kd else "lean"
+		var kd_dur := 0.35 if rank == "miniboss" else 0.78
+		var fall_dur := 0.12 if rank == "miniboss" else 0.16
+		if apply_reaction_strike(e, mode, facing, dmg, {
+			"attack_id": aid,
+			"wall": wall,
+			"duration": kd_dur if mode == "knockdown" else 0.24,
+			"fall_duration": fall_dur,
+			"lean_level": 1,
+			"allow_grounded": true,
+		}):
+			struck.append(e)
 	return struck
 
 func bonk_burst(push_min: float, push_max: float) -> void:
@@ -1188,7 +1322,8 @@ func step_daggers(dt: float) -> void:
 
 func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	hurt -= dt
-	mags_sprite.flip_h = hero.flip_h
+	if not is_mags_bonk_rain_active():
+		mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
 	bowman_sprite.flip_h = hero.flip_h
 	eva_sprite.flip_h = hero.flip_h
@@ -1199,12 +1334,17 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		bonk_tapped = false
 	if is_mags():
+		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
 		bonk_tapped = false
-		mags_sprite.step_combo(dt, attack, yo_taps)
+		if pressed and bonk_ready:
+			cast_mags_bonk_rain()
+		mags_bonk_rain.step(dt)
+		if not is_mags_bonk_rain_active():
+			mags_sprite.step_combo(dt, attack, yo_taps)
+			mags_sprite.step_walk(dt, step.length() > 0.001, step.length())
 		yo_taps = 0
-		mags_sprite.step_walk(dt, step.length() > 0.001, step.length())
-		mags_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+		mags_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_mags_bonk_rain_active() else Color.WHITE
 	elif is_comet():
 		bonk_held = special_press
 		bonk_tapped = false
@@ -1259,6 +1399,10 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	if special_wind > 0.0 and not special_hit_done and bonk_t >= SPECIAL_HIT_T:
 		special_hit_done = true
 		bonk_burst(push_min, push_max)
+	for slot in coop_bonk_rains:
+		var ctrl = coop_bonk_rains[slot]
+		if is_instance_valid(ctrl):
+			ctrl.step(dt)
 	step_daggers(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
@@ -1279,6 +1423,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
 		if contact and hurt <= 0.0:
+			if is_mags() and is_mags_bonk_rain_active() and mags_bonk_rain.rain.lift() > 8.0:
+				continue
 			if is_kyubi() and kyubi_sprite.guard_rear(side):
 				var bounds := wave_bounds()
 				var pushed_x: float = e.position.x + side * 22.0
@@ -1301,7 +1447,7 @@ func player_facing() -> int:
 # Enter2Credits is mid yo-yo swing or mid BONK.
 func player_attacking() -> bool:
 	if is_mags():
-		return mags_sprite.is_attacking()
+		return mags_sprite.is_attacking() or is_mags_bonk_rain_active()
 	if is_comet():
 		return comet_sprite.is_attacking()
 	if is_bowman():

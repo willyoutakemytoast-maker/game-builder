@@ -107,10 +107,6 @@ var slot_text: String:
 	get: return "%d/%d" % [game.bonk_charges, game.MAX_BONKS]
 
 func _draw_bonk() -> void:
-	if game.is_mags():
-		heading(327, "KATANA", CORAL)
-		label(327, 36, "3-HIT COMBO  •  90PX", DIM, 12)
-		return
 	if game.is_comet():
 		heading(327, "BRAWLER", VIOLET)
 		label(327, 36, "3-HIT COMBO  •  84PX", DIM, 12)

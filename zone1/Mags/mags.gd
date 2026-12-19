@@ -31,6 +31,7 @@ var recovery_remaining := 0.0
 var summon_elapsed := -1.0
 var summon_apex_emitted := false
 var walk_travel := 0.0
+var bonk_rain_active := false
 
 func _init() -> void:
 	sprite_frames = preload("res://Mags/Mags.tres")
@@ -56,6 +57,33 @@ func is_in_recovery() -> bool:
 func is_summoning() -> bool:
 	return summon_elapsed >= 0.0
 
+func is_casting_bonk_rain() -> bool:
+	return bonk_rain_active
+
+func apply_bonk_rain_pose(pose_index: int, lift_px: float, idle_flip_h: bool) -> void:
+	bonk_rain_active = true
+	if pose_index < 0:
+		position.y = 0.0
+		offset = Vector2(0, -84)
+		flip_h = idle_flip_h
+		animation = &"idle"
+		frame = 0
+	else:
+		position.y = -lift_px
+		offset = Vector2(0, -56)
+		flip_h = false
+		animation = &"float"
+		frame = clampi(pose_index, 0, 2)
+
+func clear_bonk_rain_pose(idle_flip_h: bool) -> void:
+	bonk_rain_active = false
+	position.y = 0.0
+	offset = Vector2(0, -84)
+	flip_h = idle_flip_h
+	if not is_attacking() and not is_summoning():
+		animation = &"idle"
+		frame = 0
+
 func cancel_combo() -> void:
 	combo_frame = -1
 	combo_next_start = 0
@@ -75,6 +103,9 @@ func cancel_summon() -> void:
 		frame = 0
 
 func reset_state() -> void:
+	bonk_rain_active = false
+	position = Vector2.ZERO
+	offset = Vector2(0, -84)
 	cancel_combo()
 	cancel_summon()
 	walk_travel = 0.0
@@ -109,7 +140,7 @@ func step_summon(dt: float) -> void:
 	frame = next_frame
 
 func step_combo(dt: float, down: bool, taps: int) -> void:
-	if is_summoning():
+	if is_summoning() or is_casting_bonk_rain():
 		combo_queued = 0
 		combo_was_down = false
 		return
@@ -163,7 +194,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 			sword_hit.emit(hit_idx + 1)
 
 func step_walk(_dt: float, moving: bool, distance: float = 0.0) -> void:
-	if is_summoning() or is_attacking():
+	if is_summoning() or is_attacking() or is_casting_bonk_rain():
 		# Movement is locked during attacks/summons, so restart the stride like Enter2Credits does when stopped.
 		walk_travel = 0.0
 		return

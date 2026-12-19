@@ -244,6 +244,8 @@ func start_knockdown(attacker_facing: int, duration: float = -1.0, fall_time: fl
 		owner_sprite.flip_h = facing_dir < 0
 	if is_ko:
 		return start_defeated(false, facing_dir, profile.defeated_ground_hold)
+	if not profile.knockdownable:
+		return start_lean(1, facing_dir, profile.lean_default_duration, null)
 	height = 0.0
 	launch_age = -1.0
 	lean_timer = 0.0
