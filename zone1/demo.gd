@@ -156,6 +156,7 @@ func select_character(next_id: String) -> bool:
 	special_hit_done = false
 	yo_taps = 0
 	bonk_tapped = false
+	bonk_rain_pending = false
 	walk_travel = 0.0
 	character_id = next_id
 	hero.visible = not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi()
@@ -585,12 +586,15 @@ var hurt := 0.0
 const MAX_BONKS := 3
 var bonk_charges := MAX_BONKS
 var bonk_held := false
+# Mags pressed K while no enemy was on screen yet and is still holding it.
+var bonk_rain_pending := false
 var bonk_ready: bool:
 	get:
 		if bonk_charges <= 0 or enemies.is_empty() or wave_index >= waves.size():
 			return false
 		if is_mags():
-			return not is_mags_bonk_rain_active() and not is_support_tossing()
+			# Ready only when at least one enemy is actually on screen to target.
+			return not is_mags_bonk_rain_active() and not is_support_tossing() and not get_bonk_rain_targets(feet).is_empty()
 		if is_comet() or is_bowman() or is_eva() or is_kyubi():
 			return false
 		return special_wind <= 0.0
@@ -663,6 +667,7 @@ func reset_wave() -> void:
 	wave_kills = 0
 	reached = false
 	bonk_held = false
+	bonk_rain_pending = false
 	walk_travel = 0.0
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
@@ -973,11 +978,24 @@ func bonk_rain_screen_rect() -> Rect2:
 	var cam: Vector2 = $Camera.position
 	return Rect2(cam - Vector2(480.0, 270.0), Vector2(960.0, 540.0))
 
+# An enemy counts as on screen when any part of its sprite is visible in the
+# camera view. Thugs walk in from the sides with their feet just past the edge
+# (e.g. x 1040 or x -80 in Wave 1) while their bodies are already visible, and
+# bottom entries rise into view from below, so testing the feet alone missed them.
+func bonk_rain_enemy_on_screen(e: Sprite2D, view: Rect2) -> bool:
+	if view.has_point(e.position):
+		return true
+	if e.texture == null:
+		return false
+	var local := e.get_rect()
+	var body := Rect2(e.position + local.position * e.scale, local.size * e.scale)
+	return view.intersects(body)
+
 func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 	var view := bonk_rain_screen_rect()
 	var living: Array[Sprite2D] = []
 	for e in enemies:
-		if is_instance_valid(e) and view.has_point(e.position):
+		if is_instance_valid(e) and bonk_rain_enemy_on_screen(e, view):
 			living.append(e)
 	living.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool:
 		return a.position.distance_squared_to(origin) < b.position.distance_squared_to(origin)
@@ -1355,8 +1373,15 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
 		bonk_tapped = false
-		if pressed and bonk_ready:
-			cast_mags_bonk_rain()
+		if not special_press:
+			bonk_rain_pending = false
+		if pressed and bonk_charges > 0 and not is_mags_bonk_rain_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+			if not cast_mags_bonk_rain() and special_press and get_bonk_rain_targets(feet).is_empty():
+				# Pressed while every enemy was still off screen: remember it while held.
+				bonk_rain_pending = true
+		elif bonk_rain_pending and special_press and bonk_ready:
+			if cast_mags_bonk_rain():
+				bonk_rain_pending = false
 		mags_bonk_rain.step(dt)
 		if not is_mags_bonk_rain_active():
 			mags_sprite.step_combo(dt, attack, yo_taps)
