@@ -33,6 +33,7 @@ var recovery_remaining := 0.0
 var summon_elapsed := -1.0
 var summon_apex_emitted := false
 var walk_clock := 0.0
+var null_rift_active := false
 
 func _init() -> void:
 	sprite_frames = preload("res://EVa/EVa.tres")
@@ -59,7 +60,26 @@ func is_summoning() -> bool:
 	return summon_elapsed >= 0.0
 
 func busy() -> bool:
-	return is_attacking() or is_summoning()
+	return is_attacking() or is_summoning() or null_rift_active
+
+func is_casting_null_rift() -> bool:
+	return null_rift_active
+
+# EVa-Rift.png: three 128 x 112 cells, pivot (64, 112); centered -> offset (0, -56).
+func apply_null_rift_pose(pose_index: int, facing_flip_h: bool) -> void:
+	null_rift_active = true
+	offset = Vector2(0, -56)
+	flip_h = facing_flip_h
+	animation = &"null_rift"
+	frame = clampi(pose_index, 0, 2)
+
+func clear_null_rift_pose(facing_flip_h: bool) -> void:
+	null_rift_active = false
+	offset = Vector2(0, -84)
+	flip_h = facing_flip_h
+	if not is_attacking() and not is_summoning():
+		animation = &"idle"
+		frame = 0
 
 func cancel_combo() -> void:
 	combo_frame = -1
@@ -68,18 +88,20 @@ func cancel_combo() -> void:
 	combo_queued = 0
 	combo_was_down = false
 	recovery_remaining = 0.0
-	if not is_summoning():
+	if not is_summoning() and not null_rift_active:
 		animation = &"idle"
 		frame = 0
 
 func cancel_summon() -> void:
 	summon_elapsed = -1.0
 	summon_apex_emitted = false
-	if not is_attacking():
+	if not is_attacking() and not null_rift_active:
 		animation = &"idle"
 		frame = 0
 
 func reset_state() -> void:
+	null_rift_active = false
+	offset = Vector2(0, -84)
 	cancel_combo()
 	cancel_summon()
 	walk_clock = 0.0
@@ -114,7 +136,7 @@ func step_summon(dt: float) -> void:
 	frame = next_frame
 
 func step_combo(dt: float, down: bool, taps: int) -> void:
-	if is_summoning():
+	if is_summoning() or null_rift_active:
 		combo_queued = 0
 		combo_was_down = false
 		return
@@ -168,7 +190,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 			whip_hit.emit(hit_idx + 1)
 
 func step_walk(dt: float, moving: bool) -> void:
-	if is_summoning() or is_attacking():
+	if is_summoning() or is_attacking() or null_rift_active:
 		return
 	if moving:
 		walk_clock += dt

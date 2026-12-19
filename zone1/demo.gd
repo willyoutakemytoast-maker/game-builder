@@ -32,6 +32,14 @@ var _holy_light_cast_counter := 0
 var _holy_light_cast_id := ""
 var _holy_light_cast_damage: Dictionary = {}
 var eva_sprite := preload("res://EVa/eva.gd").new()
+const NullRiftFx := preload("res://EVa/null_rift_fx.gd")
+const NULL_RIFT_TICK_DAMAGE := 1
+var eva_null_rift = NullRiftFx.new()
+var coop_null_rifts: Dictionary = {}
+var _null_rift_cast_counter := 0
+# Enemies consumed by any Null Rift: instance id -> {enemy, ctrl, credited}.
+var _rift_sinking: Dictionary = {}
+var _null_rift_credited: Dictionary = {}
 var kyubi_sprite := preload("res://Kyubi/kyubi.gd").new()
 var kyubi_struck := {}
 var daggers: Array[Dictionary] = []
@@ -106,6 +114,9 @@ func _ready() -> void:
 	actor.add_child(eva_sprite)
 	eva_sprite.whip_hit.connect(eva_hit)
 	eva_sprite.summon_apex.connect(_on_eva_summon_apex)
+	add_child(eva_null_rift)
+	eva_null_rift.setup(actor, eva_sprite, self, depth_scale)
+	_connect_null_rift(eva_null_rift, func() -> String: return "p1_null_rift")
 	kyubi_sprite.visible = false
 	actor.add_child(kyubi_sprite)
 	kyubi_sprite.sweep_started.connect(func(_stage): kyubi_struck.clear())
@@ -162,6 +173,7 @@ func select_character(next_id: String) -> bool:
 	clear_daggers()
 	mags_bonk_rain.cancel(false)
 	bowman_holy_light.cancel(false)
+	eva_null_rift.cancel(false)
 	mags_sprite.reset_state()
 	comet_sprite.reset_state()
 	bowman_sprite.reset_state()
@@ -174,6 +186,7 @@ func select_character(next_id: String) -> bool:
 	bonk_tapped = false
 	bonk_rain_pending = false
 	holy_light_pending = false
+	null_rift_pending = false
 	walk_travel = 0.0
 	character_id = next_id
 	hero.visible = not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi()
@@ -186,7 +199,8 @@ func select_character(next_id: String) -> bool:
 	comet_sprite.flip_h = hero.flip_h
 	if not is_bowman_holy_light_active():
 		bowman_sprite.flip_h = hero.flip_h
-	eva_sprite.flip_h = hero.flip_h
+	if not is_eva_null_rift_active():
+		eva_sprite.flip_h = hero.flip_h
 	kyubi_sprite.flip_h = hero.flip_h
 	kyubi_sprite.sync_beasts()
 	hero.modulate = Color.WHITE
@@ -241,7 +255,7 @@ func cancel_support_toss() -> void:
 	kyubi_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
-	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_bowman_holy_light_active():
+	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_bowman_holy_light_active() or is_eva_null_rift_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -538,7 +552,8 @@ func _process(delta: float) -> void:
 			comet_sprite.flip_h = hero.flip_h
 			if not is_bowman_holy_light_active():
 				bowman_sprite.flip_h = hero.flip_h
-			eva_sprite.flip_h = hero.flip_h
+			if not is_eva_null_rift_active():
+				eva_sprite.flip_h = hero.flip_h
 			kyubi_sprite.flip_h = hero.flip_h
 		step = move.limit_length() * current_move_speed() * delta
 		feet += step
@@ -609,6 +624,8 @@ var bonk_held := false
 var bonk_rain_pending := false
 # Bowman pressed K while no enemy was on screen yet and is still holding it.
 var holy_light_pending := false
+# E-Va pressed K while no enemy was on screen yet and is still holding it.
+var null_rift_pending := false
 var bonk_ready: bool:
 	get:
 		if bonk_charges <= 0 or enemies.is_empty() or wave_index >= waves.size():
@@ -619,7 +636,10 @@ var bonk_ready: bool:
 		if is_bowman():
 			# Ready only when at least one enemy is actually on screen to target.
 			return not is_bowman_holy_light_active() and not is_support_tossing() and not get_holy_light_target_enemies(feet).is_empty()
-		if is_comet() or is_eva() or is_kyubi():
+		if is_eva():
+			# Ready only when at least one enemy is actually on screen to target.
+			return not is_eva_null_rift_active() and not is_support_tossing() and not get_null_rift_target_enemies(feet).is_empty()
+		if is_comet() or is_kyubi():
 			return false
 		return special_wind <= 0.0
 var special_wind := 0.0
@@ -693,6 +713,7 @@ func reset_wave() -> void:
 	bonk_held = false
 	bonk_rain_pending = false
 	holy_light_pending = false
+	null_rift_pending = false
 	walk_travel = 0.0
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
@@ -726,6 +747,7 @@ func start_life(recovery: float) -> void:
 	_bonk_rain_cast_hit.clear()
 	bowman_holy_light.cancel(true, MAX_BONKS)
 	_holy_light_cast_damage.clear()
+	eva_null_rift.cancel(true, MAX_BONKS)
 	mags_sprite.modulate = Color.WHITE
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
@@ -878,6 +900,10 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		e.clear_all_freezes()
 	var drop_at := e.position
 	enemies.erase(e)
+	if null_rift_try_swallow(e):
+		note_kill(e.get_meta("tough", false))
+		roll_support_drop(drop_at)
+		return true
 	if auto_knockdown and e.has_method("begin_knockdown"):
 		e.begin_knockdown()
 	elif "down" in e:
@@ -1143,6 +1169,191 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 			struck.append(e)
 	return struck
 
+
+# ---------------------------------------------------------------- E-Va NULL RIFT V2
+func is_eva_null_rift_active() -> bool:
+	return eva_null_rift != null and eva_null_rift.is_active()
+
+# Same visible-on-screen targeting as BONK Rain / HOLY LIGHT.
+func get_null_rift_target_enemies(origin: Vector2 = feet) -> Array[Sprite2D]:
+	return get_bonk_rain_target_enemies(origin)
+
+func _connect_null_rift(ctrl, cast_key: Callable) -> void:
+	ctrl.target_held.connect(func(target: Node) -> void:
+		_resolve_null_rift_held(target, ctrl, cast_key.call())
+	)
+	ctrl.target_pulse.connect(func(target: Node, dmg: int, tick_index: int, facing: int) -> void:
+		_resolve_null_rift_pulse(target, dmg, tick_index, facing, ctrl, cast_key.call())
+	)
+	ctrl.target_freed.connect(func(target: Node) -> void:
+		_resolve_null_rift_freed(target, ctrl)
+	)
+	ctrl.removed_sink.connect(func(target: Node) -> void:
+		_finish_null_rift_sink(target)
+	)
+	ctrl.cast_finished.connect(func() -> void:
+		_finish_null_rift_cast(ctrl)
+	)
+
+func cast_eva_null_rift(facing_override: int = 0) -> bool:
+	if not is_eva() or bonk_charges <= 0 or is_eva_null_rift_active() or is_support_tossing():
+		return false
+	var targets: Array = get_null_rift_target_enemies(feet)
+	if targets.is_empty():
+		return false
+	eva_sprite.cancel_combo()
+	eva_null_rift.set_charges(bonk_charges)
+	var facing := facing_override if facing_override != 0 else player_facing()
+	if not eva_null_rift.cast(targets, facing):
+		return false
+	bonk_charges = eva_null_rift.get_charges()
+	_null_rift_cast_counter += 1
+	eva_null_rift.set_meta("cast_no", _null_rift_cast_counter)
+	return true
+
+func create_coop_null_rift(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
+	if coop_null_rifts.has(slot) and is_instance_valid(coop_null_rifts[slot]):
+		coop_null_rifts[slot].cleanup()
+		coop_null_rifts[slot].queue_free()
+	var ctrl = NullRiftFx.new()
+	add_child(ctrl)
+	ctrl.setup(anchor, sprite, self, depth_scale)
+	ctrl.set_charges(MAX_BONKS)
+	ctrl.set_meta("cast_no", 0)
+	_connect_null_rift(ctrl, func() -> String: return "coop_%d_null_rift" % slot)
+	coop_null_rifts[slot] = ctrl
+	return ctrl
+
+func cast_coop_null_rift(slot: int, origin: Vector2, facing: int) -> bool:
+	if not coop_null_rifts.has(slot) or not is_instance_valid(coop_null_rifts[slot]):
+		return false
+	var ctrl = coop_null_rifts[slot]
+	if ctrl.is_active() or ctrl.get_charges() <= 0:
+		return false
+	var targets: Array = get_null_rift_target_enemies(origin)
+	if targets.is_empty():
+		return false
+	if not ctrl.cast(targets, facing):
+		return false
+	_null_rift_cast_counter += 1
+	ctrl.set_meta("cast_no", _null_rift_cast_counter)
+	return true
+
+func _null_rift_source(ctrl) -> String:
+	return "null_rift_%d" % int(ctrl.get_meta("cast_no", 0))
+
+func _resolve_null_rift_held(target: Node, ctrl, _key: String) -> void:
+	if not is_instance_valid(target) or not enemies.has(target):
+		return
+	if target.has_method("apply_rift_hold"):
+		target.apply_rift_hold(_null_rift_source(ctrl))
+
+func _rift_is_held_by_any(e: Node) -> bool:
+	return e.has_method("is_rift_held") and e.is_rift_held()
+
+func _resolve_null_rift_pulse(target: Node, amount: int, tick_index: int, facing: int, ctrl, key: String) -> bool:
+	if not is_instance_valid(target) or not enemies.has(target):
+		return false
+	var e := target as Sprite2D
+	if e == null:
+		return false
+	var rank: String = str(e.get_meta("rank", "normal"))
+	var dmg := maxi(1, amount)
+	if BOSS_BONK_CAPS.has(rank):
+		# Boss / miniboss resistance: per-cast damage cap, same as BONK Rain / HOLY LIGHT.
+		var cast_dmg: Dictionary = ctrl.get_meta("cast_damage", {})
+		var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+		var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
+		var used := int(cast_dmg.get(e.get_instance_id(), 0))
+		dmg = mini(dmg, maxi(0, cap - used))
+		if dmg <= 0:
+			return false
+		cast_dmg[e.get_instance_id()] = used + dmg
+		ctrl.set_meta("cast_damage", cast_dmg)
+	var aid := next_attack_id("%s_%d_tick_%d" % [key, int(ctrl.get_meta("cast_no", 0)), tick_index])
+	var lean_lvl := (tick_index - 1) % 2
+	# EnemyReaction template: lean + hit flash while held (KO hands off to the sink).
+	var applied := apply_reaction_strike(e, "lean", facing, dmg, {
+		"attack_id": aid,
+		"duration": 0.24,
+		"lean_level": lean_lvl,
+		"allow_grounded": true,
+	})
+	# Hit flash on every rift damage tick while the enemy is still held (a KO
+	# hands off to the portal sink instead).
+	if enemies.has(e) and is_instance_valid(e) and e.reaction != null:
+		e.reaction.flash_timer = maxf(e.reaction.flash_timer, 0.16)
+	return applied
+
+func _resolve_null_rift_freed(target: Node, ctrl) -> void:
+	if not is_instance_valid(target):
+		return
+	if target.has_method("release_rift_hold"):
+		target.release_rift_hold(_null_rift_source(ctrl))
+
+# hit_enemy hook: a held enemy that reaches 0 HP falls into its portal instead of
+# playing the standard death. Returns true when the enemy was consumed.
+func null_rift_try_swallow(e: Sprite2D) -> bool:
+	var eid := e.get_instance_id()
+	if _rift_sinking.has(eid):
+		return true
+	if not _rift_is_held_by_any(e):
+		return false
+	var owner_ctrl = null
+	for ctrl in _all_null_rifts():
+		if ctrl.is_active() and not ctrl.skill.slot_for(e).is_empty() and ctrl.skill.slot_for(e).held:
+			owner_ctrl = ctrl
+			break
+	if owner_ctrl == null:
+		return false
+	if e.has_method("clear_all_rift_holds"):
+		e.clear_all_rift_holds()
+	if e.has_method("clear_all_freezes"):
+		e.clear_all_freezes()
+	if "down" in e:
+		e.down = true
+	if "punch_time" in e:
+		e.punch_time = -1.0
+	if "reaction" in e and e.reaction != null:
+		e.reaction.reset(false)
+	e.set_meta("rift_consumed", true)
+	owner_ctrl.begin_fall(e)
+	_rift_sinking[eid] = {"enemy": e, "ctrl": owner_ctrl}
+	return true
+
+func _all_null_rifts() -> Array:
+	var out: Array = [eva_null_rift]
+	for slot in coop_null_rifts:
+		out.append(coop_null_rifts[slot])
+	return out
+
+# Sink finished: remove the consumed enemy once (kill credit was given at swallow).
+func _finish_null_rift_sink(target: Node) -> void:
+	if not is_instance_valid(target):
+		return
+	var eid := target.get_instance_id()
+	if not _rift_sinking.has(eid):
+		return
+	_rift_sinking.erase(eid)
+	corpses.erase(target)
+	enemies.erase(target)
+	target.queue_free()
+
+# Cast ended or was cancelled: release holds from this cast and clean up any
+# sinking enemies whose sink did not finish (never leave a consumed enemy behind).
+func _finish_null_rift_cast(ctrl) -> void:
+	for s in ctrl.skill.slots:
+		pass
+	for eid in _rift_sinking.keys():
+		var rec: Dictionary = _rift_sinking[eid]
+		if rec.ctrl == ctrl:
+			_finish_null_rift_sink(rec.enemy)
+	ctrl.set_meta("cast_damage", {})
+
+func pin_null_rift_holds() -> void:
+	for ctrl in _all_null_rifts():
+		if is_instance_valid(ctrl) and ctrl.is_active():
+			ctrl.pin_held()
 
 func is_bowman_holy_light_active() -> bool:
 	return bowman_holy_light != null and bowman_holy_light.is_active()
@@ -1533,7 +1744,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
 	bowman_sprite.flip_h = hero.flip_h
-	eva_sprite.flip_h = hero.flip_h
+	if not is_eva_null_rift_active():
+		eva_sprite.flip_h = hero.flip_h
 	kyubi_sprite.flip_h = hero.flip_h
 	if is_support_tossing():
 		attack = false
@@ -1585,12 +1797,23 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		bowman_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_bowman_holy_light_active() else Color.WHITE
 	elif is_eva():
+		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
 		bonk_tapped = false
-		eva_sprite.step_combo(dt, attack, yo_taps)
+		if not special_press:
+			null_rift_pending = false
+		if pressed and bonk_charges > 0 and not is_eva_null_rift_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+			if not cast_eva_null_rift() and special_press and get_null_rift_target_enemies(feet).is_empty():
+				null_rift_pending = true
+		elif null_rift_pending and special_press and bonk_ready:
+			if cast_eva_null_rift():
+				null_rift_pending = false
+		eva_null_rift.step(dt)
+		if not is_eva_null_rift_active():
+			eva_sprite.step_combo(dt, attack, yo_taps)
+			eva_sprite.step_walk(dt, step.length() > 0.001)
 		yo_taps = 0
-		eva_sprite.step_walk(dt, step.length() > 0.001)
-		eva_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+		eva_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_eva_null_rift_active() else Color.WHITE
 	elif is_kyubi():
 		bonk_held = special_press
 		bonk_tapped = false
@@ -1632,6 +1855,10 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var ctrl = coop_holy_lights[slot]
 		if is_instance_valid(ctrl):
 			ctrl.step(dt)
+	for slot in coop_null_rifts:
+		var ctrl = coop_null_rifts[slot]
+		if is_instance_valid(ctrl):
+			ctrl.step(dt)
 	step_daggers(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
@@ -1651,6 +1878,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var contact: bool = e.advance(dt, feet, goal, active_bounds, e.get_meta("entered", false))
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
+		if e.has_method("is_rift_held") and e.is_rift_held():
+			contact = false
 		if contact and hurt <= 0.0:
 			if is_mags() and is_mags_bonk_rain_active() and mags_bonk_rain.rain.lift() > 8.0:
 				continue
@@ -1671,6 +1900,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				refresh_bonk_rain_homing()
 				return
 	refresh_bonk_rain_homing()
+	pin_null_rift_holds()
 
 # After enemies have moved this frame, refresh un-landed BONK Rain marks so the
 # ground rings and falling asteroids drawn this frame sit on their targets.
@@ -1696,7 +1926,7 @@ func player_attacking() -> bool:
 	if is_bowman():
 		return bowman_sprite.is_attacking() or is_bowman_holy_light_active()
 	if is_eva():
-		return eva_sprite.is_attacking()
+		return eva_sprite.is_attacking() or is_eva_null_rift_active()
 	if is_kyubi():
 		return kyubi_sprite.is_attacking()
 	return silver.frame >= 0 or special_wind > 0.0

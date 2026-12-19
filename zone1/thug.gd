@@ -30,6 +30,10 @@ var freeze_sources: Dictionary = {}
 var freeze_damage_flash := 0.0
 const FROZEN_TINT := Color("9cd8ff")
 const FROZEN_FLASH_TINT := Color(1.0, 0.72, 0.54, 1.0)
+# Overlapping Null Rift hold tokens (source_id -> remaining seconds). Held enemies
+# cannot move, attack or deal damage, but players can still hit them. Auto-expires.
+var rift_hold_sources: Dictionary = {}
+const RIFT_HOLD_SAFETY := 3.0
 
 var reaction: EnemyReaction = null
 
@@ -95,6 +99,46 @@ func walk_to(goal: Vector2, dt: float) -> void:
 	travel = fmod(travel + distance, STRIDE * 8.0)
 	frame = floori(travel / STRIDE)
 
+func is_rift_held() -> bool:
+	return not down and not rift_hold_sources.is_empty()
+
+# True while the enemy is locked in place by Holy Light freeze or a Null Rift hold.
+func is_locked() -> bool:
+	return is_frozen() or is_rift_held()
+
+func apply_rift_hold(source_id: String, duration: float = RIFT_HOLD_SAFETY) -> void:
+	if down or duration <= 0.0:
+		return
+	punch_time = -1.0
+	stunned = 0.0
+	var prev: float = float(rift_hold_sources.get(source_id, 0.0))
+	rift_hold_sources[source_id] = maxf(prev, duration)
+
+func release_rift_hold(source_id: String) -> void:
+	if not rift_hold_sources.has(source_id):
+		return
+	rift_hold_sources.erase(source_id)
+	if rift_hold_sources.is_empty() and not down and not is_frozen():
+		if reaction == null or not reaction.is_active():
+			guard()
+
+func clear_all_rift_holds() -> void:
+	rift_hold_sources.clear()
+
+# Null Rift damage tick on a held enemy: EnemyReaction lean + hit flash.
+func apply_rift_damage_reaction(attacker_facing: int, level: int = 0, duration: float = 0.24, attack_id: Variant = null) -> bool:
+	if down:
+		return false
+	var dir := attacker_facing if attacker_facing != 0 else (-1 if flip_h else 1)
+	if reaction != null:
+		reaction.flash_timer = maxf(reaction.flash_timer, 0.16)
+		if reaction.can_accept_standing_hit():
+			return apply_lean(level, dir, duration, attack_id)
+		reaction.mark_attack_applied(attack_id)
+		return true
+	show_hurt(clampi(level, 0, 1))
+	return true
+
 func is_frozen() -> bool:
 	return not down and not freeze_sources.is_empty()
 
@@ -155,6 +199,9 @@ func stagger(duration: float) -> void:
 		return
 	if is_frozen():
 		apply_frozen_damage_reaction(-1 if flip_h else 1, 0, clampf(duration, 0.18, 0.30))
+		return
+	if is_rift_held():
+		apply_rift_damage_reaction(-1 if flip_h else 1, 0, clampf(duration, 0.18, 0.30))
 		return
 	punch_time = -1.0
 	stunned = duration
@@ -221,6 +268,7 @@ func knock_down(duration: float = KNOCKDOWN_TIME, fall_duration: float = 0.0, at
 
 func begin_knockdown(lying: bool = false) -> void:
 	clear_all_freezes()
+	clear_all_rift_holds()
 	down = true
 	punch_time = -1.0
 	stunned = 0.0
@@ -263,12 +311,25 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 			modulate = base_tint
 			if reaction == null or not reaction.is_active():
 				guard()
+	if not rift_hold_sources.is_empty():
+		for src_id in rift_hold_sources.keys():
+			var rem_h: float = float(rift_hold_sources[src_id]) - dt
+			if rem_h <= 0.0:
+				rift_hold_sources.erase(src_id)
+			else:
+				rift_hold_sources[src_id] = rem_h
 	if is_frozen():
 		punch_time = -1.0
 		if reaction != null and reaction.is_active():
 			reaction.step(dt, wall_bounds, clamp_x)
 			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
 		_apply_frozen_tint()
+		return false
+	if is_rift_held():
+		punch_time = -1.0
+		if reaction != null and reaction.is_active():
+			reaction.step(dt, wall_bounds, clamp_x)
+			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
 		return false
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)
