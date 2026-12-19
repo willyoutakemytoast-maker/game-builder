@@ -991,7 +991,7 @@ func bonk_rain_enemy_on_screen(e: Sprite2D, view: Rect2) -> bool:
 	var body := Rect2(e.position + local.position * e.scale, local.size * e.scale)
 	return view.intersects(body)
 
-func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
+func get_bonk_rain_target_enemies(origin: Vector2 = feet) -> Array[Sprite2D]:
 	var view := bonk_rain_screen_rect()
 	var living: Array[Sprite2D] = []
 	for e in enemies:
@@ -1000,8 +1000,11 @@ func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 	living.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool:
 		return a.position.distance_squared_to(origin) < b.position.distance_squared_to(origin)
 	)
+	return living
+
+func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	for e in living:
+	for e in get_bonk_rain_target_enemies(origin):
 		out.append(e.position)
 	return out
 
@@ -1021,6 +1024,7 @@ func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override:
 	_bonk_rain_cast_id = "p1_bonk_rain_%d" % _bonk_rain_cast_counter
 	_bonk_rain_cast_damage[_bonk_rain_cast_id] = {}
 	_bonk_rain_cast_hit[_bonk_rain_cast_id] = {}
+	mags_bonk_rain.assign_enemies(get_bonk_rain_target_enemies(feet))
 	return true
 
 func create_coop_bonk_rain(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
@@ -1054,6 +1058,7 @@ func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_overri
 	ctrl.set_meta("cast_id", cid)
 	_bonk_rain_cast_damage[cid] = {}
 	_bonk_rain_cast_hit[cid] = {}
+	ctrl.assign_enemies(get_bonk_rain_target_enemies(origin))
 	return true
 
 func _on_mags_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int) -> void:
@@ -1482,7 +1487,21 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			if hp <= 0:
 				defeat()
 				refresh()
+				refresh_bonk_rain_homing()
 				return
+	refresh_bonk_rain_homing()
+
+# After enemies have moved this frame, refresh un-landed BONK Rain marks so the
+# ground rings and falling asteroids drawn this frame sit on their targets.
+func refresh_bonk_rain_homing() -> void:
+	if mags_bonk_rain != null and mags_bonk_rain.is_active():
+		mags_bonk_rain.update_homing(enemies)
+		mags_bonk_rain._queue_redraw_all()
+	for slot in coop_bonk_rains:
+		var ctrl = coop_bonk_rains[slot]
+		if is_instance_valid(ctrl) and ctrl.is_active():
+			ctrl.update_homing(enemies)
+			ctrl._queue_redraw_all()
 
 func player_facing() -> int:
 	return -1 if hero.flip_h else 1

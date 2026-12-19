@@ -343,6 +343,118 @@ func test_real_wave_entry_input() -> void:
 	await wait_rain_done()
 	game.set_process(false)
 
+
+# Homing: enemies walk freely (unpinned) during the cast.
+func test_homing_moving_enemies(side: int) -> void:
+	var cam_left: float = game.get_node("Camera").position.x - 480.0
+	setup_mags(Vector2(cam_left + 480.0, 447.0), side)
+	for old in game.enemies.duplicate() + game.corpses.duplicate():
+		if is_instance_valid(old):
+			old.free()
+	game.enemies.clear()
+	game.corpses.clear()
+	cam_left = game.get_node("Camera").position.x - 480.0
+	var foes: Array = []
+	# Enemies start on both sides of Mags and keep walking toward her during the cast.
+	var spots := [Vector2(200.0, 420.0), Vector2(760.0, 470.0), Vector2(250.0, 505.0), Vector2(720.0, 400.0)]
+	if side < 0:
+		for k in spots.size():
+			spots[k] = Vector2(960.0 - spots[k].x, spots[k].y)
+	for s in spots:
+		var p: Vector2 = s + Vector2(cam_left, 0.0)
+		var e: Sprite2D = game.spawn_thug(p, 1, 9, true, "right")
+		foes.append(e)
+	var start := {}
+	for e in foes:
+		start[e] = e.position
+	print("  homing side=%d view=%s charges=%d enemies=%d targets=%d active=%s" % [side, str(game.bonk_rain_screen_rect()), game.bonk_charges, game.enemies.size(), game.get_bonk_rain_targets().size(), game.is_mags_bonk_rain_active()])
+	expect(game.cast_mags_bonk_rain(), "side=%d homing cast succeeds" % side)
+	var fx = game.mags_bonk_rain
+	expect(fx.assigned.size() == 4 and fx.rain.rock_count() == 4, "side=%d four asteroids assigned to four visible enemies" % side)
+	var impacts: Array = []
+	var cb := func(p: Vector2, _r: float, idx: int, _f: int):
+		impacts.append({"i": idx, "p": p})
+	fx.rock_impact.connect(cb)
+	var track_err := 0.0
+	var frozen_slide := 0.0
+	var landed_at := {}
+	var kd := {}
+	for _tick in 200:
+		game.fight(DT, false, false)
+		for i in fx.assigned.size():
+			var e = fx.assigned[i]
+			if i >= fx.landed.size():
+				continue
+			if not fx.landed[i] and is_instance_valid(e) and game.enemies.has(e):
+				track_err = maxf(track_err, fx.rain.marks[i].distance_to(e.position))
+			if fx.landed[i] and not landed_at.has(i):
+				landed_at[i] = fx.rain.marks[i]
+			elif fx.landed[i]:
+				frozen_slide = maxf(frozen_slide, fx.rain.marks[i].distance_to(landed_at[i]))
+		for e in foes:
+			if is_instance_valid(e) and e.reaction != null and (e.reaction.is_grounded() or e.reaction.is_defeated()):
+				kd[e] = true
+	fx.rock_impact.disconnect(cb)
+	expect(impacts.size() == 4, "side=%d four asteroids landed (got %d)" % [side, impacts.size()])
+	expect(track_err < 0.01, "side=%d every falling asteroid + ring tracked its moving enemy (max error %.2f)" % [side, track_err])
+	expect(frozen_slide < 0.01, "side=%d impact point stays frozen after landing (slide %.2f)" % [side, frozen_slide])
+	var moved_far := true
+	var hit_at_new := true
+	for im in impacts:
+		var e = fx.assigned[im["i"]]
+		var moved: float = start[e].distance_to(im["p"])
+		if moved < 40.0:
+			moved_far = false
+		print("  side=%d rock %d: cast at %s, impact at %s, moved %.1f px, enemy now %s" % [side, im["i"], str(start[e].round()), str(im["p"].round()), moved, str(e.position.round()) if is_instance_valid(e) else "freed"])
+	expect(moved_far, "side=%d each asteroid impacted far from its initial cast position" % side)
+	var all_hit := true
+	for e in foes:
+		if not is_instance_valid(e) or e.get_meta("life") != 8:
+			all_hit = false
+	expect(all_hit, "side=%d every moving enemy took exactly 1 damage" % side)
+	expect(kd.size() == 4, "side=%d every moving enemy was knocked down (%d/4)" % [side, kd.size()])
+
+func test_homing_enemy_dies_mid_fall() -> void:
+	var cam_left2: float = game.get_node("Camera").position.x - 480.0
+	setup_mags(Vector2(cam_left2 + 480.0, 447.0), 1)
+	for old in game.enemies.duplicate() + game.corpses.duplicate():
+		if is_instance_valid(old):
+			old.free()
+	game.enemies.clear()
+	game.corpses.clear()
+	cam_left2 = game.get_node("Camera").position.x - 480.0
+	var a: Sprite2D = game.spawn_thug(Vector2(cam_left2 + 300.0, 440.0), 1, 9, true, "right")
+	var b: Sprite2D = game.spawn_thug(Vector2(cam_left2 + 680.0, 460.0), 1, 9, true, "right")
+	expect(game.cast_mags_bonk_rain(), "mid-fall death cast succeeds")
+	var fx = game.mags_bonk_rain
+	var idx_a: int = fx.assigned.find(a)
+	expect(idx_a >= 0 and fx.assigned.size() == 2, "enemy a assigned an asteroid")
+	var impacts: Array = []
+	var cb := func(p: Vector2, _r: float, idx: int, _f: int):
+		impacts.append({"i": idx, "p": p})
+	fx.rock_impact.connect(cb)
+	for _tick in 30:
+		game.fight(DT, false, false)
+	# Kill a mid-fall (as Rosa's flames or a teammate would) and free it immediately.
+	var last: Vector2 = a.position
+	game.enemies.erase(a)
+	a.free()
+	var clean := true
+	for _tick in 180:
+		game.fight(DT, false, false)
+		if idx_a < fx.rain.marks.size() and fx.rain.marks[idx_a].distance_to(last) > 0.01:
+			clean = false
+	fx.rock_impact.disconnect(cb)
+	var a_impact := Vector2.INF
+	for im in impacts:
+		if im["i"] == idx_a:
+			a_impact = im["p"]
+	expect(clean, "mark of the defeated enemy stayed frozen at its last position %s" % str(last))
+	expect(a_impact.distance_to(last) < 0.01, "asteroid of the defeated enemy landed at its last position (impact %s, last %s)" % [str(a_impact), str(last)])
+	expect(impacts.size() == 2, "both asteroids landed cleanly (got %d)" % impacts.size())
+	expect(is_instance_valid(b) and b.get_meta("life") == 8, "surviving enemy still tracked and hit once")
+	expect(not game.is_mags_bonk_rain_active(), "cast finished cleanly after mid-fall death")
+
 func run() -> void:
 	game = load("res://demo.tscn").instantiate()
 	root.add_child(game)
@@ -355,5 +467,8 @@ func run() -> void:
 	test_boss_and_miniboss_resistance()
 	test_multiplayer_compatibility()
 	await test_real_wave_entry_input()
+	test_homing_moving_enemies(1)
+	test_homing_moving_enemies(-1)
+	test_homing_enemy_dies_mid_fall()
 	print("BONK_RAIN_CHECK_OK" if failures == 0 else "BONK_RAIN_CHECK_FAIL (%d)" % failures)
 	quit(0 if failures == 0 else 1)

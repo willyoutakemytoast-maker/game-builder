@@ -25,6 +25,9 @@ var _sky_fx: Node2D = null
 var _saved_flip_h := false
 var _was_active := false
 var _cast_rock_index := 0
+# Homing: asteroid i is assigned to one enemy; marks[i] follows it until impact.
+var assigned: Array = []
+var landed: Array[bool] = []
 
 class _SigilDraw extends Node2D:
 	var ctrl = null
@@ -206,11 +209,38 @@ func cast(targets: Array[Vector2], direction: int) -> bool:
 	_sync_visuals()
 	return true
 
+# Bind asteroid i to enemies[i] (same order as the cast marks).
+func assign_enemies(enemies_for_rocks: Array) -> void:
+	assigned = enemies_for_rocks.duplicate()
+	landed.clear()
+	for _i in assigned.size():
+		landed.append(false)
+
+# Track each assigned enemy's live position until its asteroid lands.
+# A defeated/freed enemy leaves the mark frozen at its last known position.
+func update_homing(living: Array) -> void:
+	if rain == null or rain.t < 0.0:
+		return
+	for i in mini(assigned.size(), rain.marks.size()):
+		if i < landed.size() and landed[i]:
+			continue
+		if i < rain.fired:
+			if i < landed.size():
+				landed[i] = true
+			continue
+		var e = assigned[i]
+		if e != null and is_instance_valid(e) and living.has(e):
+			rain.marks[i] = e.position
+
 func step(dt: float) -> void:
 	if rain == null:
 		return
 	var active_before: bool = rain.t >= 0.0
+	update_homing(world_root.enemies if world_root != null and "enemies" in world_root else [])
 	rain.step(dt)
+	# Rocks that landed during this step freeze at their impact point.
+	for i in mini(landed.size(), rain.fired):
+		landed[i] = true
 	if active_before or _was_active:
 		_sync_visuals()
 	if rain.t < 0.0 and _was_active:
@@ -225,6 +255,8 @@ func cancel(restore_charges: bool = false, default_charges: int = 3) -> void:
 		if restore_charges:
 			rain.charges = default_charges
 	_cast_rock_index = 0
+	assigned.clear()
+	landed.clear()
 	if _was_active:
 		_was_active = false
 		_restore_sprite()
