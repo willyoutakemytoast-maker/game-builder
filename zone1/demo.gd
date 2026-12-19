@@ -41,6 +41,10 @@ var _null_rift_cast_counter := 0
 var _rift_sinking: Dictionary = {}
 var _null_rift_credited: Dictionary = {}
 var kyubi_sprite := preload("res://Kyubi/kyubi.gd").new()
+const KyubiLegionFx := preload("res://Kyubi/legion_fx.gd")
+var kyubi_legion = KyubiLegionFx.new()
+var coop_kyubi_legions: Dictionary = {}
+var _kyubi_legion_cast_counter := 0
 var kyubi_struck := {}
 var daggers: Array[Dictionary] = []
 var actor := Node2D.new()
@@ -122,6 +126,9 @@ func _ready() -> void:
 	kyubi_sprite.sweep_started.connect(func(_stage): kyubi_struck.clear())
 	kyubi_sprite.sweep_active.connect(kyubi_strike)
 	kyubi_sprite.summon_apex.connect(_on_kyubi_summon_apex)
+	add_child(kyubi_legion)
+	kyubi_legion.setup(actor, kyubi_sprite, self, depth_scale)
+	_connect_kyubi_legion(kyubi_legion, func() -> String: return "p1_legion")
 	actor.add_child(toss)
 	toss.apex.connect(_on_support_coin_apex)
 	equip_support(support)
@@ -174,6 +181,7 @@ func select_character(next_id: String) -> bool:
 	mags_bonk_rain.cancel(false)
 	bowman_holy_light.cancel(false)
 	eva_null_rift.cancel(false)
+	kyubi_legion.cancel(false)
 	mags_sprite.reset_state()
 	comet_sprite.reset_state()
 	bowman_sprite.reset_state()
@@ -187,6 +195,7 @@ func select_character(next_id: String) -> bool:
 	bonk_rain_pending = false
 	holy_light_pending = false
 	null_rift_pending = false
+	kyubi_legion_pending = false
 	walk_travel = 0.0
 	character_id = next_id
 	hero.visible = not is_mags() and not is_comet() and not is_bowman() and not is_eva() and not is_kyubi()
@@ -201,7 +210,8 @@ func select_character(next_id: String) -> bool:
 		bowman_sprite.flip_h = hero.flip_h
 	if not is_eva_null_rift_active():
 		eva_sprite.flip_h = hero.flip_h
-	kyubi_sprite.flip_h = hero.flip_h
+	if not is_kyubi_legion_active():
+		kyubi_sprite.flip_h = hero.flip_h
 	kyubi_sprite.sync_beasts()
 	hero.modulate = Color.WHITE
 	mags_sprite.modulate = Color.WHITE
@@ -255,7 +265,7 @@ func cancel_support_toss() -> void:
 	kyubi_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
-	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_bowman_holy_light_active() or is_eva_null_rift_active():
+	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_bowman_holy_light_active() or is_eva_null_rift_active() or is_kyubi_legion_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -554,7 +564,8 @@ func _process(delta: float) -> void:
 				bowman_sprite.flip_h = hero.flip_h
 			if not is_eva_null_rift_active():
 				eva_sprite.flip_h = hero.flip_h
-			kyubi_sprite.flip_h = hero.flip_h
+			if not is_kyubi_legion_active():
+				kyubi_sprite.flip_h = hero.flip_h
 		step = move.limit_length() * current_move_speed() * delta
 		feet += step
 	if restart_tapped or Input.is_key_pressed(KEY_R):
@@ -626,6 +637,8 @@ var bonk_rain_pending := false
 var holy_light_pending := false
 # E-Va pressed K while no enemy was on screen yet and is still holding it.
 var null_rift_pending := false
+# Dark Kyubi pressed K while no enemy was on screen yet and is still holding it.
+var kyubi_legion_pending := false
 var bonk_ready: bool:
 	get:
 		if bonk_charges <= 0 or enemies.is_empty() or wave_index >= waves.size():
@@ -639,7 +652,10 @@ var bonk_ready: bool:
 		if is_eva():
 			# Ready only when at least one enemy is actually on screen to target.
 			return not is_eva_null_rift_active() and not is_support_tossing() and not get_null_rift_target_enemies(feet).is_empty()
-		if is_comet() or is_kyubi():
+		if is_kyubi():
+			# Ready only when at least one enemy is actually on screen to target.
+			return not is_kyubi_legion_active() and not is_support_tossing() and not get_kyubi_legion_target_enemies(feet).is_empty()
+		if is_comet():
 			return false
 		return special_wind <= 0.0
 var special_wind := 0.0
@@ -714,6 +730,7 @@ func reset_wave() -> void:
 	bonk_rain_pending = false
 	holy_light_pending = false
 	null_rift_pending = false
+	kyubi_legion_pending = false
 	walk_travel = 0.0
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
@@ -721,6 +738,14 @@ func reset_wave() -> void:
 			ctrl.cancel(true, MAX_BONKS)
 	for slot in coop_holy_lights:
 		var ctrl = coop_holy_lights[slot]
+		if is_instance_valid(ctrl):
+			ctrl.cancel(true, MAX_BONKS)
+	for slot in coop_null_rifts:
+		var ctrl = coop_null_rifts[slot]
+		if is_instance_valid(ctrl):
+			ctrl.cancel(true, MAX_BONKS)
+	for slot in coop_kyubi_legions:
+		var ctrl = coop_kyubi_legions[slot]
 		if is_instance_valid(ctrl):
 			ctrl.cancel(true, MAX_BONKS)
 	start_life(0.0)
@@ -748,6 +773,7 @@ func start_life(recovery: float) -> void:
 	bowman_holy_light.cancel(true, MAX_BONKS)
 	_holy_light_cast_damage.clear()
 	eva_null_rift.cancel(true, MAX_BONKS)
+	kyubi_legion.cancel(true, MAX_BONKS)
 	mags_sprite.modulate = Color.WHITE
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
@@ -898,6 +924,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	e.set_meta("life", 0)
 	if e.has_method("clear_all_freezes"):
 		e.clear_all_freezes()
+	if e.has_method("clear_all_legion_grabs"):
+		e.clear_all_legion_grabs()
 	var drop_at := e.position
 	enemies.erase(e)
 	if null_rift_try_swallow(e):
@@ -1310,6 +1338,8 @@ func null_rift_try_swallow(e: Sprite2D) -> bool:
 		e.clear_all_rift_holds()
 	if e.has_method("clear_all_freezes"):
 		e.clear_all_freezes()
+	if e.has_method("clear_all_legion_grabs"):
+		e.clear_all_legion_grabs()
 	if "down" in e:
 		e.down = true
 	if "punch_time" in e:
@@ -1354,6 +1384,161 @@ func pin_null_rift_holds() -> void:
 	for ctrl in _all_null_rifts():
 		if is_instance_valid(ctrl) and ctrl.is_active():
 			ctrl.pin_held()
+
+
+# ---------------------------------------------------------------- Dark Kyubi LISANDRO LEGION V2
+func is_kyubi_legion_active() -> bool:
+	return kyubi_legion != null and kyubi_legion.is_active()
+
+# Same visible-on-screen targeting as BONK Rain / HOLY LIGHT / NULL RIFT.
+func get_kyubi_legion_target_enemies(origin: Vector2 = feet) -> Array[Sprite2D]:
+	return get_bonk_rain_target_enemies(origin)
+
+func _connect_kyubi_legion(ctrl, cast_key: Callable) -> void:
+	ctrl.target_latched.connect(func(target: Node) -> void:
+		_resolve_legion_latched(target, ctrl)
+	)
+	ctrl.target_unlatched.connect(func(target: Node) -> void:
+		_resolve_legion_unlatched(target, ctrl)
+	)
+	ctrl.blast_triggered.connect(func(center: Vector2, radius: float, dmg: int, facing: int, mascot: Dictionary) -> void:
+		_resolve_legion_blast(center, radius, dmg, facing, mascot, ctrl, cast_key.call())
+	)
+	ctrl.cast_finished.connect(func() -> void:
+		_finish_legion_cast(ctrl)
+	)
+
+func cast_kyubi_legion(facing_override: int = 0) -> bool:
+	if not is_kyubi() or bonk_charges <= 0 or is_kyubi_legion_active() or is_support_tossing():
+		return false
+	var targets: Array = get_kyubi_legion_target_enemies(feet)
+	if targets.is_empty():
+		return false
+	kyubi_sprite.cancel_combo()
+	kyubi_legion.set_charges(bonk_charges)
+	var facing := facing_override if facing_override != 0 else player_facing()
+	if not kyubi_legion.cast(targets, facing):
+		return false
+	bonk_charges = kyubi_legion.get_charges()
+	_kyubi_legion_cast_counter += 1
+	kyubi_legion.set_meta("cast_no", _kyubi_legion_cast_counter)
+	kyubi_legion.set_meta("cast_damage", {})
+	return true
+
+func create_coop_kyubi_legion(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
+	if coop_kyubi_legions.has(slot) and is_instance_valid(coop_kyubi_legions[slot]):
+		coop_kyubi_legions[slot].cleanup()
+		coop_kyubi_legions[slot].queue_free()
+	var ctrl = KyubiLegionFx.new()
+	add_child(ctrl)
+	ctrl.setup(anchor, sprite, self, depth_scale)
+	ctrl.set_charges(MAX_BONKS)
+	ctrl.set_meta("cast_no", 0)
+	ctrl.set_meta("cast_damage", {})
+	_connect_kyubi_legion(ctrl, func() -> String: return "coop_%d_legion" % slot)
+	coop_kyubi_legions[slot] = ctrl
+	return ctrl
+
+func cast_coop_kyubi_legion(slot: int, origin: Vector2, facing: int) -> bool:
+	if not coop_kyubi_legions.has(slot) or not is_instance_valid(coop_kyubi_legions[slot]):
+		return false
+	var ctrl = coop_kyubi_legions[slot]
+	if ctrl.is_active() or ctrl.get_charges() <= 0:
+		return false
+	var targets: Array = get_kyubi_legion_target_enemies(origin)
+	if targets.is_empty():
+		return false
+	if not ctrl.cast(targets, facing):
+		return false
+	_kyubi_legion_cast_counter += 1
+	ctrl.set_meta("cast_no", _kyubi_legion_cast_counter)
+	ctrl.set_meta("cast_damage", {})
+	return true
+
+func _legion_source(ctrl) -> String:
+	return "legion_%d" % int(ctrl.get_meta("cast_no", 0))
+
+func _resolve_legion_latched(target: Node, ctrl) -> void:
+	if not is_instance_valid(target) or not enemies.has(target):
+		return
+	if target.has_method("apply_legion_grab"):
+		target.apply_legion_grab(_legion_source(ctrl))
+
+func _resolve_legion_unlatched(target: Node, ctrl) -> void:
+	if not is_instance_valid(target):
+		return
+	if target.has_method("release_legion_grab"):
+		target.release_legion_grab(_legion_source(ctrl))
+
+func _resolve_legion_blast(center: Vector2, radius: float, amount: int, facing: int, mascot: Dictionary, ctrl, key: String) -> Array[Sprite2D]:
+	var struck: Array[Sprite2D] = []
+	var cast_no := int(ctrl.get_meta("cast_no", 0))
+	var cast_origin: Vector2 = ctrl.skill.cast_origin if ctrl != null and ctrl.skill != null else feet
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		if "down" in e and bool(e.down):
+			continue
+		if e.position.distance_to(center) > radius:
+			continue
+		var rank: String = str(e.get_meta("rank", "normal"))
+		var dmg := maxi(1, amount)
+		if BOSS_BONK_CAPS.has(rank):
+			var cast_dmg: Dictionary = ctrl.get_meta("cast_damage", {})
+			var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+			var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
+			var used := int(cast_dmg.get(e.get_instance_id(), 0))
+			dmg = mini(dmg, maxi(0, cap - used))
+			if dmg <= 0:
+				continue
+			cast_dmg[e.get_instance_id()] = used + dmg
+			ctrl.set_meta("cast_damage", cast_dmg)
+		var push_dir := (1 if e.position.x >= cast_origin.x else -1) if absf(e.position.x - cast_origin.x) >= 1.0 else facing
+		var aid := next_attack_id("%s_%d_g%d_j%d" % [key, cast_no, int(mascot.get("group", 0)), int(mascot.get("j", 0))])
+		var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
+		var can_launch := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.launchable)
+		var is_frozen_now: bool = e.has_method("is_frozen") and e.is_frozen()
+		var is_rift_now: bool = e.has_method("is_rift_held") and e.is_rift_held()
+		if is_frozen_now or is_rift_now or not can_launch:
+			if apply_reaction_strike(e, "lean", push_dir, dmg, {
+				"attack_id": aid,
+				"duration": 0.24,
+				"lean_level": 1,
+				"allow_grounded": true,
+			}):
+				if enemies.has(e) and is_instance_valid(e) and rx != null:
+					rx.flash_timer = maxf(rx.flash_timer, 0.16)
+				struck.append(e)
+		elif rx != null and (rx.is_airborne() or rx.is_grounded()):
+			# Already launched/grounded by an earlier simultaneous or staggered blast:
+			# still apply overlapping splash damage & flash without restarting the arc.
+			var ko := hit_enemy(e, dmg, false)
+			rx.flash_timer = maxf(rx.flash_timer, 0.16)
+			if ko:
+				e.down = true
+				if rx.is_airborne():
+					rx.defeated = true
+				else:
+					rx.start_defeated(true, push_dir)
+			struck.append(e)
+		else:
+			if e.has_method("release_legion_grab"):
+				e.release_legion_grab(_legion_source(ctrl))
+			if apply_reaction_strike(e, "launch", push_dir, dmg, {
+				"attack_id": aid,
+				"allow_grounded": true,
+			}):
+				if is_instance_valid(e) and rx != null:
+					rx.flash_timer = maxf(rx.flash_timer, 0.16)
+				struck.append(e)
+	return struck
+
+func _finish_legion_cast(ctrl) -> void:
+	var src := _legion_source(ctrl)
+	for e in enemies:
+		if is_instance_valid(e) and e.has_method("release_legion_grab"):
+			e.release_legion_grab(src)
+	ctrl.set_meta("cast_damage", {})
 
 func is_bowman_holy_light_active() -> bool:
 	return bowman_holy_light != null and bowman_holy_light.is_active()
@@ -1746,7 +1931,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	bowman_sprite.flip_h = hero.flip_h
 	if not is_eva_null_rift_active():
 		eva_sprite.flip_h = hero.flip_h
-	kyubi_sprite.flip_h = hero.flip_h
+	if not is_kyubi_legion_active():
+		kyubi_sprite.flip_h = hero.flip_h
 	if is_support_tossing():
 		attack = false
 		special_press = false
@@ -1815,13 +2001,24 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		eva_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_eva_null_rift_active() else Color.WHITE
 	elif is_kyubi():
+		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
 		bonk_tapped = false
-		kyubi_sprite.step_combo(dt, attack, yo_taps)
+		if not special_press:
+			kyubi_legion_pending = false
+		if pressed and bonk_charges > 0 and not is_kyubi_legion_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+			if not cast_kyubi_legion() and special_press and get_kyubi_legion_target_enemies(feet).is_empty():
+				kyubi_legion_pending = true
+		elif kyubi_legion_pending and special_press and bonk_ready:
+			if cast_kyubi_legion():
+				kyubi_legion_pending = false
+		kyubi_legion.step(dt)
+		if not is_kyubi_legion_active():
+			kyubi_sprite.step_combo(dt, attack, yo_taps)
+			kyubi_sprite.step_walk(dt, step.length() > 0.001)
 		yo_taps = 0
-		kyubi_sprite.step_walk(dt, step.length() > 0.001)
 		kyubi_sprite.step_beasts(dt)
-		kyubi_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+		kyubi_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_kyubi_legion_active() else Color.WHITE
 	else:
 		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
@@ -1859,6 +2056,10 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var ctrl = coop_null_rifts[slot]
 		if is_instance_valid(ctrl):
 			ctrl.step(dt)
+	for slot in coop_kyubi_legions:
+		var ctrl = coop_kyubi_legions[slot]
+		if is_instance_valid(ctrl):
+			ctrl.step(dt)
 	step_daggers(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
@@ -1878,7 +2079,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var contact: bool = e.advance(dt, feet, goal, active_bounds, e.get_meta("entered", false))
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
-		if e.has_method("is_rift_held") and e.is_rift_held():
+		if (e.has_method("is_rift_held") and e.is_rift_held()) or (e.has_method("is_legion_grabbed") and e.is_legion_grabbed()):
 			contact = false
 		if contact and hurt <= 0.0:
 			if is_mags() and is_mags_bonk_rain_active() and mags_bonk_rain.rain.lift() > 8.0:
@@ -1928,7 +2129,7 @@ func player_attacking() -> bool:
 	if is_eva():
 		return eva_sprite.is_attacking() or is_eva_null_rift_active()
 	if is_kyubi():
-		return kyubi_sprite.is_attacking()
+		return kyubi_sprite.is_attacking() or is_kyubi_legion_active()
 	return silver.frame >= 0 or special_wind > 0.0
 
 # While the player attacks, thugs circle to the side behind Enter2Credits.

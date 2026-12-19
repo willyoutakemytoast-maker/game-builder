@@ -34,6 +34,12 @@ const FROZEN_FLASH_TINT := Color(1.0, 0.72, 0.54, 1.0)
 # cannot move, attack or deal damage, but players can still hit them. Auto-expires.
 var rift_hold_sources: Dictionary = {}
 const RIFT_HOLD_SAFETY := 3.0
+# Overlapping Lisandro Legion panic/grab tokens (source_id -> remaining seconds).
+# Attached enemies panic, cannot attack or deal damage, and auto-expire for safety.
+const PANIC_SHEET := preload("res://reactions/Thug-Rift-Reach.png")
+var legion_grab_sources: Dictionary = {}
+var legion_panic_time := 0.0
+const LEGION_GRAB_SAFETY := 4.5
 
 var reaction: EnemyReaction = null
 
@@ -103,8 +109,42 @@ func is_rift_held() -> bool:
 	return not down and not rift_hold_sources.is_empty()
 
 # True while the enemy is locked in place by Holy Light freeze or a Null Rift hold.
+func is_legion_grabbed() -> bool:
+	return not down and not legion_grab_sources.is_empty()
+
+func apply_legion_grab(source_id: String, duration: float = LEGION_GRAB_SAFETY) -> void:
+	if down or duration <= 0.0:
+		return
+	punch_time = -1.0
+	stunned = 0.0
+	var prev: float = float(legion_grab_sources.get(source_id, 0.0))
+	legion_grab_sources[source_id] = maxf(prev, duration)
+	if not is_frozen() and not is_rift_held() and (reaction == null or not reaction.is_active()):
+		_show_legion_panic()
+
+func release_legion_grab(source_id: String) -> void:
+	if not legion_grab_sources.has(source_id):
+		return
+	legion_grab_sources.erase(source_id)
+	if legion_grab_sources.is_empty() and not down and not is_frozen() and not is_rift_held():
+		legion_panic_time = 0.0
+		if reaction == null or not reaction.is_active():
+			guard()
+
+func clear_all_legion_grabs() -> void:
+	legion_grab_sources.clear()
+	legion_panic_time = 0.0
+
+func _show_legion_panic() -> void:
+	texture = PANIC_SHEET
+	hframes = 3
+	vframes = 2
+	offset = Vector2(0, -72)
+	rotation = 0.0
+	frame = 1 + (int(legion_panic_time * 7.0) % 2)
+
 func is_locked() -> bool:
-	return is_frozen() or is_rift_held()
+	return is_frozen() or is_rift_held() or is_legion_grabbed()
 
 func apply_rift_hold(source_id: String, duration: float = RIFT_HOLD_SAFETY) -> void:
 	if down or duration <= 0.0:
@@ -269,6 +309,7 @@ func knock_down(duration: float = KNOCKDOWN_TIME, fall_duration: float = 0.0, at
 func begin_knockdown(lying: bool = false) -> void:
 	clear_all_freezes()
 	clear_all_rift_holds()
+	clear_all_legion_grabs()
 	down = true
 	punch_time = -1.0
 	stunned = 0.0
@@ -325,11 +366,31 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
 		_apply_frozen_tint()
 		return false
+	if not legion_grab_sources.is_empty():
+		for src_id in legion_grab_sources.keys():
+			var rem_g: float = float(legion_grab_sources[src_id]) - dt
+			if rem_g <= 0.0:
+				legion_grab_sources.erase(src_id)
+			else:
+				legion_grab_sources[src_id] = rem_g
+		if legion_grab_sources.is_empty() and not down and not is_frozen() and not is_rift_held():
+			legion_panic_time = 0.0
+			if reaction == null or not reaction.is_active():
+				guard()
 	if is_rift_held():
 		punch_time = -1.0
 		if reaction != null and reaction.is_active():
 			reaction.step(dt, wall_bounds, clamp_x)
 			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
+		return false
+	if is_legion_grabbed():
+		punch_time = -1.0
+		legion_panic_time += dt
+		if reaction != null and reaction.is_active():
+			reaction.step(dt, wall_bounds, clamp_x)
+			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
+		else:
+			_show_legion_panic()
 		return false
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)

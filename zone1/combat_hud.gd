@@ -111,12 +111,11 @@ func _draw_bonk() -> void:
 		heading(327, "BRAWLER", VIOLET)
 		label(327, 36, "3-HIT COMBO  •  84PX", DIM, 12)
 		return
-	if game.is_kyubi():
-		heading(327, "BEASTS", VIOLET)
-		label(327, 36, "360° ORBIT  •  2-3-4 FOXES", DIM, 12)
-		return
 	var rift: bool = game.is_eva()
-	heading(327, "RIFT" if rift else ("HOLY" if game.is_bowman() else "BONK"), MINT if rift else (GOLD if game.is_bowman() else VIOLET))
+	var legion: bool = game.is_kyubi()
+	var special_title := "LEGION" if legion else ("RIFT" if rift else ("HOLY" if game.is_bowman() else "BONK"))
+	var special_color := VIOLET if legion else (MINT if rift else (GOLD if game.is_bowman() else VIOLET))
+	heading(327, special_title, special_color)
 	var color := GOLD if game.bonk_ready else DIM
 	draw_string(body_font, Vector2(327, 36), slot_text, HORIZONTAL_ALIGNMENT_CENTER, 48, 14, color)
 	for i in game.MAX_BONKS:

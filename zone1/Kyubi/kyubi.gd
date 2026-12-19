@@ -266,3 +266,23 @@ func get_strike_stagger(stage_number: int) -> float:
 	if idx >= 0 and idx < strike_stagger.size():
 		return float(strike_stagger[idx])
 	return 0.24
+
+# Pose helpers for LISANDRO LEGION V2 special attack.
+func apply_legion_pose(pose_frame: int, flip: bool) -> void:
+	flip_h = flip
+	if pose_frame <= 0:
+		animation = &"idle"
+		frame = 0
+	else:
+		animation = &"combo"
+		frame = clampi(pose_frame, 0, 2)
+	pause()
+	sync_beasts()
+
+func clear_legion_pose(flip: bool) -> void:
+	flip_h = flip
+	walk_clock = 0.0
+	animation = &"idle"
+	frame = 0
+	pause()
+	sync_beasts()
