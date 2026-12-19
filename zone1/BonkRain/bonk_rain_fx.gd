@@ -6,6 +6,9 @@ extends Node
 const RainScript := preload("res://BonkRain/rain.gd")
 const SIGIL_TEX := preload("res://BonkRain/Sigil.png")
 const BONK_TEX := preload("res://BonkRain/BONK.png")
+# Smaller BONK asteroids: BONK.png (86x86) scaled to 50% with nearest-neighbor (43x43).
+const ROCK_SCALE := 0.5
+const ROCK_SIZE := Vector2(43.0, 43.0)
 
 signal rock_impact(point: Vector2, radius: float, rock_index: int, facing: int)
 
@@ -68,13 +71,13 @@ class _GroundMarksDraw extends Node2D:
 		if ctrl == null or ctrl.rain == null:
 			return
 		var t: float = ctrl.rain.t
-		if t < 0.0 or ctrl.rain.marks.size() < 3:
+		if t < 0.0 or ctrl.rain.marks.is_empty():
 			return
-		for i in 3:
-			if t > 0.37 + ctrl.rain.GAP * float(i) and t < ctrl.rain.FIRST + ctrl.rain.FALL + ctrl.rain.GAP * float(i):
+		for i in ctrl.rain.marks.size():
+			if t > 0.37 + ctrl.rain.gap * float(i) and t < ctrl.rain.impact_time(i):
 				var p: Vector2 = ctrl.rain.marks[i]
 				var sc: float = ctrl.get_depth_scale(p.y)
-				var rad := Vector2(46.0, 8.0) * sc
+				var rad := Vector2(28.0, 6.0) * sc
 				var pts := PackedVector2Array()
 				var segs := 40
 				for j in segs + 1:
@@ -89,12 +92,11 @@ class _SkyFxDraw extends Node2D:
 		if ctrl == null or ctrl.rain == null:
 			return
 		var t: float = ctrl.rain.t
-		if t < 0.0 or ctrl.rain.marks.size() < 3:
+		if t < 0.0 or ctrl.rain.marks.is_empty():
 			return
 		var side: int = ctrl.rain.side
-		var bonk_size := BONK_TEX.get_size()
-		for i in 3:
-			var u: float = (t - ctrl.rain.FIRST - float(i) * ctrl.rain.GAP) / ctrl.rain.FALL
+		for i in ctrl.rain.marks.size():
+			var u: float = (t - ctrl.rain.FIRST - float(i) * ctrl.rain.gap) / ctrl.rain.FALL
 			if u < 0.0:
 				continue
 			var dest: Vector2 = ctrl.rain.marks[i]
@@ -102,8 +104,8 @@ class _SkyFxDraw extends Node2D:
 				var pos := dest + Vector2(-49.0 * float(side) * (1.0 - u), -42.0 - (dest.y + 8.0) * (1.0 - u * u))
 				for j in 90:
 					var k := 89 - j
-					var center := pos - Vector2(float(k) * 0.28 * float(side), float(k) + 22.0)
-					var w := maxf(1.0, floorf(0.8 * float(90 - k) + 6.0 * sin(float(k) * 0.29 + t * 36.0)))
+					var center := pos - Vector2(float(k) * 0.28 * float(side), (float(k) + 22.0) * ROCK_SCALE + 6.0)
+					var w := maxf(1.0, floorf(ROCK_SCALE * (0.8 * float(90 - k) + 6.0 * sin(float(k) * 0.29 + t * 36.0))))
 					draw_rect(Rect2(center - Vector2(w * 0.5, 1.0), Vector2(w, 2.0)), Color("b31b20"))
 					var mid_w := maxf(1.0, floorf(w * 0.75))
 					var mid_c := center + Vector2(4.0 * sin(float(k) * 0.21 + t * 22.0), 0.0)
@@ -112,25 +114,25 @@ class _SkyFxDraw extends Node2D:
 						var core_w := floorf(w * 0.5) + 1.0
 						draw_rect(Rect2(center - Vector2(core_w * 0.5, 1.0), Vector2(core_w, 2.0)), Color("ffd351"))
 				for j in 18:
-					var sp := pos + Vector2(48.0 * sin(23.0 * float(j)) - 14.0 * float(side), -25.0 - fmod(float(j) * 47.0 + t * 144.0, 96.0))
+					var sp := pos + Vector2(ROCK_SCALE * (48.0 * sin(23.0 * float(j)) - 14.0 * float(side)), ROCK_SCALE * (-25.0 - fmod(float(j) * 47.0 + t * 144.0, 96.0)) - 4.0)
 					draw_rect(Rect2(sp - Vector2(1.0, 2.5), Vector2(2.0, 5.0)), Color("ffaf32"))
 				# Draw BONK asteroid UNMIRRORED so BONK lettering is always readable in both directions.
-				draw_texture_rect(BONK_TEX, Rect2(pos.round() - bonk_size * 0.5, bonk_size), false)
+				draw_texture_rect(BONK_TEX, Rect2((pos.round() - ROCK_SIZE * 0.5).round(), ROCK_SIZE), false)
 			else:
 				var v: float = (u - 1.0) * ctrl.rain.FALL
 				if v > 0.51:
 					continue
 				if v < 0.2:
-					var rad := Vector2(1.0, 0.23) * (28.0 + v * 250.0)
+					var rad := Vector2(1.0, 0.23) * (28.0 + v * 250.0) * ROCK_SCALE * 1.3
 					var pts := PackedVector2Array()
 					for s in 41:
 						pts.append(dest + Vector2.from_angle(TAU * float(s) / 40.0) * rad)
 					draw_polyline(pts, Color("ff8427"), 2.0, false)
 					if v < 0.09:
-						draw_rect(Rect2(dest - Vector2(44.0, 10.5), Vector2(88.0, 7.0)), Color("fff5ac"))
+						draw_rect(Rect2(dest - Vector2(24.0, 8.5), Vector2(48.0, 5.0)), Color("fff5ac"))
 				for j in 33:
 					var dx := cos(float(j) * 52.6)
-					var p := dest + Vector2(dx * v * 210.0, (-105.0 - 185.0 * absf(sin(float(j) * 34.1))) * v + 520.0 * v * v)
+					var p := dest + Vector2(dx * v * 210.0, (-105.0 - 185.0 * absf(sin(float(j) * 34.1))) * v + 520.0 * v * v) * ROCK_SCALE * 1.3
 					if p.y > dest.y:
 						continue
 					var w := maxf(1.0, floorf((1.0 - v * 1.9) * float(4 + j % 7)))

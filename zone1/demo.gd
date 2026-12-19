@@ -17,6 +17,8 @@ var coop_bonk_rains: Dictionary = {}
 var _bonk_rain_cast_counter := 0
 var _bonk_rain_cast_id := ""
 var _bonk_rain_cast_damage: Dictionary = {}
+# cast_id -> {enemy instance id: true}; each enemy is hit once per rain.
+var _bonk_rain_cast_hit: Dictionary = {}
 var comet_sprite := preload("res://Comet/comet.gd").new()
 var bowman_sprite := preload("res://Bowman/bowman.gd").new()
 var eva_sprite := preload("res://EVa/eva.gd").new()
@@ -687,6 +689,7 @@ func start_life(recovery: float) -> void:
 	hero.modulate = Color.WHITE
 	mags_bonk_rain.cancel(true, MAX_BONKS)
 	_bonk_rain_cast_damage.clear()
+	_bonk_rain_cast_hit.clear()
 	mags_sprite.modulate = Color.WHITE
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
@@ -964,10 +967,17 @@ func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector
 func is_mags_bonk_rain_active() -> bool:
 	return mags_bonk_rain != null and mags_bonk_rain.is_active()
 
+# Living enemies currently on screen (inside the camera view). The rain drops
+# exactly one smaller BONK asteroid per on-screen enemy.
+func bonk_rain_screen_rect() -> Rect2:
+	var cam: Vector2 = $Camera.position
+	return Rect2(cam - Vector2(480.0, 270.0), Vector2(960.0, 540.0))
+
 func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
+	var view := bonk_rain_screen_rect()
 	var living: Array[Sprite2D] = []
 	for e in enemies:
-		if is_instance_valid(e):
+		if is_instance_valid(e) and view.has_point(e.position):
 			living.append(e)
 	living.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool:
 		return a.position.distance_squared_to(origin) < b.position.distance_squared_to(origin)
@@ -980,7 +990,7 @@ func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override: int = 0) -> bool:
 	if not is_mags() or bonk_charges <= 0 or is_mags_bonk_rain_active() or is_support_tossing():
 		return false
-	var targets: Array[Vector2] = targets_override if not targets_override.is_empty() else get_bonk_rain_targets(feet)
+	var targets: Array[Vector2] = get_bonk_rain_targets(feet)
 	if targets.is_empty():
 		return false
 	mags_sprite.cancel_combo()
@@ -992,6 +1002,7 @@ func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override:
 	_bonk_rain_cast_counter += 1
 	_bonk_rain_cast_id = "p1_bonk_rain_%d" % _bonk_rain_cast_counter
 	_bonk_rain_cast_damage[_bonk_rain_cast_id] = {}
+	_bonk_rain_cast_hit[_bonk_rain_cast_id] = {}
 	return true
 
 func create_coop_bonk_rain(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
@@ -1015,7 +1026,7 @@ func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_overri
 	var ctrl = coop_bonk_rains[slot]
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
-	var targets: Array[Vector2] = targets_override if not targets_override.is_empty() else get_bonk_rain_targets(origin)
+	var targets: Array[Vector2] = get_bonk_rain_targets(origin)
 	if targets.is_empty():
 		return false
 	if not ctrl.cast(targets, facing):
@@ -1024,6 +1035,7 @@ func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_overri
 	var cid := "coop_%d_bonk_rain_%d" % [slot, _bonk_rain_cast_counter]
 	ctrl.set_meta("cast_id", cid)
 	_bonk_rain_cast_damage[cid] = {}
+	_bonk_rain_cast_hit[cid] = {}
 	return true
 
 func _on_mags_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int) -> void:
@@ -1038,10 +1050,15 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 	if not _bonk_rain_cast_damage.has(cast_id):
 		_bonk_rain_cast_damage[cast_id] = {}
 	var cast_dmg: Dictionary = _bonk_rain_cast_damage[cast_id]
+	if not _bonk_rain_cast_hit.has(cast_id):
+		_bonk_rain_cast_hit[cast_id] = {}
+	var cast_hit: Dictionary = _bonk_rain_cast_hit[cast_id]
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not enemies.has(e):
 			continue
 		if e.position.distance_to(point) > radius:
+			continue
+		if cast_hit.has(e.get_instance_id()):
 			continue
 		var rank: String = str(e.get_meta("rank", "normal"))
 		var dmg := BONK_RAIN_DAMAGE
@@ -1066,6 +1083,7 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 			"lean_level": 1,
 			"allow_grounded": true,
 		}):
+			cast_hit[e.get_instance_id()] = true
 			struck.append(e)
 	return struck
 

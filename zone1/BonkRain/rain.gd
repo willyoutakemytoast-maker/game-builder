@@ -1,18 +1,31 @@
 extends RefCounted
+# BONK Rain timing. One smaller BONK asteroid per living enemy on screen:
+# the rock count equals the on-screen enemy count (no cap at three, no extras).
 signal impact(point:Vector2, radius:float)
 const FALL:=0.66
 const GAP:=0.37
+const MIN_GAP:=0.08
 const FIRST:=0.65
+const LAST_IMPACT:=2.23 # last rock lands before Mags starts her slow descent
 const END:=2.85
+const RADIUS:=52.0
 var t:=-1.0
 var marks:Array[Vector2]=[]
 var fired:=0
 var charges:=3
 var side:=1
+var gap:=GAP
+func rock_count()->int:
+	return marks.size()
+func impact_time(i:int)->float:
+	return FIRST+gap*i+FALL
 func cast(targets:Array[Vector2],direction:int)->bool:
 	if t>=0 or charges<=0 or targets.is_empty(): return false
 	marks.clear()
-	for i in 3: marks.append(targets[i%targets.size()])
+	for p in targets: marks.append(p)
+	var n:=marks.size()
+	gap=GAP if n<=1 else minf(GAP,(LAST_IMPACT-(FIRST+FALL))/float(n-1))
+	gap=maxf(gap,MIN_GAP)
 	side=direction
 	fired=0
 	charges-=1
@@ -21,10 +34,10 @@ func cast(targets:Array[Vector2],direction:int)->bool:
 func step(dt:float):
 	if t<0:return
 	t+=dt
-	while fired<3 and t>=FIRST+GAP*fired+FALL:
+	while fired<marks.size() and t>=impact_time(fired):
 		var p:=marks[fired]
 		fired+=1
-		impact.emit(p,52.0)
+		impact.emit(p,RADIUS)
 	if t>=END:t=-1
 func pose()->int:
 	if t<0.04 or t>2.78:return -1
