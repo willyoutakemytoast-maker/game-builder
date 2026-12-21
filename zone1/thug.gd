@@ -5,14 +5,47 @@ const PUNCH := preload("res://street/thug_punch.png")
 const HURT := preload("res://street/thug_hurt.png")
 const ReactionScript := preload("res://reactions/enemy_reaction.gd")
 const ReactionProfileScript := preload("res://reactions/enemy_reaction_profile.gd")
+const EnemyArchetypesScript := preload("res://enemy_archetypes.gd")
+const ThugShockScript := preload("res://reactions/shock/shock.gd")
 const DOWN_FRAME := 0.12
 const DOWN_HOLD := 0.28
+var archetype_id := "standard"
+var walk_sheet: Texture2D = WALK
+var punch_sheet: Texture2D = PUNCH
+var kick_sheet: Texture2D = null
+var hurt_sheet: Texture2D = HURT
+var panic_sheet: Texture2D = PANIC_SHEET
 var walk_speed := 94.0
 const STRIDE := 13.0
 const PUNCH_FRAME := 0.075
+var punch_frame_time := PUNCH_FRAME
 const IMPACT := 4
-const ATTACK_PERIOD := 1.05
-const REACH := 64.0
+const ATTACK_PERIOD := 0.90
+var attack_period := ATTACK_PERIOD
+const REACH := 66.0
+var attack_reach := REACH
+var engage_dist := 58.0
+var kick_reach := 0.0
+var kick_engage_dist := 0.0
+var kick_lunge := 0.0
+var kick_push_player := 0.0
+var punch_push_player := 0.0
+var punch_shake := 0.0
+var damage_bonus := 0
+var knockback_mult := 1.0
+var visual_scale := Vector2.ONE
+var flank_aggression := false
+var heavy_windup_flash := false
+var heavy_armor_windup := false
+var using_kick := false
+var attack_counter := 0
+var _lunge_applied := false
+var armor_flash_timer := 0.0
+var last_hit_push := 0.0
+var last_hit_shake := 0.0
+var _fallback_material: ShaderMaterial = null
+var _custom_textures: Dictionary = {}
+var _custom_sheet_keys: Dictionary = {}
 const DEPTH_TOLERANCE := 18.0
 const BODY_WIDTH := 32.0
 var travel := 0.0
@@ -42,6 +75,8 @@ var legion_panic_time := 0.0
 const LEGION_GRAB_SAFETY := 4.5
 
 var reaction: EnemyReaction = null
+var shock_fx: ThugShock = null
+var _post_shock_kd: Dictionary = {}
 
 var grounded: bool:
 	get:
@@ -66,6 +101,59 @@ func set_reaction_profile(next_profile: EnemyReactionProfile) -> void:
 	if reaction != null:
 		reaction.bind(self, next_profile)
 
+func configure_archetype(next_id: String, pace_mult: float = 1.0) -> void:
+	archetype_id = EnemyArchetypesScript.normalize_id(next_id)
+	var spec: Dictionary = EnemyArchetypesScript.get_spec(archetype_id)
+	var sheets: Dictionary = EnemyArchetypesScript.load_sheets(archetype_id)
+	walk_sheet = sheets["walk"]
+	punch_sheet = sheets["punch"]
+	kick_sheet = sheets.get("kick", null)
+	hurt_sheet = sheets["hurt"]
+	panic_sheet = sheets["rift_reach"]
+	walk_speed = float(spec["walk_speed"]) * pace_mult
+	punch_frame_time = float(spec["punch_frame"])
+	attack_period = float(spec["attack_period"])
+	attack_reach = float(spec["reach"])
+	engage_dist = float(spec["engage_dist"])
+	kick_reach = float(spec.get("kick_reach", 0.0))
+	kick_engage_dist = float(spec.get("kick_engage_dist", 0.0))
+	kick_lunge = float(spec.get("kick_lunge", 0.0))
+	kick_push_player = float(spec.get("kick_push_player", 0.0))
+	punch_push_player = float(spec.get("punch_push_player", 0.0))
+	punch_shake = float(spec.get("punch_shake", 0.0))
+	damage_bonus = int(spec["damage_bonus"])
+	knockback_mult = float(spec["knockback_mult"])
+	visual_scale = spec["visual_scale"]
+	flank_aggression = bool(spec["flank_aggression"])
+	heavy_windup_flash = bool(spec["heavy_windup_flash"])
+	heavy_armor_windup = bool(spec.get("heavy_armor_windup", false))
+	using_kick = false
+	attack_counter = 0
+	_lunge_applied = false
+	armor_flash_timer = 0.0
+	last_hit_push = 0.0
+	last_hit_shake = 0.0
+	set_reaction_profile(EnemyArchetypesScript.build_reaction_profile(archetype_id, sheets))
+	_custom_textures = sheets.get("custom_textures", {})
+	_custom_sheet_keys = sheets.get("custom_map", {})
+	if bool(sheets.get("uses_custom_sheets", false)):
+		_fallback_material = null
+	else:
+		_fallback_material = EnemyArchetypesScript.create_fallback_material(archetype_id)
+	guard()
+
+func has_custom_sheet(sheet_key: String) -> bool:
+	return bool(_custom_sheet_keys.get(sheet_key, false))
+
+func _sync_archetype_material() -> void:
+	if _fallback_material == null:
+		material = null
+		return
+	material = null if _custom_textures.has(texture) else _fallback_material
+
+func get_rift_reach_texture() -> Texture2D:
+	return panic_sheet
+
 func _on_reaction_recovered() -> void:
 	stunned = 0.0
 	stunned_total = 0.0
@@ -74,21 +162,23 @@ func _on_reaction_recovered() -> void:
 	guard()
 
 func guard() -> void:
-	texture = PUNCH
+	texture = punch_sheet
 	hframes = 4
 	vframes = 2
 	frame = 0
 	offset = Vector2(0, -50)
 	rotation = 0.0
 	travel = 0.0
+	_sync_archetype_material()
 
 func show_hurt(index: int) -> void:
-	texture = HURT
+	texture = hurt_sheet
 	hframes = 4
 	vframes = 1
 	offset = Vector2(0, -50)
 	rotation = 0.0
 	frame = clampi(index, 0, 3)
+	_sync_archetype_material()
 
 func walk_to(goal: Vector2, dt: float) -> void:
 	var before := position
@@ -97,13 +187,14 @@ func walk_to(goal: Vector2, dt: float) -> void:
 	if distance < 0.001:
 		guard()
 		return
-	texture = WALK
+	texture = walk_sheet
 	hframes = 4
 	vframes = 2
 	offset = Vector2(0, -50)
 	rotation = 0.0
 	travel = fmod(travel + distance, STRIDE * 8.0)
 	frame = floori(travel / STRIDE)
+	_sync_archetype_material()
 
 func is_rift_held() -> bool:
 	return not down and not rift_hold_sources.is_empty()
@@ -136,15 +227,91 @@ func clear_all_legion_grabs() -> void:
 	legion_panic_time = 0.0
 
 func _show_legion_panic() -> void:
-	texture = PANIC_SHEET
+	texture = panic_sheet
 	hframes = 3
 	vframes = 2
 	offset = Vector2(0, -72)
 	rotation = 0.0
 	frame = 1 + (int(legion_panic_time * 7.0) % 2)
+	_sync_archetype_material()
 
 func is_locked() -> bool:
-	return is_frozen() or is_rift_held() or is_legion_grabbed()
+	return is_frozen() or is_rift_held() or is_legion_grabbed() or is_shocked()
+
+func _exit_tree() -> void:
+	if is_instance_valid(shock_fx):
+		shock_fx.cancel()
+		shock_fx.queue_free()
+		shock_fx = null
+
+func is_shocked() -> bool:
+	return is_instance_valid(shock_fx) and float(shock_fx.elapsed) >= 0.0
+
+func _shock_kind() -> int:
+	if archetype_id == "speed":
+		return ThugShockScript.Kind.SPEED
+	if archetype_id == "heavy":
+		return ThugShockScript.Kind.HEAVY
+	return ThugShockScript.Kind.STANDARD
+
+func _ensure_shock_fx() -> ThugShock:
+	if is_instance_valid(shock_fx):
+		return shock_fx
+	var parent := get_parent()
+	if parent == null:
+		return null
+	shock_fx = ThugShockScript.new()
+	shock_fx.body = self
+	shock_fx.kind = _shock_kind()
+	shock_fx.finished.connect(_on_shock_finished)
+	parent.add_child(shock_fx)
+	# Keep deterministic 1x stepping driven by advance() / advance_knockdown()
+	shock_fx.set_process(false)
+	return shock_fx
+
+func apply_shock(facing_right: bool = false, reduced_flash: bool = false) -> bool:
+	var fx := _ensure_shock_fx()
+	if fx == null:
+		return false
+	if is_shocked():
+		return false
+	punch_time = -1.0
+	using_kick = false
+	_lunge_applied = false
+	stunned = 0.0
+	fx.kind = _shock_kind()
+	fx.reduced_flash = reduced_flash
+	fx.position = position
+	fx.z_index = z_index
+	# Thug-Shock-WBW.png already draws Standard/Speed/Heavy at their archetype proportions;
+	# divide out visual_scale so only street depth_scale applies.
+	fx.scale = Vector2(scale.x / maxf(0.1, visual_scale.x), scale.y / maxf(0.1, visual_scale.y))
+	var ok: bool = fx.trigger(facing_right)
+	if ok:
+		# trigger() re-enables set_process(true); keep deterministic manual stepping!
+		fx.set_process(false)
+	return ok
+
+func queue_post_shock_knockdown(attacker_facing: int, duration: float = 0.85, fall_duration: float = 0.16, is_ko: bool = false, attack_id: Variant = null) -> void:
+	_post_shock_kd = {
+		"facing": attacker_facing,
+		"duration": duration,
+		"fall_duration": fall_duration,
+		"is_ko": is_ko,
+		"attack_id": attack_id,
+	}
+
+func cancel_shock() -> void:
+	_post_shock_kd.clear()
+	if is_instance_valid(shock_fx):
+		shock_fx.cancel()
+
+func _on_shock_finished() -> void:
+	if _post_shock_kd.is_empty():
+		return
+	var kd := _post_shock_kd.duplicate()
+	_post_shock_kd.clear()
+	apply_knockdown(int(kd["facing"]), float(kd["duration"]), float(kd["fall_duration"]), bool(kd["is_ko"]), kd["attack_id"])
 
 func apply_rift_hold(source_id: String, duration: float = RIFT_HOLD_SAFETY) -> void:
 	if down or duration <= 0.0:
@@ -234,8 +401,16 @@ func apply_frozen_damage_reaction(attacker_facing: int, level: int = 0, duration
 	_apply_frozen_tint()
 	return true
 
-func stagger(duration: float) -> void:
+func has_super_armor() -> bool:
+	return heavy_armor_windup and not down and not is_locked() and punch_time >= 0.0 and frame >= 1 and frame < IMPACT
+
+func flash_armor() -> void:
+	armor_flash_timer = 0.14
+
+func stagger(duration: float, breaks_armor: bool = false) -> void:
 	if down or (reaction != null and (reaction.is_grounded() or reaction.is_airborne())):
+		return
+	if is_shocked():
 		return
 	if is_frozen():
 		apply_frozen_damage_reaction(-1 if flip_h else 1, 0, clampf(duration, 0.18, 0.30))
@@ -243,7 +418,12 @@ func stagger(duration: float) -> void:
 	if is_rift_held():
 		apply_rift_damage_reaction(-1 if flip_h else 1, 0, clampf(duration, 0.18, 0.30))
 		return
+	if not breaks_armor and has_super_armor():
+		flash_armor()
+		return
 	punch_time = -1.0
+	using_kick = false
+	_lunge_applied = false
 	stunned = duration
 	stunned_total = maxf(duration, 0.001)
 	modulate = base_tint
@@ -251,12 +431,19 @@ func stagger(duration: float) -> void:
 
 # --- Reusable Reaction Template Methods ---
 
-func apply_lean(level: int, attacker_facing: int, duration: float = 0.34, attack_id: Variant = null) -> bool:
+func apply_lean(level: int, attacker_facing: int, duration: float = 0.34, attack_id: Variant = null, breaks_armor: bool = false) -> bool:
 	if down or reaction == null:
+		return false
+	if not breaks_armor and has_super_armor():
+		flash_armor()
+		reaction.mark_attack_applied(attack_id)
 		return false
 	if not reaction.start_lean(level, attacker_facing, duration, attack_id):
 		return false
+	_sync_archetype_material()
 	punch_time = -1.0
+	using_kick = false
+	_lunge_applied = false
 	stunned = reaction.lean_timer
 	stunned_total = maxf(stunned, 0.001)
 	if is_frozen():
@@ -270,6 +457,7 @@ func apply_launch(attacker_facing: int, is_ko: bool = false, attack_id: Variant 
 		return false
 	if not reaction.start_launch(attacker_facing, is_ko, attack_id):
 		return false
+	_sync_archetype_material()
 	punch_time = -1.0
 	stunned = 0.0
 	if is_ko:
@@ -281,6 +469,7 @@ func apply_knockdown(attacker_facing: int, duration: float = 0.78, fall_duration
 		return false
 	if not reaction.start_knockdown(attacker_facing, duration, fall_duration, is_ko, attack_id):
 		return false
+	_sync_archetype_material()
 	punch_time = -1.0
 	stunned = 0.0
 	if is_ko:
@@ -292,6 +481,7 @@ func apply_stomp(attacker_facing: int, is_ko: bool = false, attack_id: Variant =
 		return false
 	if not reaction.start_stomp(attacker_facing, is_ko, attack_id):
 		return false
+	_sync_archetype_material()
 	punch_time = -1.0
 	stunned = 0.0
 	if is_ko:
@@ -305,8 +495,10 @@ func knock_down(duration: float = KNOCKDOWN_TIME, fall_duration: float = 0.0, at
 	punch_time = -1.0
 	stunned = 0.0
 	reaction.start_knockdown(face, duration, fall_duration, false, null)
+	_sync_archetype_material()
 
 func begin_knockdown(lying: bool = false) -> void:
+	cancel_shock()
 	clear_all_freezes()
 	clear_all_rift_holds()
 	clear_all_legion_grabs()
@@ -327,8 +519,13 @@ func begin_knockdown(lying: bool = false) -> void:
 
 # Returns true when the knockdown/defeated reaction has finished and the sprite can be removed.
 func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = false) -> bool:
+	if is_shocked():
+		shock_fx.position = position
+		shock_fx._process(dt)
+		return false
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)
+		_sync_archetype_material()
 		return reaction.is_defeated_finished()
 	down_time += dt
 	var index := mini(floori(down_time / DOWN_FRAME), 3)
@@ -340,6 +537,7 @@ func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), cla
 func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = false) -> bool:
 	next_attack = maxf(0.0, next_attack - dt)
 	freeze_damage_flash = maxf(0.0, freeze_damage_flash - dt)
+	armor_flash_timer = maxf(0.0, armor_flash_timer - dt)
 	if not freeze_sources.is_empty():
 		for src_id in freeze_sources.keys():
 			var rem: float = float(freeze_sources[src_id]) - dt
@@ -359,6 +557,11 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 				rift_hold_sources.erase(src_id)
 			else:
 				rift_hold_sources[src_id] = rem_h
+	if is_shocked():
+		punch_time = -1.0
+		shock_fx.position = position
+		shock_fx._process(dt)
+		return false
 	if is_frozen():
 		punch_time = -1.0
 		if reaction != null and reaction.is_active():
@@ -394,6 +597,7 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 		return false
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)
+		_sync_archetype_material()
 		if reaction.is_leaning():
 			stunned = reaction.lean_timer
 		else:
@@ -412,25 +616,68 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 	if punch_time >= 0.0:
 		var previous := frame
 		punch_time += dt
-		frame = mini(floori(punch_time / PUNCH_FRAME), 7)
+		var active_sheet: Texture2D = kick_sheet if (using_kick and kick_sheet != null) else punch_sheet
+		if texture != active_sheet:
+			texture = active_sheet
+			hframes = 4
+			vframes = 2
+			offset = Vector2(0, -50)
+			_sync_archetype_material()
+		frame = mini(floori(punch_time / punch_frame_time), 7)
+		if using_kick and not _lunge_applied and frame >= 3:
+			_lunge_applied = true
+			var lunge_dir := 1.0 if flip_h else -1.0
+			position.x += lunge_dir * kick_lunge
+			if clamp_x:
+				position.x = clampf(position.x, wall_bounds.x, wall_bounds.y)
+			gap = player - position
+		if heavy_windup_flash and frame >= 1 and frame < IMPACT:
+			if armor_flash_timer > 0.0:
+				modulate = Color(1.45, 1.32, 0.95, base_tint.a)
+			else:
+				modulate = base_tint.lerp(Color("ffb830"), 0.45)
 		var contact := previous < IMPACT and frame >= IMPACT
-		if punch_time >= 8 * PUNCH_FRAME:
-			punch_time = -1.0
-			guard()
+		var active_reach := kick_reach if using_kick else attack_reach
 		var forward := gap.x if flip_h else -gap.x
-		return contact and forward >= 0 and forward < REACH and absf(gap.y) < DEPTH_TOLERANCE
+		var landed := contact and forward >= 0 and forward < active_reach and absf(gap.y) < DEPTH_TOLERANCE
+		if landed:
+			last_hit_push = kick_push_player if using_kick else punch_push_player
+			last_hit_shake = 0.0 if using_kick else punch_shake
+		if punch_time >= 8 * punch_frame_time:
+			punch_time = -1.0
+			using_kick = false
+			_lunge_applied = false
+			modulate = base_tint
+			guard()
+		return landed
 
 	flip_h = gap.x > 0
-	if absf(gap.x) < 58.0 and absf(gap.y) < DEPTH_TOLERANCE:
+	var effective_engage := maxf(engage_dist, kick_engage_dist) if kick_sheet != null else engage_dist
+	if absf(gap.x) < effective_engage and absf(gap.y) < DEPTH_TOLERANCE:
 		guard()
 		if next_attack <= 0.0:
-			next_attack = ATTACK_PERIOD
+			next_attack = attack_period
 			punch_time = 0.0
+			_lunge_applied = false
+			using_kick = (kick_sheet != null) and (absf(gap.x) >= 52.0 or (attack_counter % 2 == 1))
+			attack_counter += 1
 			# Preserve point-blank contact if the two bodies already overlap.
 			if absf(gap.x) < BODY_WIDTH:
-				punch_time = IMPACT * PUNCH_FRAME
+				using_kick = false
+				texture = punch_sheet
+				_sync_archetype_material()
+				punch_time = IMPACT * punch_frame_time
 				frame = IMPACT
+				last_hit_push = punch_push_player
+				last_hit_shake = punch_shake
 				return true
+			if using_kick and kick_sheet != null:
+				texture = kick_sheet
+				hframes = 4
+				vframes = 2
+				frame = 0
+				offset = Vector2(0, -50)
+				_sync_archetype_material()
 	else:
 		walk_to(goal, dt)
 	return false

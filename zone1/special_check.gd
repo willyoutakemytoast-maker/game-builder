@@ -95,5 +95,19 @@ func run() -> void:
 	for _i in 19:
 		game.fight(DT, false)
 	expect(game.enemies[0].get_meta("life") == 5 and game.bonk_charges == 3, "first throw does one damage without a charge")
+	# Verify enlarged BONK breath reaches +280 px forward across all 3 lanes and triggers shake.
+	game.reset_wave()
+	game.feet = Vector2(360, 384)
+	game.hero.flip_h = false
+	game.add_thug(360.0 + 280.0, 2, 6, true)
+	var mid_far: Sprite2D = game.enemies[0]
+	game.fight(DT, false, true)
+	for _i in 20:
+		game.fight(DT, false)
+	var mid_x_pre_hit: float = mid_far.position.x
+	game.fight(DT, false)
+	expect(mid_far.get_meta("life") == 4, "enlarged BONK breath hits +280 px across all 3 lanes")
+	expect(mid_far.position.x >= mid_x_pre_hit + 75.0, "enlarged BONK breath delivers heavier knockback")
+	expect(game.camera_shake_time > 0.0, "BONK breath impact triggers camera shake")
 	print("BONK_OK" if not failures else "BONK_FAIL")
 	quit(0 if not failures else 1)

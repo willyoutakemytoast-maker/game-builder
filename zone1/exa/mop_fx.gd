@@ -1,0 +1,560 @@
+extends Node
+# Exa • Crimson Mop Sweep visual & 3-lane movement controller.
+# Sequence:
+#   1. GEM_APPEAR  (0.00..0.45s): Faceted ruby-red gemstone spins & glows at the starting edge.
+#   2. MATERIALIZE (0.45..0.78s): Ruby flash materializes Exa (Pose 0 -> Pose 1) + rolling bucket.
+#   3. SWEEP       (0.78..3.28s): Exa sprints across all 3 lanes (0 -> 1 -> 2) pushing her mop,
+#                                 her soapy bucket rolls along her trail behind her, and
+#                                 purely-visual afterimages fade whenever she sprints/turns.
+#   4. EXIT        (3.28..3.78s): Exa poses (Pose 0), turns back into the red gemstone & vanishes.
+
+signal sweep_step(exa_pos: Vector2, sweep_dir: int)
+signal finished
+
+const ATLAS_TEX := preload("res://exa/poses.png")
+const LANE_YS := [384.0, 447.0, 510.0]
+
+const GEM_END := 0.45
+const MATERIALIZE_END := 0.78
+const LANE_SWEEP_DUR := 0.72
+const TURN_DUR := 0.17
+const SWEEP_END := MATERIALIZE_END + LANE_SWEEP_DUR * 3.0 + TURN_DUR * 2.0 # 3.28s
+const TOTAL_DURATION := SWEEP_END + 0.50 # 3.78s
+
+const BUCKET_TRAIL_DIST := 64.0
+const AFTERIMAGE_LIFE := 0.30
+
+var active := false
+var clock := 0.0
+var left_x := 44.0
+var right_x := 916.0
+var start_dir := 1
+
+var current_pos := Vector2.ZERO
+var current_dir := 1
+var current_frame := 0
+var bucket_pos := Vector2.ZERO
+var bucket_dir := 1
+var _depth_scale_fn: Callable = Callable()
+
+# Purely visual records (never participate in hit detection!)
+var afterimages: Array = []
+var _trail_points: Array = []
+var _soap_strips: Array = []
+var _bubbles: Array = []
+var _afterimage_accum := 0.0
+var _bubble_accum := 0.0
+var _last_dir := 1
+var _afterimage_spawned_count := 0
+var _turn_afterimages_count := 0
+
+var ground_node: Node2D = null
+var body_node: Node2D = null
+var bucket_sprite: Sprite2D = null
+var exa_sprite: Sprite2D = null
+
+
+class GroundDraw extends Node2D:
+	var owner_fx = null
+	func _draw() -> void:
+		if owner_fx != null:
+			owner_fx._draw_ground(self)
+
+
+class BodyDraw extends Node2D:
+	var owner_fx = null
+	func _draw() -> void:
+		if owner_fx != null:
+			owner_fx._draw_body_fx(self)
+
+
+func setup(actors_parent: Node2D, depth_fn: Callable = Callable()) -> void:
+	cleanup()
+	_depth_scale_fn = depth_fn
+
+	ground_node = GroundDraw.new()
+	ground_node.owner_fx = self
+	ground_node.z_index = -1
+	ground_node.visible = false
+	actors_parent.add_child(ground_node)
+
+	body_node = BodyDraw.new()
+	body_node.owner_fx = self
+	body_node.z_index = 4
+	body_node.visible = false
+	actors_parent.add_child(body_node)
+
+	# Rolling mop bucket (cell (1,2) = frame 5 of poses.png, feet/wheels at y=175 -> offset.y = -79)
+	bucket_sprite = Sprite2D.new()
+	bucket_sprite.texture = ATLAS_TEX
+	bucket_sprite.hframes = 3
+	bucket_sprite.vframes = 2
+	bucket_sprite.frame = 5
+	bucket_sprite.offset = Vector2(0.0, -79.0)
+	bucket_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body_node.add_child(bucket_sprite)
+
+	# Exa herself (frames 0..4 of poses.png, bottom locked at y=175 -> offset.y = -79)
+	exa_sprite = Sprite2D.new()
+	exa_sprite.texture = ATLAS_TEX
+	exa_sprite.hframes = 3
+	exa_sprite.vframes = 2
+	exa_sprite.frame = 0
+	exa_sprite.offset = Vector2(0.0, -79.0)
+	exa_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body_node.add_child(exa_sprite)
+
+
+func cleanup() -> void:
+	active = false
+	clock = 0.0
+	afterimages.clear()
+	_trail_points.clear()
+	_soap_strips.clear()
+	_bubbles.clear()
+	if is_instance_valid(ground_node):
+		ground_node.queue_free()
+	if is_instance_valid(body_node):
+		body_node.queue_free()
+	ground_node = null
+	body_node = null
+	bucket_sprite = null
+	exa_sprite = null
+
+
+func is_active() -> bool:
+	return active
+
+
+func is_sweeping() -> bool:
+	return active and clock >= MATERIALIZE_END and clock < SWEEP_END
+
+
+func get_phase() -> String:
+	if not active:
+		return "idle"
+	if clock < GEM_END:
+		return "gemstone"
+	if clock < MATERIALIZE_END:
+		return "materialize"
+	if clock < SWEEP_END:
+		return "sweep"
+	return "exit"
+
+
+func _depth_scale(y: float) -> float:
+	if _depth_scale_fn.is_valid():
+		return float(_depth_scale_fn.call(y))
+	var t := clampf(inverse_lerp(373.0, 520.0, y), 0.0, 1.0)
+	return lerpf(0.68, 0.86, t)
+
+
+func start(cam_left: float, dir: int) -> bool:
+	if active or ground_node == null or body_node == null or exa_sprite == null:
+		return false
+	active = true
+	clock = 0.0
+	left_x = cam_left + 44.0
+	right_x = cam_left + 916.0
+	start_dir = -1 if dir < 0 else 1
+	current_dir = start_dir
+	_last_dir = start_dir
+	current_frame = 0
+	var start_x := left_x if start_dir > 0 else right_x
+	current_pos = Vector2(start_x, float(LANE_YS[0]))
+	bucket_pos = current_pos - Vector2(float(start_dir) * BUCKET_TRAIL_DIST, 0.0)
+	bucket_dir = start_dir
+
+	afterimages.clear()
+	_trail_points = [bucket_pos, current_pos]
+	_soap_strips.clear()
+	_bubbles.clear()
+	_afterimage_accum = 0.0
+	_bubble_accum = 0.0
+	_afterimage_spawned_count = 0
+	_turn_afterimages_count = 0
+
+	ground_node.position = Vector2.ZERO
+	body_node.position = Vector2.ZERO
+	ground_node.visible = true
+	body_node.visible = true
+	_sync_visuals(0.0)
+	return true
+
+
+func cancel() -> void:
+	active = false
+	clock = 0.0
+	afterimages.clear()
+	_trail_points.clear()
+	_soap_strips.clear()
+	_bubbles.clear()
+	if is_instance_valid(ground_node):
+		ground_node.visible = false
+	if is_instance_valid(body_node):
+		body_node.visible = false
+
+
+func _spawn_afterimage(pos: Vector2, dir: int, pose_frame: int, initial_alpha: float = 0.62, is_turn: bool = false) -> void:
+	afterimages.append({
+		"pos": pos,
+		"dir": dir,
+		"frame": pose_frame,
+		"age": 0.0,
+		"life": AFTERIMAGE_LIFE + (0.10 if is_turn else 0.0),
+		"alpha": initial_alpha,
+		"scale": _depth_scale(pos.y) * 0.96,
+	})
+	_afterimage_spawned_count += 1
+	if is_turn:
+		_turn_afterimages_count += 1
+
+
+func _update_bucket_follow() -> void:
+	if _trail_points.is_empty() or _trail_points[_trail_points.size() - 1].distance_to(current_pos) >= 3.0:
+		_trail_points.append(current_pos)
+		if _trail_points.size() > 260:
+			_trail_points.remove_at(0)
+
+	# Walk backward along Exa's exact path trail by BUCKET_TRAIL_DIST so the bucket
+	# faithfully follows behind her across every lane and turn!
+	var rem := BUCKET_TRAIL_DIST
+	var idx := _trail_points.size() - 1
+	while idx > 0:
+		var a: Vector2 = _trail_points[idx]
+		var b: Vector2 = _trail_points[idx - 1]
+		var seg := a.distance_to(b)
+		if seg >= rem and seg > 0.0001:
+			var t := rem / seg
+			bucket_pos = a.lerp(b, t)
+			var dx := a.x - b.x
+			if absf(dx) > 0.5:
+				bucket_dir = 1 if dx > 0.0 else -1
+			return
+		rem -= seg
+		idx -= 1
+	bucket_pos = _trail_points[0]
+
+
+func step(dt: float) -> void:
+	if not active:
+		return
+	var step_dt := maxf(0.0, dt)
+	clock += step_dt
+
+	# Age and expire purely visual afterimages
+	var live_ghosts: Array = []
+	for g in afterimages:
+		var age: float = float(g["age"]) + step_dt
+		if age < float(g["life"]):
+			g["age"] = age
+			live_ghosts.append(g)
+	afterimages = live_ghosts
+
+	# Age and expire soapy bubbles & wet floor strips
+	var live_bubbles: Array = []
+	for b in _bubbles:
+		var age: float = float(b["age"]) + step_dt
+		if age < float(b["life"]):
+			b["age"] = age
+			b["pos"] = Vector2(b["pos"]) + Vector2(b["vel"]) * step_dt
+			live_bubbles.append(b)
+	_bubbles = live_bubbles
+
+	var live_strips: Array = []
+	for st in _soap_strips:
+		var age: float = float(st["age"]) + step_dt
+		if age < 0.85:
+			st["age"] = age
+			live_strips.append(st)
+	_soap_strips = live_strips
+
+	if clock >= TOTAL_DURATION:
+		cancel()
+		finished.emit()
+		return
+
+	_sync_visuals(step_dt)
+
+	if is_sweeping():
+		sweep_step.emit(current_pos, current_dir)
+
+
+func _eval_sweep_state(st: float) -> Dictionary:
+	# Segments:
+	#   0: Lane 0 straight [0 .. LANE_SWEEP_DUR]
+	#   1: Turn 0->1       [LANE_SWEEP_DUR .. LANE_SWEEP_DUR + TURN_DUR]
+	#   2: Lane 1 straight
+	#   3: Turn 1->2
+	#   4: Lane 2 straight
+	var t0_end := LANE_SWEEP_DUR
+	var turn0_end := t0_end + TURN_DUR
+	var t1_end := turn0_end + LANE_SWEEP_DUR
+	var turn1_end := t1_end + TURN_DUR
+
+	var d0 := start_dir
+	var d1 := -start_dir
+	var d2 := start_dir
+	var x0_start := left_x if d0 > 0 else right_x
+	var x0_end := right_x if d0 > 0 else left_x
+
+	if st < t0_end:
+		var u := clampf(st / LANE_SWEEP_DUR, 0.0, 1.0)
+		return {"pos": Vector2(lerpf(x0_start, x0_end, u), float(LANE_YS[0])), "dir": d0, "turning": false}
+	elif st < turn0_end:
+		var u := clampf((st - t0_end) / TURN_DUR, 0.0, 1.0)
+		var arc_x := x0_end + float(d0) * sin(u * PI) * 26.0
+		var y := lerpf(float(LANE_YS[0]), float(LANE_YS[1]), u)
+		return {"pos": Vector2(arc_x, y), "dir": d0 if u < 0.45 else d1, "turning": true}
+	elif st < t1_end:
+		var u := clampf((st - turn0_end) / LANE_SWEEP_DUR, 0.0, 1.0)
+		return {"pos": Vector2(lerpf(x0_end, x0_start, u), float(LANE_YS[1])), "dir": d1, "turning": false}
+	elif st < turn1_end:
+		var u := clampf((st - t1_end) / TURN_DUR, 0.0, 1.0)
+		var arc_x := x0_start + float(d1) * sin(u * PI) * 26.0
+		var y := lerpf(float(LANE_YS[1]), float(LANE_YS[2]), u)
+		return {"pos": Vector2(arc_x, y), "dir": d1 if u < 0.45 else d2, "turning": true}
+	else:
+		var u := clampf((st - turn1_end) / LANE_SWEEP_DUR, 0.0, 1.0)
+		return {"pos": Vector2(lerpf(x0_start, x0_end, u), float(LANE_YS[2])), "dir": d2, "turning": false}
+
+
+func _sync_visuals(dt: float) -> void:
+	if exa_sprite == null or bucket_sprite == null:
+		return
+
+	var show_exa := false
+	var show_bucket := false
+	var alpha := 1.0
+	var tint := Color.WHITE
+	var scale_mult := 1.0
+	var prev_pos := current_pos
+
+	if clock < GEM_END:
+		show_exa = false
+		show_bucket = false
+		var sx := left_x if start_dir > 0 else right_x
+		current_pos = Vector2(sx, float(LANE_YS[0]))
+		current_dir = start_dir
+		current_frame = 0
+	elif clock < MATERIALIZE_END:
+		var t := clampf((clock - GEM_END) / (MATERIALIZE_END - GEM_END), 0.0, 1.0)
+		show_exa = true
+		show_bucket = t > 0.25
+		current_frame = 0 if t < 0.62 else 1
+		alpha = clampf(t * 1.8, 0.0, 1.0)
+		scale_mult = lerpf(0.82, 1.0, minf(1.0, t * 1.6))
+		tint = Color(1.35, 0.72, 0.88, 1.0).lerp(Color.WHITE, minf(1.0, t * 1.4))
+		var sx := left_x if start_dir > 0 else right_x
+		current_pos = Vector2(sx, float(LANE_YS[0]))
+		current_dir = start_dir
+		bucket_pos = current_pos - Vector2(float(start_dir) * BUCKET_TRAIL_DIST, 0.0)
+		bucket_dir = start_dir
+	elif clock < SWEEP_END:
+		var st := clock - MATERIALIZE_END
+		var state := _eval_sweep_state(st)
+		current_pos = state["pos"]
+		current_dir = int(state["dir"])
+		var turning: bool = bool(state["turning"])
+		show_exa = true
+		show_bucket = true
+		# Crisp 3-frame mop sprint cycle (frames 2, 3, 4); lean grip (frame 1) on sharp turns
+		current_frame = 1 if turning else (2 + (int(st * 15.0) % 3))
+
+		# Burst of fading afterimages whenever she changes direction (purely visual!)
+		if current_dir != _last_dir:
+			_spawn_afterimage(prev_pos, _last_dir, current_frame, 0.78, true)
+			_spawn_afterimage(prev_pos.lerp(current_pos, 0.5), _last_dir, 2, 0.58, true)
+			_last_dir = current_dir
+
+		_afterimage_accum += dt
+		var interval := 0.042 if turning else 0.072
+		if _afterimage_accum >= interval:
+			_afterimage_accum = 0.0
+			_spawn_afterimage(current_pos, current_dir, current_frame, 0.60 if turning else 0.42, turning)
+
+		_update_bucket_follow()
+
+		# Wet soapy mop floor strip + floating turquoise bubbles
+		if prev_pos.distance_to(current_pos) > 2.0:
+			_soap_strips.append({"a": prev_pos, "b": current_pos, "age": 0.0})
+		_bubble_accum += dt
+		if _bubble_accum >= 0.045:
+			_bubble_accum = 0.0
+			var mop_tip := current_pos + Vector2(float(current_dir) * 44.0, -4.0)
+			var ang := fmod(clock * 19.7, TAU)
+			_bubbles.append({
+				"pos": mop_tip + Vector2(cos(ang) * 10.0, sin(ang) * 4.0),
+				"vel": Vector2(-float(current_dir) * 28.0 + cos(ang) * 18.0, -42.0 - absf(sin(ang)) * 22.0),
+				"r": 2.5 + fmod(clock * 7.3, 3.2),
+				"age": 0.0,
+				"life": 0.48,
+			})
+			# Bucket soap bubble too
+			_bubbles.append({
+				"pos": bucket_pos + Vector2(0.0, -28.0),
+				"vel": Vector2(sin(ang) * 14.0, -34.0),
+				"r": 2.2 + fmod(clock * 5.1, 2.5),
+				"age": 0.0,
+				"life": 0.42,
+			})
+	else:
+		var t := clampf((clock - SWEEP_END) / (TOTAL_DURATION - SWEEP_END), 0.0, 1.0)
+		show_exa = t < 0.72
+		show_bucket = t < 0.65
+		current_frame = 0
+		alpha = clampf(1.0 - maxf(0.0, (t - 0.25) / 0.47), 0.0, 1.0)
+		scale_mult = lerpf(1.0, 0.76, t)
+		tint = Color.WHITE.lerp(Color(1.35, 0.45, 0.68, 1.0), t)
+
+	var exa_sc := _depth_scale(current_pos.y) * 0.96 * scale_mult
+	exa_sprite.visible = show_exa
+	exa_sprite.frame = current_frame
+	exa_sprite.flip_h = current_dir < 0
+	exa_sprite.position = current_pos
+	exa_sprite.scale = Vector2(exa_sc, exa_sc)
+	exa_sprite.modulate = Color(tint.r, tint.g, tint.b, alpha)
+
+	var b_sc := _depth_scale(bucket_pos.y) * 0.96 * scale_mult
+	var wobble := sin(clock * 22.0) * 1.5 if is_sweeping() else 0.0
+	bucket_sprite.visible = show_bucket
+	bucket_sprite.frame = 5
+	bucket_sprite.flip_h = bucket_dir < 0
+	bucket_sprite.position = bucket_pos + Vector2(0.0, -absf(wobble))
+	bucket_sprite.scale = Vector2(b_sc, b_sc)
+	bucket_sprite.modulate = Color(tint.r, tint.g, tint.b, alpha)
+
+	if is_instance_valid(ground_node):
+		ground_node.queue_redraw()
+	if is_instance_valid(body_node):
+		body_node.queue_redraw()
+
+
+func _ellipse_points(c: Vector2, rx: float, ry: float, segments: int = 28) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in segments:
+		var a := TAU * float(i) / float(segments)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+
+func _draw_ruby_gemstone(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, spin: float) -> void:
+	if alpha <= 0.02 or radius <= 1.0:
+		return
+	# Outer ruby aura glow
+	canvas.draw_circle(center, radius * 1.9, Color(0.95, 0.10, 0.28, 0.24 * alpha))
+	canvas.draw_circle(center, radius * 1.25, Color(1.0, 0.24, 0.42, 0.42 * alpha))
+
+	# Faceted diamond/ruby silhouette (4 unique vertices, width pulsing with spin)
+	var w := radius * lerpf(0.58, 0.92, 0.5 + 0.5 * cos(spin))
+	var h := radius * 1.38
+	var gem := PackedVector2Array([
+		center + Vector2(0.0, -h),
+		center + Vector2(w, 0.0),
+		center + Vector2(0.0, h),
+		center + Vector2(-w, 0.0),
+	])
+	canvas.draw_colored_polygon(gem, Color(0.86, 0.08, 0.24, 0.96 * alpha))
+	# Upper bright specular facet
+	var facet_top := PackedVector2Array([
+		center + Vector2(0.0, -h),
+		center + Vector2(w * 0.55, -h * 0.12),
+		center + Vector2(0.0, -h * 0.22),
+		center + Vector2(-w * 0.55, -h * 0.12),
+	])
+	canvas.draw_colored_polygon(facet_top, Color(1.0, 0.62, 0.72, 0.92 * alpha))
+	# Crisp white-gold outline & 4-point star glint
+	var outline := PackedVector2Array(gem)
+	outline.append(gem[0])
+	canvas.draw_polyline(outline, Color(1.0, 0.86, 0.72, 0.95 * alpha), 2.0, true)
+	var glint := radius * 1.55
+	canvas.draw_line(center + Vector2(-glint, 0.0), center + Vector2(glint, 0.0), Color(1.0, 0.92, 0.82, 0.75 * alpha), 1.6, true)
+	canvas.draw_line(center + Vector2(0.0, -glint * 1.2), center + Vector2(0.0, glint * 1.2), Color(1.0, 0.92, 0.82, 0.75 * alpha), 1.6, true)
+
+
+func _draw_ground(canvas: CanvasItem) -> void:
+	if not active:
+		return
+
+	# Wet glistening soapy mop trail on the street
+	for st in _soap_strips:
+		var fade := clampf(1.0 - float(st["age"]) / 0.85, 0.0, 1.0)
+		var a: Vector2 = st["a"]
+		var b: Vector2 = st["b"]
+		canvas.draw_line(a, b, Color(0.55, 0.94, 0.98, 0.34 * fade), 24.0, true)
+		canvas.draw_line(a, b, Color(0.88, 0.99, 1.0, 0.42 * fade), 8.0, true)
+
+	# Crimson gemstone summon ring during gem appear / materialize / exit
+	if clock < MATERIALIZE_END:
+		var a := clampf(clock / 0.20, 0.0, 1.0) * clampf(1.0 - maxf(0.0, (clock - GEM_END) / (MATERIALIZE_END - GEM_END)), 0.0, 1.0)
+		var pts := _ellipse_points(current_pos, 46.0, 14.0, 28)
+		canvas.draw_colored_polygon(pts, Color(0.85, 0.06, 0.24, 0.30 * a))
+		var closed := PackedVector2Array(pts)
+		closed.append(pts[0])
+		canvas.draw_polyline(closed, Color(1.0, 0.28, 0.46, 0.92 * a), 2.4, true)
+	elif clock >= SWEEP_END:
+		var t := (clock - SWEEP_END) / (TOTAL_DURATION - SWEEP_END)
+		var a := sin(t * PI)
+		var pts := _ellipse_points(current_pos, 42.0 * (1.0 - 0.5 * t), 13.0 * (1.0 - 0.5 * t), 24)
+		canvas.draw_colored_polygon(pts, Color(0.85, 0.06, 0.24, 0.26 * a))
+
+
+func _draw_body_fx(canvas: CanvasItem) -> void:
+	if not active:
+		return
+
+	# 1. Purely visual fading afterimages (drawn strictly behind live Exa & bucket, zero hitboxes!)
+	for g in afterimages:
+		var age: float = float(g["age"])
+		var life: float = float(g["life"])
+		var fade := clampf(1.0 - age / life, 0.0, 1.0)
+		var alpha := float(g["alpha"]) * fade * fade
+		if alpha <= 0.01:
+			continue
+		var pos: Vector2 = g["pos"]
+		var dir: int = int(g["dir"])
+		var fr: int = int(g["frame"])
+		var sc: float = float(g["scale"])
+		var col := fr % 3
+		var row := fr / 3
+		var src_rect := Rect2(float(col) * 192.0, float(row) * 192.0, 192.0, 192.0)
+		var w := 192.0 * sc
+		var h := 192.0 * sc
+		# Bottom anchor y=175 inside 192x192 cell -> top-left relative to feet is (-w*0.5, -175*sc)
+		var dst_rect := Rect2(pos.x - w * 0.5, pos.y - 175.0 * sc, w, h)
+		if dir < 0:
+			dst_rect = Rect2(pos.x + w * 0.5, pos.y - 175.0 * sc, -w, h)
+		canvas.draw_texture_rect_region(ATLAS_TEX, dst_rect, src_rect, Color(1.0, 0.36, 0.62, alpha))
+
+	# 2. Floating turquoise soap bubbles
+	for b in _bubbles:
+		var fade := clampf(1.0 - float(b["age"]) / float(b["life"]), 0.0, 1.0)
+		var p: Vector2 = b["pos"]
+		var r: float = float(b["r"])
+		canvas.draw_circle(p, r, Color(0.68, 0.96, 1.0, 0.45 * fade))
+		canvas.draw_arc(p, r, 0.0, TAU, 12, Color(0.95, 1.0, 1.0, 0.85 * fade), 1.2, true)
+
+	# 3. Red Gemstone appearing before Exa materializes (and flashing on exit)
+	if clock < GEM_END:
+		var t := clampf(clock / GEM_END, 0.0, 1.0)
+		var gem_center := current_pos + Vector2(0.0, lerpf(-96.0, -56.0, minf(1.0, t * 1.4)) + sin(clock * 12.0) * 3.0)
+		var rad := lerpf(6.0, 18.0, minf(1.0, t * 1.6))
+		if t > 0.82:
+			var flash_u := (t - 0.82) / 0.18
+			rad *= (1.0 + 0.45 * flash_u)
+			canvas.draw_circle(gem_center, lerpf(16.0, 62.0, flash_u), Color(1.0, 0.55, 0.72, 0.55 * (1.0 - flash_u * 0.3)))
+		_draw_ruby_gemstone(canvas, gem_center, rad, clampf(t * 2.5, 0.0, 1.0), clock * 7.5)
+	elif clock < MATERIALIZE_END:
+		var mt := clampf((clock - GEM_END) / (MATERIALIZE_END - GEM_END), 0.0, 1.0)
+		if mt < 0.45:
+			var gem_center := current_pos + Vector2(0.0, -56.0)
+			var fa := 1.0 - mt / 0.45
+			canvas.draw_circle(gem_center, lerpf(42.0, 82.0, mt / 0.45), Color(1.0, 0.75, 0.86, 0.55 * fa))
+			_draw_ruby_gemstone(canvas, gem_center, lerpf(22.0, 6.0, mt / 0.45), fa, clock * 10.0)
+	elif clock >= SWEEP_END:
+		var et := clampf((clock - SWEEP_END) / (TOTAL_DURATION - SWEEP_END), 0.0, 1.0)
+		if et >= 0.35:
+			var u := (et - 0.35) / 0.65
+			var gem_center := current_pos + Vector2(0.0, lerpf(-56.0, -88.0, u))
+			var alpha := sin(u * PI)
+			_draw_ruby_gemstone(canvas, gem_center, lerpf(16.0, 4.0, u), alpha, clock * 8.5)

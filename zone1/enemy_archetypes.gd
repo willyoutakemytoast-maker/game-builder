@@ -1,0 +1,213 @@
+class_name EnemyArchetypes
+extends RefCounted
+# Reusable multi-zone registry for core street enemy archetypes:
+#   - "speed":    Cyan-mohawk rushdown flanker (fast 1.5x sprint, 2 HP, quick jab, light launch)
+#   - "standard": Orange-mohawk balanced brawler (1.0x speed, 3 HP, classic Zone 1 baseline)
+#   - "heavy":    Red-bandana heavyweight bruiser (0.72x march, 6 HP, heavy +1 dmg haymaker, poise)
+#
+# Full 7-sheet reaction parity per archetype:
+#   res://enemies/<id>/walk.png       (448x208, 4x2, 112x104, offset (0,-50))
+#   res://enemies/<id>/punch.png      (448x208, 4x2, 112x104, offset (0,-50))
+#   res://enemies/<id>/hurt.png       (512x104, 4x1, 128x104, offset (0,-50))
+#   res://enemies/<id>/lean.png       (256x128, 2x1, 128x128, offset (0,-64))
+#   res://enemies/<id>/launch.png     (384x256, 3x2, 128x128, offset (0,-64))
+#   res://enemies/<id>/reactions.png  (640x128, 4x1, 160x128, offset (0,-54))
+#   res://enemies/<id>/rift_reach.png (384x288, 3x2, 128x144, offset (0,-72))
+#
+# Any sheet present on disk is loaded automatically; missing sheets cleanly fall back
+# to the Standard Thug 7-sheet set with the archetype's palette shader so all reactions
+# work identically in Zone 1 and every future zone.
+
+const STANDARD_ID := "standard"
+const SPEED_ID := "speed"
+const HEAVY_ID := "heavy"
+
+const ReactionProfileScript := preload("res://reactions/enemy_reaction_profile.gd")
+const PALETTE_SHADER := preload("res://enemies/enemy_palette.gdshader")
+
+const STD_WALK := preload("res://street/thug_walk.png")
+const STD_PUNCH := preload("res://street/thug_punch.png")
+const STD_HURT := preload("res://street/thug_hurt.png")
+const STD_LEAN := preload("res://reactions/Thug-Lean.png")
+const STD_LAUNCH := preload("res://reactions/Thug-Launch.png")
+const STD_REACTIONS := preload("res://reactions/Thug-Reactions.png")
+const STD_RIFT_REACH := preload("res://reactions/Thug-Rift-Reach.png")
+
+const SPECS := {
+	STANDARD_ID: {
+		"id": STANDARD_ID,
+		"display_name": "Standard Thug",
+		"base_hp": 3,
+		"walk_speed": 94.0,
+		"punch_frame": 0.075,
+		"attack_period": 0.90,
+		"reach": 66.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 1.0,
+		"visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": false,
+		"palette_mode": 0,
+		"launch_peak": 85.0,
+		"launch_distance": 104.0,
+		"launch_duration": 0.68,
+		"lean_duration": 0.30,
+		"shadow_radius": Vector2(28.0, 5.0),
+	},
+	SPEED_ID: {
+		"id": SPEED_ID,
+		"display_name": "Speed Thug",
+		"base_hp": 2,
+		"walk_speed": 156.0,
+		"punch_frame": 0.046,
+		"attack_period": 0.45,
+		"reach": 62.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 1.15,
+		"visual_scale": Vector2(0.92, 0.94),
+		"flank_aggression": true,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 78.0,
+		"kick_engage_dist": 74.0,
+		"kick_lunge": 14.0,
+		"kick_push_player": 28.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": false,
+		"palette_mode": 1,
+		"launch_peak": 96.0,
+		"launch_distance": 122.0,
+		"launch_duration": 0.72,
+		"lean_duration": 0.28,
+		"shadow_radius": Vector2(24.0, 4.5),
+	},
+	HEAVY_ID: {
+		"id": HEAVY_ID,
+		"display_name": "Heavy Thug",
+		"base_hp": 6,
+		"walk_speed": 82.0,
+		"punch_frame": 0.092,
+		"attack_period": 0.95,
+		"reach": 82.0,
+		"engage_dist": 74.0,
+		"damage_bonus": 1,
+		"knockback_mult": 0.50,
+		"visual_scale": Vector2(1.22, 1.18),
+		"flank_aggression": false,
+		"heavy_windup_flash": true,
+		"heavy_armor_windup": true,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 42.0,
+		"punch_shake": 0.14,
+		"is_tough": true,
+		"palette_mode": 2,
+		"launch_peak": 58.0,
+		"launch_distance": 60.0,
+		"launch_duration": 0.58,
+		"lean_duration": 0.22,
+		"shadow_radius": Vector2(36.0, 6.5),
+	},
+}
+
+const SHEET_KEYS := ["walk", "punch", "hurt", "lean", "launch", "reactions", "rift_reach"]
+
+
+static func ids() -> Array[String]:
+	return [SPEED_ID, STANDARD_ID, HEAVY_ID]
+
+
+static func normalize_id(archetype_id: String) -> String:
+	var key := archetype_id.strip_edges().to_lower()
+	return key if SPECS.has(key) else STANDARD_ID
+
+
+static func get_spec(archetype_id: String) -> Dictionary:
+	return SPECS[normalize_id(archetype_id)]
+
+
+static func _default_sheet(sheet_key: String) -> Texture2D:
+	match sheet_key:
+		"walk": return STD_WALK
+		"punch": return STD_PUNCH
+		"hurt": return STD_HURT
+		"lean": return STD_LEAN
+		"launch": return STD_LAUNCH
+		"reactions": return STD_REACTIONS
+		"rift_reach": return STD_RIFT_REACH
+	return STD_PUNCH
+
+
+static func load_sheets(archetype_id: String) -> Dictionary:
+	var id := normalize_id(archetype_id)
+	var out := {}
+	var custom_map := {}
+	var custom_textures := {}
+	var custom_count := 0
+	for key in SHEET_KEYS:
+		var custom_path := "res://enemies/%s/%s.png" % [id, key]
+		if id != STANDARD_ID and ResourceLoader.exists(custom_path):
+			var loaded: Texture2D = load(custom_path)
+			if loaded != null:
+				out[key] = loaded
+				custom_map[key] = true
+				custom_textures[loaded] = true
+				custom_count += 1
+				continue
+		out[key] = _default_sheet(key)
+		custom_map[key] = false
+	out["kick"] = null
+	custom_map["kick"] = false
+	var kick_path := "res://enemies/%s/kick.png" % id
+	if id != STANDARD_ID and ResourceLoader.exists(kick_path):
+		var kick_tex: Texture2D = load(kick_path)
+		if kick_tex != null:
+			out["kick"] = kick_tex
+			custom_map["kick"] = true
+			custom_textures[kick_tex] = true
+	out["custom_map"] = custom_map
+	out["custom_textures"] = custom_textures
+	out["uses_custom_sheets"] = (custom_count == SHEET_KEYS.size())
+	return out
+
+
+static func build_reaction_profile(archetype_id: String, sheets: Dictionary = {}) -> EnemyReactionProfile:
+	var id := normalize_id(archetype_id)
+	var spec: Dictionary = SPECS[id]
+	var tex_map := sheets if not sheets.is_empty() else load_sheets(id)
+	var p: EnemyReactionProfile = ReactionProfileScript.create_thug_default()
+	p.lean_texture = tex_map["lean"]
+	p.launch_texture = tex_map["launch"]
+	p.ground_texture = tex_map["reactions"]
+	p.fallback_hurt_texture = tex_map["hurt"]
+	p.launch_peak = float(spec["launch_peak"])
+	p.launch_distance = float(spec["launch_distance"])
+	p.launch_duration = float(spec["launch_duration"])
+	p.lean_default_duration = float(spec["lean_duration"])
+	p.recovery_pause = 0.06
+	p.shadow_radius = spec["shadow_radius"]
+	return p
+
+
+static func create_fallback_material(archetype_id: String) -> ShaderMaterial:
+	var spec: Dictionary = get_spec(archetype_id)
+	var mode: int = int(spec["palette_mode"])
+	if mode == 0:
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = PALETTE_SHADER
+	mat.set_shader_parameter("palette_mode", mode)
+	return mat

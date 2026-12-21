@@ -221,10 +221,11 @@ func get_strike_stagger(strike_number: int) -> float:
 
 func targets_in_reach(enemies: Array) -> Array[Node2D]:
 	var targets: Array[Node2D] = []
+	var ref_node: Node2D = get_parent() as Node2D if get_parent() is Node2D else self
 	for enemy in enemies:
 		if not is_instance_valid(enemy) or not enemy is Node2D:
 			continue
-		var delta_pos := to_local(enemy.global_position)
+		var delta_pos := ref_node.to_local(enemy.global_position)
 		var forward := delta_pos.x * (-1.0 if flip_h else 1.0)
 		if forward >= 0.0 and forward <= whip_reach and absf(delta_pos.y) <= lane_tolerance:
 			if not targets.has(enemy):

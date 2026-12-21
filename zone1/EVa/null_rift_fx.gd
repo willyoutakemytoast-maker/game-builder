@@ -250,7 +250,7 @@ func begin_fall(target: Node) -> bool:
 	if target is Sprite2D:
 		(target as Sprite2D).visible = false
 	var spr := Sprite2D.new()
-	spr.texture = REACH_TEXTURE
+	spr.texture = target.get_rift_reach_texture() if target.has_method("get_rift_reach_texture") else REACH_TEXTURE
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.centered = false
 	spr.region_enabled = true
@@ -259,9 +259,13 @@ func begin_fall(target: Node) -> bool:
 	var anchor: Vector2 = s.anchor
 	spr.position = anchor.round()
 	var sc := get_depth_scale(anchor.y)
-	spr.scale = Vector2(sc, sc)
+	var vsc: Vector2 = target.visual_scale if "visual_scale" in target else Vector2.ONE
+	spr.scale = Vector2(sc, sc) * vsc
 	if target is CanvasItem:
 		spr.modulate = Color.WHITE
+		var custom_reach: bool = target.has_method("has_custom_sheet") and target.has_custom_sheet("rift_reach")
+		if not custom_reach and (target as CanvasItem).material != null:
+			spr.material = (target as CanvasItem).material
 	_sink_root.add_child(spr)
 	_sink_sprites[target.get_instance_id()] = spr
 	_update_sinks()
