@@ -20,6 +20,12 @@ var _bonk_rain_cast_damage: Dictionary = {}
 # cast_id -> {enemy instance id: true}; each enemy is hit once per rain.
 var _bonk_rain_cast_hit: Dictionary = {}
 var comet_sprite := preload("res://Comet/comet.gd").new()
+const CometBeastFx := preload("res://Comet/beast_fx.gd")
+var comet_beast = CometBeastFx.new()
+var coop_comet_beasts: Dictionary = {}
+var _comet_beast_cast_counter := 0
+var _comet_beast_boss_damage: Dictionary = {}
+var _comet_beast_shockwave_hits: Dictionary = {}
 const HolyLightFx := preload("res://Bowman/holy_light_fx.gd")
 const HOLY_LIGHT_TICK_DAMAGE := 1
 const HOLY_LIGHT_FREEZE_DURATION := 2.0
@@ -39,7 +45,6 @@ var coop_null_rifts: Dictionary = {}
 var _null_rift_cast_counter := 0
 # Enemies consumed by any Null Rift: instance id -> {enemy, ctrl, credited}.
 var _rift_sinking: Dictionary = {}
-var _null_rift_credited: Dictionary = {}
 var kyubi_sprite := preload("res://Kyubi/kyubi.gd").new()
 const KyubiLegionFx := preload("res://Kyubi/legion_fx.gd")
 var kyubi_legion = KyubiLegionFx.new()
@@ -47,54 +52,132 @@ var coop_kyubi_legions: Dictionary = {}
 var _kyubi_legion_cast_counter := 0
 var kyubi_struck := {}
 var daggers: Array[Dictionary] = []
+const IdleAnimFx := preload("res://idle_anim_fx.gd")
+var idle_anim = IdleAnimFx.new()
 var actor := Node2D.new()
 var character_id: String = Characters.ENTER2CREDITS_ID
 var player_inputs: Array = [PlayerInput.create_default(0, false)]
 var toss := preload("res://coin/toss.gd").new()
 var support := preload("res://rosa/support.gd").new()
+var lilreaper := preload("res://lilreaper/support.gd").new()
+var raelin := preload("res://raelin/support.gd").new()
+var rayn := preload("res://rayn/support.gd").new()
+var exa := preload("res://exa/support.gd").new()
+var shyver := preload("res://shyver/support.gd").new()
+var cora := preload("res://cora/support.gd").new()
+var saber := preload("res://saber/support.gd").new()
+var jc := preload("res://jc/support.gd").new()
+var jes := preload("res://jes/support.gd").new()
+var nachtnova := preload("res://nachtnova/support.gd").new()
+var mango := preload("res://mango/support.gd").new()
+var bones := preload("res://bones/support.gd").new()
+var tulcavaryar := preload("res://tulcavaryar/support.gd").new()
+var sylas := preload("res://sylas/support.gd").new()
 var equipped_support: Node = null
 var _pending_support_action: Callable = Callable()
 var _pending_support_consume := false
+var player_shadow: Polygon2D = null
+var player_launch_time := 0.0
+const PLAYER_LAUNCH_DURATION := 0.56
+const PLAYER_LAUNCH_SPEED := 215.0
+const PLAYER_LAUNCH_PEAK := 92.0
+var player_launch_dir := 1.0
+
+const Zone2StreetScript := preload("res://zone2/street.gd")
+const Zone2PropScript := preload("res://zone2/prop.gd")
+var current_zone := 1
+var zone2_street: Node2D = null
+var zone2_props: Array = []
+var zone1_waves: Array = []
+var _prop_hit_cd := 0.0
+
+# Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss ("IRON JAW").
+const ZONE2_WAVES := [
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 0, "standard"], [2, false, "right", 2, "speed"], [3, false, "left", 1, "standard"], [2, false, "bottom", 1, "speed"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 2, "standard"], [6, true, "right", 1, "heavy"], [2, false, "bottom", 0, "speed"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[2, false, "right", 0, "speed"], [2, false, "left", 1, "speed"], [6, true, "right", 2, "heavy"], [3, false, "bottom", 1, "standard"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[6, true, "right", 0, "heavy"], [2, false, "left", 2, "speed"], [6, true, "bottom", 1, "heavy"], [2, false, "right", 1, "speed"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[6, true, "right", 1, "heavy"], [2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
+	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[18, true, "right", 1, "heavy", "miniboss"], [2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]]},
+]
 
 # Six camera-locked waves along zone 1, four thugs each, no reinforcements.
 # camera is the locked left edge and moves 256 px per wave from 0 to 1280.
-# Each thug is [life, tough, entry, lane]: entry is "left", "right" or "bottom".
+# Each thug is [life, tough, entry, lane, archetype]: entry is "left", "right" or "bottom".
+# archetypes: "standard" (balanced), "speed" (fast flanker, 2 HP), "heavy" (tank bruiser, 6 HP).
 # lanes: 0 is back by the shops, 1 is the middle, 2 is the front by the curb.
 var waves := [
 	{"trigger": 360.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 0], [3, false, "left", 2], [3, false, "bottom", 1], [3, false, "right", 1]]},
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [3, false, "bottom", 1, "standard"], [3, false, "right", 1, "standard"]]},
 	{"trigger": 940.0, "camera": 256.0, "min_x": 310.0, "max_x": 1156.0,
-		"thugs": [[3, false, "right", 2], [3, false, "bottom", 0], [3, false, "left", 1], [3, false, "right", 0]]},
+		"thugs": [[3, false, "right", 2, "standard"], [2, false, "bottom", 0, "speed"], [3, false, "left", 1, "standard"], [2, false, "right", 0, "speed"]]},
 	{"trigger": 1196.0, "camera": 512.0, "min_x": 566.0, "max_x": 1412.0,
-		"thugs": [[3, false, "left", 0], [3, false, "right", 1], [3, false, "bottom", 2], [6, true, "right", 2]]},
+		"thugs": [[3, false, "left", 0, "standard"], [2, false, "right", 1, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
 	{"trigger": 1452.0, "camera": 768.0, "min_x": 822.0, "max_x": 1668.0,
-		"thugs": [[3, false, "right", 0], [6, true, "left", 1], [3, false, "bottom", 2], [3, false, "left", 2]]},
+		"thugs": [[3, false, "right", 0, "standard"], [6, true, "left", 1, "heavy"], [2, false, "bottom", 2, "speed"], [2, false, "left", 2, "speed"]]},
 	{"trigger": 1708.0, "camera": 1024.0, "min_x": 1078.0, "max_x": 1924.0,
-		"thugs": [[6, true, "right", 1], [3, false, "bottom", 0], [3, false, "left", 2], [6, true, "bottom", 1]]},
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "bottom", 0, "standard"], [2, false, "left", 2, "speed"], [6, true, "bottom", 1, "heavy"]]},
 	{"trigger": 1964.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2186.0,
-		"thugs": [[6, true, "left", 0], [3, false, "right", 2], [6, true, "bottom", 1], [3, false, "bottom", 2]]},
+		"thugs": [[6, true, "left", 0, "heavy"], [2, false, "right", 2, "speed"], [6, true, "bottom", 1, "heavy"], [3, false, "bottom", 2, "standard"]]},
 ]
 var wave_kills := 0
 var wave_index := 0
 var wave_active := false
+var player_engaged := false
+var camera_shake_time := 0.0
+var camera_shake_amp := 0.0
 
 func _ready() -> void:
+	zone1_waves = waves.duplicate(true)
+	zone2_street = Zone2StreetScript.new()
+	zone2_street.z_index = -10
+	zone2_street.visible = false
+	add_child(zone2_street)
 	silver.contact.connect(silver_hit)
 	add_child(support)
+	add_child(lilreaper)
+	add_child(raelin)
+	add_child(rayn)
+	add_child(exa)
+	add_child(shyver)
+	add_child(cora)
+	add_child(saber)
+	add_child(jc)
+	add_child(jes)
+	add_child(nachtnova)
+	add_child(mango)
+	add_child(bones)
+	add_child(tulcavaryar)
+	add_child(sylas)
+	actor.add_to_group(&"players")
 	$Actors.add_child(actor)
 	var shadow := Polygon2D.new()
 	for i in 24:
 		shadow.polygon = shadow.polygon + PackedVector2Array([Vector2.from_angle(TAU*i/24)*Vector2(38,6)])
 	shadow.color = Color(0.025,0.02,0.08,0.58)
 	actor.add_child(shadow)
+	player_shadow = shadow
 	# One centered cell contains the fighter, cord and disc, all mirrored together.
+	var vscales: Dictionary = IdleAnimFx.CHARACTER_VISUAL_SCALES
+	var hero_scaler := Node2D.new()
+	var credits_sc: float = float(vscales[Characters.ENTER2CREDITS_ID])
+	hero_scaler.scale = Vector2(credits_sc, credits_sc)
+	actor.add_child(hero_scaler)
 	hero.texture = THROW_SHEET
 	hero.hframes = 3
 	hero.vframes = 4
 	hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hero.position.y = -52
-	actor.add_child(hero)
+	hero_scaler.add_child(hero)
 	mags_sprite.visible = false
+	var mags_sc: float = float(vscales[Characters.MAGS_NOCTIS_ID])
+	mags_sprite.scale = Vector2(mags_sc, mags_sc)
 	actor.add_child(mags_sprite)
 	mags_sprite.sword_hit.connect(mags_hit)
 	mags_sprite.summon_apex.connect(_on_mags_summon_apex)
@@ -105,7 +188,14 @@ func _ready() -> void:
 	actor.add_child(comet_sprite)
 	comet_sprite.brawler_hit.connect(comet_hit)
 	comet_sprite.summon_apex.connect(_on_comet_summon_apex)
+	add_child(comet_beast)
+	comet_beast.setup(actor, comet_sprite, self, depth_scale)
+	comet_beast.beast_hit.connect(_on_comet_beast_hit)
+	comet_beast.shockwave_launched.connect(_on_comet_beast_shockwave_launched)
+	comet_beast.shockwave_hit.connect(_on_comet_beast_shockwave_hit)
 	bowman_sprite.visible = false
+	var bowman_sc: float = float(vscales[Characters.BOWMAN_ID])
+	bowman_sprite.scale = Vector2(bowman_sc, bowman_sc)
 	actor.add_child(bowman_sprite)
 	bowman_sprite.dagger_fire.connect(bowman_fire)
 	bowman_sprite.summon_apex.connect(_on_bowman_summon_apex)
@@ -115,6 +205,8 @@ func _ready() -> void:
 	bowman_holy_light.target_burn.connect(_on_bowman_holy_light_burn)
 	bowman_holy_light.target_released.connect(_on_bowman_holy_light_released)
 	eva_sprite.visible = false
+	var eva_sc: float = float(vscales[Characters.EVA_ID])
+	eva_sprite.scale = Vector2(eva_sc, eva_sc)
 	actor.add_child(eva_sprite)
 	eva_sprite.whip_hit.connect(eva_hit)
 	eva_sprite.summon_apex.connect(_on_eva_summon_apex)
@@ -122,6 +214,8 @@ func _ready() -> void:
 	eva_null_rift.setup(actor, eva_sprite, self, depth_scale)
 	_connect_null_rift(eva_null_rift, func() -> String: return "p1_null_rift")
 	kyubi_sprite.visible = false
+	var kyubi_sc: float = float(vscales[Characters.DARK_KYUBI_ID])
+	kyubi_sprite.scale = Vector2(kyubi_sc, kyubi_sc)
 	actor.add_child(kyubi_sprite)
 	kyubi_sprite.sweep_started.connect(func(_stage): kyubi_struck.clear())
 	kyubi_sprite.sweep_active.connect(kyubi_strike)
@@ -129,10 +223,12 @@ func _ready() -> void:
 	add_child(kyubi_legion)
 	kyubi_legion.setup(actor, kyubi_sprite, self, depth_scale)
 	_connect_kyubi_legion(kyubi_legion, func() -> String: return "p1_legion")
-	actor.add_child(toss)
+	hero_scaler.add_child(toss)
 	toss.apex.connect(_on_support_coin_apex)
+	add_child(idle_anim)
+	idle_anim.setup(actor, hero, mags_sprite, comet_sprite, bowman_sprite, eva_sprite, kyubi_sprite)
 	equip_support(support)
-	support_drop_pool = [support]
+	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas]
 	support_rng.randomize()
 	refresh()
 
@@ -152,6 +248,8 @@ func is_kyubi() -> bool:
 	return character_id == Characters.DARK_KYUBI_ID
 
 func current_move_speed() -> Vector2:
+	if is_comet() and is_comet_beast_active():
+		return PLAYER_SPEED * CometBeastFx.SPEED_MULT
 	if is_eva():
 		return eva_sprite.move_speed
 	if is_kyubi():
@@ -176,12 +274,45 @@ func select_character(next_id: String) -> bool:
 	if not Characters.is_registered(next_id):
 		return false
 	cancel_support_toss()
+	if is_instance_valid(support) and support.has_method("cancel"):
+		support.cancel()
+	if is_instance_valid(lilreaper):
+		lilreaper.cancel()
+	if is_instance_valid(raelin):
+		raelin.cancel()
+	if is_instance_valid(rayn):
+		rayn.cancel()
+	if is_instance_valid(exa):
+		exa.cancel()
+	if is_instance_valid(shyver):
+		shyver.cancel()
+	if is_instance_valid(cora):
+		cora.cancel()
+	if is_instance_valid(saber):
+		saber.cancel()
+	if is_instance_valid(jc):
+		jc.cancel()
+	if is_instance_valid(jes):
+		jes.cancel()
+	if is_instance_valid(nachtnova):
+		nachtnova.cancel()
+	if is_instance_valid(mango):
+		mango.cancel()
+	if is_instance_valid(bones):
+		bones.cancel()
+	if is_instance_valid(tulcavaryar):
+		tulcavaryar.cancel()
+	if is_instance_valid(sylas):
+		sylas.cancel()
 	silver.cancel()
 	clear_daggers()
 	mags_bonk_rain.cancel(false)
+	comet_beast.cancel(false)
 	bowman_holy_light.cancel(false)
 	eva_null_rift.cancel(false)
 	kyubi_legion.cancel(false)
+	if idle_anim != null:
+		idle_anim.cancel()
 	mags_sprite.reset_state()
 	comet_sprite.reset_state()
 	bowman_sprite.reset_state()
@@ -232,6 +363,85 @@ func cycle_character() -> String:
 func _exit_tree() -> void:
 	clear_daggers()
 	cancel_support_toss()
+	if is_instance_valid(support) and support.has_method("cancel"):
+		support.cancel()
+	if is_instance_valid(lilreaper):
+		lilreaper.cancel()
+	if is_instance_valid(raelin):
+		raelin.cancel()
+	if is_instance_valid(rayn):
+		rayn.cancel()
+	if is_instance_valid(exa):
+		exa.cancel()
+	if is_instance_valid(shyver):
+		shyver.cancel()
+	if is_instance_valid(cora):
+		cora.cancel()
+	if is_instance_valid(saber):
+		saber.cancel()
+	if is_instance_valid(jc):
+		jc.cancel()
+	if is_instance_valid(jes):
+		jes.cancel()
+	if is_instance_valid(nachtnova):
+		nachtnova.cancel()
+	if is_instance_valid(mango):
+		mango.cancel()
+	if is_instance_valid(bones):
+		bones.cancel()
+	if is_instance_valid(tulcavaryar):
+		tulcavaryar.cancel()
+	if is_instance_valid(sylas):
+		sylas.cancel()
+
+func is_reaper_combat_locked() -> bool:
+	return is_instance_valid(lilreaper) and lilreaper.is_combat_locked()
+
+func is_reaper_cinematic_protected() -> bool:
+	return is_instance_valid(lilreaper) and lilreaper.is_cinematic_protected()
+
+func is_support_summon_protected() -> bool:
+	if is_support_tossing():
+		return true
+	if is_reaper_cinematic_protected():
+		return true
+	if is_instance_valid(raelin) and raelin.is_active():
+		return true
+	if is_instance_valid(rayn) and rayn.is_active():
+		return true
+	if is_instance_valid(exa) and exa.is_active():
+		return true
+	if is_instance_valid(shyver) and shyver.is_active():
+		return true
+	if is_instance_valid(cora) and cora.is_active():
+		return true
+	if is_instance_valid(saber) and saber.is_active():
+		return true
+	if is_instance_valid(jc) and jc.is_active():
+		return true
+	if is_instance_valid(jes) and jes.is_active():
+		return true
+	if is_instance_valid(nachtnova) and nachtnova.is_active():
+		return true
+	if is_instance_valid(mango) and mango.is_active():
+		return true
+	if is_instance_valid(bones) and bones.is_active():
+		return true
+	if is_instance_valid(tulcavaryar) and tulcavaryar.is_active():
+		return true
+	if is_instance_valid(sylas) and sylas.is_active():
+		return true
+	if is_instance_valid(support) and float(support.cast) >= 0.0:
+		return true
+	return false
+
+func is_reaper_blackout_active() -> bool:
+	return is_instance_valid(lilreaper) and lilreaper.is_blackout_active()
+
+func cast_coop_lilreaper(origin: Vector2, facing: int, play_sound: Variant = null) -> bool:
+	if not is_instance_valid(lilreaper):
+		return false
+	return lilreaper.trigger_for_player(origin, facing, play_sound)
 
 func equip_support(next_support: Node) -> void:
 	cancel_support_toss()
@@ -265,7 +475,35 @@ func cancel_support_toss() -> void:
 	kyubi_sprite.cancel_summon()
 
 func activate_support(trigger_callback: Callable = Callable()) -> bool:
-	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_bowman_holy_light_active() or is_eva_null_rift_active() or is_kyubi_legion_active():
+	if is_support_tossing() or special_wind > 0.0 or is_mags_bonk_rain_active() or is_comet_beast_active() or is_bowman_holy_light_active() or is_eva_null_rift_active() or is_kyubi_legion_active():
+		return false
+	if is_instance_valid(lilreaper) and lilreaper.is_active():
+		return false
+	if is_instance_valid(raelin) and raelin.is_active():
+		return false
+	if is_instance_valid(rayn) and rayn.is_active():
+		return false
+	if is_instance_valid(exa) and exa.is_active():
+		return false
+	if is_instance_valid(shyver) and shyver.is_active():
+		return false
+	if is_instance_valid(cora) and cora.is_active():
+		return false
+	if is_instance_valid(saber) and saber.is_active():
+		return false
+	if is_instance_valid(jc) and jc.is_active():
+		return false
+	if is_instance_valid(jes) and jes.is_active():
+		return false
+	if is_instance_valid(nachtnova) and nachtnova.is_active():
+		return false
+	if is_instance_valid(mango) and mango.is_active():
+		return false
+	if is_instance_valid(bones) and bones.is_active():
+		return false
+	if is_instance_valid(tulcavaryar) and tulcavaryar.is_active():
+		return false
+	if is_instance_valid(sylas) and sylas.is_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -352,6 +590,12 @@ const STREET_MIN_X := 54.0
 const STREET_MAX_X := 2186.0
 const STREET_TOP_Y := 373.0
 const STREET_BOTTOM_Y := 520.0
+const ZONE2_STREET_MAX_X := 2506.0
+
+# Right edge of the walkable street for the current zone (Zone 2 is 2560 px wide).
+func street_max_x() -> float:
+	return ZONE2_STREET_MAX_X if current_zone == 2 else STREET_MAX_X
+
 var support_drop_pool: Array = []
 var support_drops: Array[Sprite2D] = []
 var support_rng := RandomNumberGenerator.new()
@@ -359,7 +603,7 @@ var support_rng := RandomNumberGenerator.new()
 func support_drop_bounds() -> Rect2:
 	# While a wave locks the camera the player cannot leave the wave's walls.
 	var min_x := STREET_MIN_X
-	var max_x := STREET_MAX_X
+	var max_x := street_max_x()
 	if wave_active and wave_index < waves.size():
 		min_x = maxf(min_x, waves[wave_index].min_x)
 		max_x = minf(max_x, waves[wave_index].max_x)
@@ -474,12 +718,15 @@ func refresh_support_hud() -> void:
 	if who == support or who == null:
 		support.portrait.texture = support.portrait_texture
 		support.portrait.visible = support.charges > 0
+		support.hint.modulate = Color("acff68")
 		return
 	var charged := support_has_charge(who)
 	support.portrait.visible = charged
 	if who != null and is_instance_valid(who) and "portrait" in who and who.portrait is Sprite2D and who.portrait.texture != null:
 		support.portrait.texture = who.portrait.texture
-	support.hint.text = "SUPPORT   •   E / RT" if charged else "SUPPORT   •   EMPTY"
+	support.hint.modulate = Color("c4d8ff") if who == lilreaper else (Color("ff8a7a") if who == raelin else (Color("8fd8ff") if who == rayn else (Color("ff9ac2") if who == exa else (Color("8ce8ff") if who == shyver else (Color("e476ff") if who == cora else (Color("ffa84e") if who == saber else (Color("ff665e") if who == jc else (Color("66f0e0") if who == jes else (Color("c284ff") if who == nachtnova else (Color("f4c45c") if who == mango else (Color("7eff8e") if who == bones else (Color("b0e46e") if who == tulcavaryar else (Color("88ffcf") if who == sylas else Color("acff68"))))))))))))))
+	var label_name := "LILREAPERJR" if who == lilreaper else ("RAELIN" if who == raelin else ("RAYN" if who == rayn else ("EXA" if who == exa else ("SHYVER" if who == shyver else ("CORA" if who == cora else ("SABER" if who == saber else ("J.C." if who == jc else ("JES" if who == jes else ("NACHTNOVA" if who == nachtnova else ("MANGO" if who == mango else ("BONES" if who == bones else ("TULCAVARYAR" if who == tulcavaryar else ("SYLAS" if who == sylas else "SUPPORT")))))))))))))
+	support.hint.text = "%s   •   E / RT" % label_name if charged else "SUPPORT   •   EMPTY"
 	var ready: bool = who != null and is_instance_valid(who) and who.has_method("can_activate") and who.can_activate()
 	support.hint.disabled = not ready or is_support_tossing()
 
@@ -497,6 +744,56 @@ func clear_support_drops() -> void:
 		if is_instance_valid(drop):
 			drop.queue_free()
 	support_drops.clear()
+
+# F2 Balance menu helper: 0 = NONE, 1..15 = ROSA..SYLAS
+func get_tuner_support_index() -> int:
+	if equipped_support == sylas and support_has_charge(sylas):
+		return 15
+	if equipped_support == tulcavaryar and support_has_charge(tulcavaryar):
+		return 14
+	if equipped_support == bones and support_has_charge(bones):
+		return 13
+	if equipped_support == mango and support_has_charge(mango):
+		return 12
+	if equipped_support == nachtnova and support_has_charge(nachtnova):
+		return 11
+	if equipped_support == jes and support_has_charge(jes):
+		return 10
+	if equipped_support == jc and support_has_charge(jc):
+		return 9
+	if equipped_support == saber and support_has_charge(saber):
+		return 8
+	if equipped_support == cora and support_has_charge(cora):
+		return 7
+	if equipped_support == shyver and support_has_charge(shyver):
+		return 6
+	if equipped_support == exa and support_has_charge(exa):
+		return 5
+	if equipped_support == rayn and support_has_charge(rayn):
+		return 4
+	if equipped_support == raelin and support_has_charge(raelin):
+		return 3
+	if equipped_support == lilreaper and support_has_charge(lilreaper):
+		return 2
+	if equipped_support == support and support_has_charge(support):
+		return 1
+	return 0
+
+func set_tuner_support(index: int) -> void:
+	var roster: Array = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas]
+	var idx := wrapi(index, 0, roster.size() + 1)
+	if idx == 0:
+		for s in roster:
+			clear_support_charges(s)
+		refresh_support_hud()
+		return
+	var chosen = roster[idx - 1]
+	for s in roster:
+		if s != chosen:
+			clear_support_charges(s)
+	set_support_charges(chosen, maxi(1, int(chosen.charges)))
+	equip_support(chosen)
+	refresh_support_hud()
 
 func step_support(dt: float, pressed: bool) -> void:
 	if equipped_support != null and equipped_support.has_method("advance"):
@@ -522,6 +819,113 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_TAB:
 		cycle_character()
 		return
+	# F3-F11 and 1-5 grant supports for playtesting; they are off in release exports.
+	var debug_keys := OS.is_debug_build()
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F3:
+		if not is_support_tossing() and is_instance_valid(lilreaper):
+			if equipped_support != lilreaper:
+				clear_support_charges(equipped_support)
+				set_support_charges(lilreaper, 1)
+				equip_support(lilreaper)
+			else:
+				grant_support_charge(lilreaper)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F4:
+		if not is_support_tossing() and is_instance_valid(raelin):
+			if equipped_support != raelin:
+				clear_support_charges(equipped_support)
+				set_support_charges(raelin, 1)
+				equip_support(raelin)
+			else:
+				grant_support_charge(raelin)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F5:
+		if not is_support_tossing() and is_instance_valid(rayn):
+			if equipped_support != rayn:
+				clear_support_charges(equipped_support)
+				set_support_charges(rayn, 1)
+				equip_support(rayn)
+			else:
+				grant_support_charge(rayn)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F6:
+		if not is_support_tossing() and is_instance_valid(exa):
+			if equipped_support != exa:
+				clear_support_charges(equipped_support)
+				set_support_charges(exa, 1)
+				equip_support(exa)
+			else:
+				grant_support_charge(exa)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F7:
+		if not is_support_tossing() and is_instance_valid(shyver):
+			if equipped_support != shyver:
+				clear_support_charges(equipped_support)
+				set_support_charges(shyver, 1)
+				equip_support(shyver)
+			else:
+				grant_support_charge(shyver)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F8:
+		if not is_support_tossing() and is_instance_valid(cora):
+			if equipped_support != cora:
+				clear_support_charges(equipped_support)
+				set_support_charges(cora, 1)
+				equip_support(cora)
+			else:
+				grant_support_charge(cora)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F9:
+		if not is_support_tossing() and is_instance_valid(saber):
+			if equipped_support != saber:
+				clear_support_charges(equipped_support)
+				set_support_charges(saber, 1)
+				equip_support(saber)
+			else:
+				grant_support_charge(saber)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F10:
+		if not is_support_tossing() and is_instance_valid(jc):
+			if equipped_support != jc:
+				clear_support_charges(equipped_support)
+				set_support_charges(jc, 1)
+				equip_support(jc)
+			else:
+				grant_support_charge(jc)
+			refresh_support_hud()
+		return
+	if debug_keys and event is InputEventKey and event.keycode == KEY_F11:
+		if not is_support_tossing() and is_instance_valid(jes):
+			if equipped_support != jes:
+				clear_support_charges(equipped_support)
+				set_support_charges(jes, 1)
+				equip_support(jes)
+			else:
+				grant_support_charge(jes)
+			refresh_support_hud()
+		return
+	if event is InputEventKey and event.keycode == KEY_F12:
+		load_zone(2 if current_zone == 1 else 1)
+		return
+	if debug_keys and event is InputEventKey and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
+		var quick_map := {KEY_1: nachtnova, KEY_2: mango, KEY_3: bones, KEY_4: tulcavaryar, KEY_5: sylas}
+		var target_sup: Node = quick_map[event.keycode]
+		if not is_support_tossing() and is_instance_valid(target_sup):
+			if equipped_support != target_sup:
+				clear_support_charges(equipped_support)
+				set_support_charges(target_sup, 1)
+				equip_support(target_sup)
+			else:
+				grant_support_charge(target_sup)
+			refresh_support_hud()
+		return
 	if event is InputEventKey and event.keycode == KEY_R:
 		restart_tapped = true
 	var p1 = player_inputs[0]
@@ -536,39 +940,16 @@ func _input(event: InputEvent) -> void:
 		p1.support_tapped = false
 
 func _process(delta: float) -> void:
-	if $HUD/Display.tuning or $HUD/Display.selecting_character:
+	var menu_paused: bool = $HUD/Display.tuning or $HUD/Display.selecting_character
+	if is_instance_valid(lilreaper) and lilreaper.requiem != null and is_instance_valid(lilreaper.requiem.audio):
+		lilreaper.requiem.audio.stream_paused = menu_paused
+	if menu_paused:
 		yo_taps = 0
 		bonk_tapped = false
 		restart_tapped = false
 		support_tapped = false
 		return
-	follow_step = 380 * delta
-	var p1 = player_inputs[0]
-	var move: Vector2 = p1.get_move_vector()
-	var yo: bool = p1.is_attack_pressed()
-	var bonk: bool = p1.is_special_pressed()
-	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
-	support_tapped = false
-	var tossing := is_support_tossing()
-	var swinging := player_attacking()
-	var starting_bonk := (bonk_tapped or (bonk and not bonk_held)) and bonk_ready
-	if tossing or swinging or yo_taps > 0 or yo or starting_bonk:
-		step = Vector2.ZERO
-	else:
-		if move.x != 0:
-			hero.flip_h = move.x < 0
-			if not is_mags_bonk_rain_active():
-				mags_sprite.flip_h = hero.flip_h
-			comet_sprite.flip_h = hero.flip_h
-			if not is_bowman_holy_light_active():
-				bowman_sprite.flip_h = hero.flip_h
-			if not is_eva_null_rift_active():
-				eva_sprite.flip_h = hero.flip_h
-			if not is_kyubi_legion_active():
-				kyubi_sprite.flip_h = hero.flip_h
-		step = move.limit_length() * current_move_speed() * delta
-		feet += step
-	if restart_tapped or Input.is_key_pressed(KEY_R):
+	if restart_tapped:
 		reset_wave()
 		feet = Vector2(152,397)
 		hero.flip_h = false
@@ -580,10 +961,151 @@ func _process(delta: float) -> void:
 		kyubi_sprite.sync_beasts()
 		refresh()
 		return
+	if is_reaper_combat_locked():
+		if idle_anim != null:
+			idle_anim.cancel()
+		yo_taps = 0
+		bonk_tapped = false
+		support_tapped = false
+		step = Vector2.ZERO
+		step_support(delta, false)
+		return
+	follow_step = 380 * delta
+	var p1 = player_inputs[0]
+	var move: Vector2 = p1.get_move_vector()
+	var yo: bool = p1.is_attack_pressed()
+	var bonk: bool = p1.is_special_pressed()
+	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
+	if move.length() > 0.001 or yo or bonk or support_pressed or yo_taps > 0 or bonk_tapped:
+		player_engaged = true
+	support_tapped = false
+	var tossing := is_support_tossing()
+	var swinging := player_attacking()
+	var launching := player_launch_time > 0.0
+	var starting_bonk := (bonk_tapped or (bonk and not bonk_held)) and bonk_ready
+	if launching or tossing or swinging or yo_taps > 0 or yo or starting_bonk:
+		step = Vector2.ZERO
+	else:
+		if move.x != 0:
+			hero.flip_h = move.x < 0
+			if not is_mags_bonk_rain_active():
+				mags_sprite.flip_h = hero.flip_h
+			comet_sprite.flip_h = hero.flip_h
+			comet_beast.set_facing(hero.flip_h)
+			if not is_bowman_holy_light_active():
+				bowman_sprite.flip_h = hero.flip_h
+			if not is_eva_null_rift_active():
+				eva_sprite.flip_h = hero.flip_h
+			if not is_kyubi_legion_active():
+				kyubi_sprite.flip_h = hero.flip_h
+		step = move.limit_length() * current_move_speed() * delta
+		feet += step
 	refresh()
 	step_support(delta, support_pressed)
 	step_support_drops(delta)
+	if current_zone == 2:
+		if is_instance_valid(zone2_street):
+			zone2_street.step_fx(delta)
+		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
+		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
+
+func load_zone(zone_num: int) -> void:
+	current_zone = 2 if zone_num == 2 else 1
+	waves = ZONE2_WAVES.duplicate(true) if current_zone == 2 else zone1_waves.duplicate(true)
+	if has_node("Street"):
+		$Street.visible = (current_zone == 1)
+	if is_instance_valid(zone2_street):
+		zone2_street.visible = (current_zone == 2)
+	reset_wave()
+	feet = Vector2(152, 430) if current_zone == 2 else Vector2(152, 397)
+	hero.flip_h = false
+	mags_sprite.flip_h = false
+	comet_sprite.flip_h = false
+	bowman_sprite.flip_h = false
+	eva_sprite.flip_h = false
+	kyubi_sprite.flip_h = false
+	kyubi_sprite.sync_beasts()
+	refresh()
+
+func _clear_zone2_props() -> void:
+	for p in zone2_props:
+		if is_instance_valid(p):
+			p.queue_free()
+	zone2_props.clear()
+
+func _spawn_zone2_props() -> void:
+	_clear_zone2_props()
+	if current_zone != 2:
+		return
+	var specs := [
+		["barrel", Vector2(270.0, 396.0)],
+		["crate", Vector2(450.0, 404.0)],
+		["hydrant", Vector2(770.0, 398.0)],
+		["fusebox", Vector2(1140.0, 400.0)],
+		["crate", Vector2(1480.0, 412.0)],
+		["barrel", Vector2(1740.0, 398.0)],
+		["crate", Vector2(1860.0, 406.0)],
+		["fusebox", Vector2(2020.0, 402.0)],
+	]
+	for spec in specs:
+		var p: Node2D = Zone2PropScript.new()
+		p.setup(str(spec[0]), Vector2(spec[1]))
+		p.broken.connect(_on_zone2_prop_broken)
+		$Actors.add_child(p)
+		zone2_props.append(p)
+
+func _step_zone2_props(dt: float, attacking: bool) -> void:
+	_prop_hit_cd = maxf(0.0, _prop_hit_cd - dt)
+	for p in zone2_props:
+		if not is_instance_valid(p):
+			continue
+		p.step(dt)
+		if attacking and _prop_hit_cd <= 0.0 and p.intact:
+			var diff: Vector2 = p.position - feet
+			# Only props in front of the player (a little overlap allowed), on the same lane.
+			var ahead: float = diff.x * float(player_facing())
+			if ahead >= -12.0 and ahead <= 78.0 and absf(diff.y) <= 36.0:
+				_prop_hit_cd = 0.22
+				p.take_hit(feet.x)
+
+func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
+	if kind == "crate" or kind == "barrel":
+		if hp < MAX_HP:
+			hp = mini(MAX_HP, hp + 2)
+		elif not support_drop_pool.is_empty():
+			var who = support_drop_pool[support_rng.randi_range(0, support_drop_pool.size() - 1)]
+			spawn_support_drop(world_pos, who)
+	elif kind == "hydrant":
+		camera_shake_time = maxf(camera_shake_time, 0.16)
+		camera_shake_amp = maxf(camera_shake_amp, 5.0)
+		var bounds := wave_bounds()
+		var jet_dir: int = int(prop._jet_dir) if is_instance_valid(prop) and "_jet_dir" in prop else 1
+		for e in enemies.duplicate():
+			if not is_instance_valid(e) or not enemies.has(e):
+				continue
+			var jet_dx: float = (e.position.x - world_pos.x) * float(jet_dir)
+			if absf(e.position.y - world_pos.y) <= 44.0 and jet_dx >= -24.0 and jet_dx <= 190.0:
+				var push_dir := jet_dir
+				var wall := bounds.x if push_dir < 0 else bounds.y
+				apply_reaction_strike(e, "lean", push_dir, 1, {
+					"attack_id": next_attack_id("hydrant_jet"),
+					"wall": wall,
+					"knockback": 72.0,
+					"lean_level": 1,
+					"breaks_armor": true,
+				})
+	elif kind == "fusebox":
+		camera_shake_time = maxf(camera_shake_time, 0.22)
+		camera_shake_amp = maxf(camera_shake_amp, 7.5)
+		for e in enemies.duplicate():
+			if not is_instance_valid(e) or not enemies.has(e):
+				continue
+			if e.position.distance_to(world_pos) <= 165.0:
+				if e.has_method("apply_shock"):
+					# Face the fuse box the arc came from.
+					e.apply_shock(e.position.x < world_pos.x)
+				hit_enemy(e, 2, false)
 
 func refresh() -> void:
 	if wave_active and enemies.is_empty():
@@ -594,22 +1116,30 @@ func refresh() -> void:
 	if wave_active:
 		var wave: Dictionary = waves[wave_index]
 		feet.x = clampf(feet.x, wave.min_x, wave.max_x)
-	feet.x = clampf(feet.x,54,2186)
-	feet.y = clampf(feet.y,373,520)
+	var max_street_x: float = street_max_x()
+	var max_cam_left: float = 1600.0 if current_zone == 2 else 1280.0
+	feet.x = clampf(feet.x, 54.0, max_street_x)
+	feet.y = clampf(feet.y, 373.0, 520.0)
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
-	var left := clampf(actor.position.x-410,0,1280)
+	_apply_player_launch_visual()
+	var left := clampf(actor.position.x - 410.0, 0.0, max_cam_left)
 	if wave_active:
 		left = waves[wave_index].camera
 	if feet.x == 152 and wave_index == 0 and not wave_active:
-		left = 0
+		left = 0.0
 	else:
-		left = move_toward($Camera.position.x-480,left,ceilf(follow_step))
-	$Camera.position.x = left+480
-	$Street.set_view(left)
-	if wave_index >= waves.size() and feet.x >= 2180 and not reached:
+		left = move_toward($Camera.position.x - 480.0, left, ceilf(follow_step))
+	$Camera.position.x = left + 480.0
+	if current_zone == 2 and is_instance_valid(zone2_street):
+		zone2_street.set_view(left)
+	else:
+		$Street.set_view(left)
+	if current_zone == 1 and wave_index >= waves.size() and feet.x >= 2180.0 and not reached:
 		reached = true
 		zone_two_requested.emit()
+		if DisplayServer.get_name() != "headless":
+			call_deferred("load_zone", 2)
 
 signal zone_two_requested
 const Thug := preload("res://thug.gd")
@@ -656,7 +1186,7 @@ var bonk_ready: bool:
 			# Ready only when at least one enemy is actually on screen to target.
 			return not is_kyubi_legion_active() and not is_support_tossing() and not get_kyubi_legion_target_enemies(feet).is_empty()
 		if is_comet():
-			return false
+			return not is_comet_beast_active() and not is_support_tossing()
 		return special_wind <= 0.0
 var special_wind := 0.0
 var special_hit_done := false
@@ -678,7 +1208,7 @@ func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
 	hero.hframes = columns
 	hero.vframes = rows
 	hero.frame = 0
-	hero.position = Vector2(0, -60 if sheet == BONK_SHEET else -52)
+	hero.position = Vector2(-170 if hero.flip_h else 170, -93) if sheet == BONK_SHEET else Vector2(0, -52)
 
 func guard_pose() -> void:
 	use_sheet(THROW_SHEET, 3, 4)
@@ -686,6 +1216,9 @@ func guard_pose() -> void:
 
 func update_bonk_pose() -> void:
 	use_sheet(BONK_SHEET, 3, 4)
+	# Body feet in each 512 x 208 BONK cell sit at (86, 197) (170 px left of cell center);
+	# mirror about feet so BONK stays planted without snapping back on exit.
+	hero.position = Vector2(-170 if hero.flip_h else 170, -93)
 	var t := 1.0 - special_wind / SPECIAL_WIND
 	hero.frame = clampi(floori(t * 12.0), 0, 11)
 
@@ -711,10 +1244,39 @@ func update_pose() -> void:
 func reset_wave() -> void:
 	if is_instance_valid(support):
 		support.reset()
-	if equipped_support != null and equipped_support != support and is_instance_valid(equipped_support) and equipped_support.has_method("reset"):
+	if is_instance_valid(lilreaper):
+		lilreaper.reset()
+	if is_instance_valid(raelin):
+		raelin.reset()
+	if is_instance_valid(rayn):
+		rayn.reset()
+	if is_instance_valid(exa):
+		exa.reset()
+	if is_instance_valid(shyver):
+		shyver.reset()
+	if is_instance_valid(cora):
+		cora.reset()
+	if is_instance_valid(saber):
+		saber.reset()
+	if is_instance_valid(jc):
+		jc.reset()
+	if is_instance_valid(jes):
+		jes.reset()
+	if is_instance_valid(nachtnova):
+		nachtnova.reset()
+	if is_instance_valid(mango):
+		mango.reset()
+	if is_instance_valid(bones):
+		bones.reset()
+	if is_instance_valid(tulcavaryar):
+		tulcavaryar.reset()
+	if is_instance_valid(sylas):
+		sylas.reset()
+	if equipped_support != null and not support_drop_pool.has(equipped_support) and is_instance_valid(equipped_support) and equipped_support.has_method("reset"):
 		equipped_support.reset()
 	for e in enemies:
-		e.queue_free()
+		if is_instance_valid(e):
+			e.queue_free()
 	enemies.clear()
 	for e in corpses:
 		if is_instance_valid(e):
@@ -722,9 +1284,14 @@ func reset_wave() -> void:
 	corpses.clear()
 	clear_daggers()
 	clear_support_drops()
+	_spawn_zone2_props()
 	wave_index = 0
 	wave_active = false
 	wave_kills = 0
+	player_engaged = false
+	camera_shake_time = 0.0
+	camera_shake_amp = 0.0
+	$Camera.offset = Vector2.ZERO
 	reached = false
 	bonk_held = false
 	bonk_rain_pending = false
@@ -734,6 +1301,10 @@ func reset_wave() -> void:
 	walk_travel = 0.0
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
+		if is_instance_valid(ctrl):
+			ctrl.cancel(true, MAX_BONKS)
+	for slot in coop_comet_beasts:
+		var ctrl = coop_comet_beasts[slot]
 		if is_instance_valid(ctrl):
 			ctrl.cancel(true, MAX_BONKS)
 	for slot in coop_holy_lights:
@@ -758,7 +1329,43 @@ func start_life(recovery: float) -> void:
 	hp = MAX_HP
 	bonk_charges = MAX_BONKS
 	hurt = recovery
+	player_launch_time = 0.0
+	if is_instance_valid(player_shadow):
+		player_shadow.position = Vector2.ZERO
+	camera_shake_time = 0.0
+	camera_shake_amp = 0.0
+	$Camera.offset = Vector2.ZERO
 	cancel_support_toss()
+	if is_instance_valid(support) and support.has_method("cancel"):
+		support.cancel()
+	if is_instance_valid(lilreaper):
+		lilreaper.cancel()
+	if is_instance_valid(raelin):
+		raelin.cancel()
+	if is_instance_valid(rayn):
+		rayn.cancel()
+	if is_instance_valid(exa):
+		exa.cancel()
+	if is_instance_valid(shyver):
+		shyver.cancel()
+	if is_instance_valid(cora):
+		cora.cancel()
+	if is_instance_valid(saber):
+		saber.cancel()
+	if is_instance_valid(jc):
+		jc.cancel()
+	if is_instance_valid(jes):
+		jes.cancel()
+	if is_instance_valid(nachtnova):
+		nachtnova.cancel()
+	if is_instance_valid(mango):
+		mango.cancel()
+	if is_instance_valid(bones):
+		bones.cancel()
+	if is_instance_valid(tulcavaryar):
+		tulcavaryar.cancel()
+	if is_instance_valid(sylas):
+		sylas.cancel()
 	silver.cancel()
 	yo_taps = 0
 	bonk_tapped = false
@@ -770,10 +1377,14 @@ func start_life(recovery: float) -> void:
 	mags_bonk_rain.cancel(true, MAX_BONKS)
 	_bonk_rain_cast_damage.clear()
 	_bonk_rain_cast_hit.clear()
+	comet_beast.cancel(true, MAX_BONKS)
+	_comet_beast_boss_damage.clear()
 	bowman_holy_light.cancel(true, MAX_BONKS)
 	_holy_light_cast_damage.clear()
 	eva_null_rift.cancel(true, MAX_BONKS)
 	kyubi_legion.cancel(true, MAX_BONKS)
+	if idle_anim != null:
+		idle_anim.cancel()
 	mags_sprite.modulate = Color.WHITE
 	mags_sprite.reset_state()
 	comet_sprite.modulate = Color.WHITE
@@ -800,7 +1411,8 @@ func depth_scale(y: float) -> float:
 
 func apply_depth_scale(node: Node2D, y: float) -> void:
 	var s := depth_scale(y)
-	node.scale = Vector2(s, s)
+	var vsc: Vector2 = node.visual_scale if "visual_scale" in node else Vector2.ONE
+	node.scale = Vector2(s, s) * vsc
 
 func offscreen_x(from_left: bool, slot: int) -> float:
 	var left: float = waves[wave_index].camera
@@ -824,28 +1436,44 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 		entry = "left"
 	spawn_thug(Vector2(x, lane_y(x, lane)), lane, life, tough, entry)
 
-func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String) -> Thug:
+func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
 	var e := Thug.new()
-	e.walk_speed *= WALK_PACE
+	var arch := archetype if not archetype.is_empty() else "standard"
+	if arch != "standard":
+		e.configure_archetype(arch, WALK_PACE)
+	else:
+		e.walk_speed *= WALK_PACE
 	e.position = at
 	e.flip_h = at.x < feet.x
 	# Offset the initial step so a group doesn't march in lockstep.
 	e.travel = lane * 3 * Thug.STRIDE
+	var total_life := maxi(1, life + enemy_hp_bonus)
 	e.set_meta("base_life", life)
-	e.set_meta("life", maxi(1, life + enemy_hp_bonus))
-	e.set_meta("max_life", maxi(1, life + enemy_hp_bonus))
+	e.set_meta("life", total_life)
+	e.set_meta("max_life", total_life)
+	e.set_meta("max_hp", total_life)
+	e.set_meta("rank", rank)
 	e.set_meta("tough", tough)
+	e.set_meta("archetype", e.archetype_id)
 	e.set_meta("lane", lane)
 	e.set_meta("entry", entry)
 	# Entered once the thug is on the street inside the wave walls; from then on
 	# it stays inside the active wave bounds.
-	var inside_x := at.x >= STREET_MIN_X and at.x <= STREET_MAX_X
+	var street_max: float = street_max_x()
+	var inside_x := at.x >= STREET_MIN_X and at.x <= street_max
 	if wave_active:
 		inside_x = at.x >= waves[wave_index].min_x and at.x <= waves[wave_index].max_x
 	e.set_meta("entered", inside_x and at.y >= STREET_TOP_Y and at.y <= STREET_BOTTOM_Y)
 	e.set_meta("flank_side", 0)
-	e.base_tint = Color(1.0, 0.55, 0.42) if tough else Color.WHITE
+	if rank == "miniboss":
+		e.set_meta("boss_name", "IRON JAW")
+		e.visual_scale = Vector2(1.24, 1.24)
+		e.walk_speed *= 1.12
+		e.base_tint = Color(1.0, 0.72, 0.56)
+	else:
+		e.base_tint = Color(1.0, 0.55, 0.42) if (tough and e.archetype_id == "standard") else Color.WHITE
 	e.modulate = e.base_tint
+	e.add_to_group(&"enemies")
 	$Actors.add_child(e)
 	enemies.append(e)
 	apply_depth_scale(e, e.position.y)
@@ -859,13 +1487,15 @@ func start_wave() -> void:
 	for spec in wave.thugs:
 		var entry: String = spec[2]
 		var lane: int = spec[3]
+		var arch: String = str(spec[4]) if spec.size() >= 5 else "standard"
+		var rank: String = str(spec[5]) if spec.size() >= 6 else "normal"
 		var slot: int = slots[entry]
 		slots[entry] = slot + 1
 		if entry == "bottom":
-			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry)
+			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry, arch, rank)
 		else:
 			var x := offscreen_x(entry == "left", slot)
-			spawn_thug(Vector2(x, lane_y(x, lane)), lane, spec[0], spec[1], entry)
+			spawn_thug(Vector2(x, lane_y(x, lane)), lane, spec[0], spec[1], entry, arch, rank)
 
 func note_kill(_tough: bool) -> void:
 	wave_kills += 1
@@ -873,7 +1503,7 @@ func note_kill(_tough: bool) -> void:
 func wave_bounds() -> Vector2:
 	if wave_active and wave_index < waves.size():
 		return Vector2(waves[wave_index].min_x, waves[wave_index].max_x)
-	return Vector2(STREET_MIN_X, STREET_MAX_X)
+	return Vector2(STREET_MIN_X, street_max_x())
 
 # Keep entered thugs inside the active wave walls and the street band.
 # Thugs still walking in from the sides or the bottom are left alone.
@@ -907,6 +1537,7 @@ func set_enemy_hp_bonus(value: int) -> void:
 		var new_max := maxi(1, base + enemy_hp_bonus)
 		var life: int = e.get_meta("life") + (new_max - old_max)
 		e.set_meta("max_life", new_max)
+		e.set_meta("max_hp", new_max)
 		e.set_meta("life", clampi(life, 1, new_max))
 
 var _next_attack_id := 0
@@ -917,11 +1548,19 @@ func next_attack_id(tag: String = "atk") -> String:
 
 # Return true if the target was defeated, including overkill from tuned hits.
 func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
+	# Already defeated (corpse, rift-swallowed or freed): never credit a second kill or drop.
+	if not is_instance_valid(e):
+		return false
+	# any() rather than has(): enemies is Array[Thug] and callers may pass other Sprite2D enemies.
+	if int(e.get_meta("life", 0)) <= 0 and not enemies.any(func(x): return x == e):
+		return false
 	var life: int = e.get_meta("life") - amount
 	if life > 0:
 		e.set_meta("life", life)
 		return false
 	e.set_meta("life", 0)
+	if e.is_in_group(&"enemies"):
+		e.remove_from_group(&"enemies")
 	if e.has_method("clear_all_freezes"):
 		e.clear_all_freezes()
 	if e.has_method("clear_all_legion_grabs"):
@@ -960,8 +1599,9 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 		return false
 
 	var ko := hit_enemy(e, dmg, false)
-	var wall: float = opts.get("wall", STREET_MIN_X if facing < 0 else STREET_MAX_X)
-	var knockback: float = opts.get("knockback", 0.0)
+	var wall: float = opts.get("wall", STREET_MIN_X if facing < 0 else street_max_x())
+	var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
+	var knockback: float = float(opts.get("knockback", 0.0)) * kb_mult
 
 	match mode:
 		"lean":
@@ -972,15 +1612,23 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 				elif e.has_method("begin_knockdown"):
 					e.begin_knockdown(false)
 			else:
-				if knockback > 0.0:
-					var space := maxf(0.0, (wall - e.position.x) * facing)
-					e.position.x += facing * minf(knockback, space)
-				var level: int = opts.get("lean_level", 0)
-				var duration: float = opts.get("duration", 0.34)
-				if e.has_method("apply_lean"):
-					e.apply_lean(level, facing, duration, attack_id)
-				elif rx != null:
-					rx.start_lean(level, facing, duration, attack_id)
+				var breaks_armor: bool = bool(opts.get("breaks_armor", false))
+				var armored: bool = (not breaks_armor) and e.has_method("has_super_armor") and e.has_super_armor()
+				if armored:
+					if e.has_method("flash_armor"):
+						e.flash_armor()
+					if rx != null:
+						rx.mark_attack_applied(attack_id)
+				else:
+					if knockback > 0.0:
+						var space := maxf(0.0, (wall - e.position.x) * facing)
+						e.position.x += facing * minf(knockback, space)
+					var level: int = opts.get("lean_level", 0)
+					var duration: float = opts.get("duration", 0.34)
+					if e.has_method("apply_lean"):
+						e.apply_lean(level, facing, duration, attack_id, breaks_armor)
+					elif rx != null:
+						rx.start_lean(level, facing, duration, attack_id)
 		"launch":
 			if e.has_method("apply_launch"):
 				e.apply_launch(facing, ko, attack_id)
@@ -1019,7 +1667,7 @@ func targets_in_forward_box(origin: Vector2, facing: int, reach: float, lane_tol
 # attacks (e.g., Player 1 Mags launch -> settle -> Player 2 Comet stomp).
 func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector2, facing: int, attack_id: Variant = null) -> Array[Sprite2D]:
 	var dir := -1 if facing < 0 else 1
-	var wall: float = STREET_MIN_X if dir < 0 else STREET_MAX_X
+	var wall: float = STREET_MIN_X if dir < 0 else street_max_x()
 	if wave_active:
 		wall = waves[wave_index].min_x if dir < 0 else waves[wave_index].max_x
 	var aid: Variant = attack_id if attack_id != null else next_attack_id("%s_%d" % [attacker_id, strike_number])
@@ -1055,6 +1703,131 @@ func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector
 			}):
 				struck.append(e)
 	return struck
+
+func is_comet_beast_active() -> bool:
+	return comet_beast != null and comet_beast.is_active()
+
+func cast_comet_beast(facing_override: int = 0) -> bool:
+	if not is_comet() or bonk_charges <= 0 or is_comet_beast_active() or is_support_tossing():
+		return false
+	comet_sprite.cancel_combo()
+	comet_beast.set_charges(bonk_charges)
+	var facing := facing_override if facing_override != 0 else player_facing()
+	if not comet_beast.cast(facing):
+		return false
+	bonk_charges = comet_beast.get_charges()
+	_comet_beast_cast_counter += 1
+	_comet_beast_boss_damage.clear()
+	_comet_beast_shockwave_hits.clear()
+	return true
+
+func _on_comet_beast_hit(strike_number: int, reach: float, lane_tol: float, base_dmg: int, knockback: float, facing: int) -> void:
+	actor.position = feet.round()
+	apply_depth_scale(actor, feet.y)
+	_apply_player_launch_visual()
+	var dir := -1 if facing < 0 else 1
+	var wall: float = STREET_MIN_X if dir < 0 else street_max_x()
+	if wave_active:
+		wall = waves[wave_index].min_x if dir < 0 else waves[wave_index].max_x
+	var aid := next_attack_id("comet_beast_%d_%d" % [_comet_beast_cast_counter, strike_number])
+	var targets := targets_in_forward_box(feet, dir, reach, lane_tol)
+	for e in targets:
+		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		var rank: String = str(e.get_meta("rank", "normal"))
+		var dmg := maxi(1, base_dmg)
+		if BOSS_BONK_CAPS.has(rank):
+			var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+			var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
+			var used := int(_comet_beast_boss_damage.get(e.get_instance_id(), 0))
+			dmg = mini(dmg, maxi(0, cap - used))
+			if dmg <= 0:
+				continue
+			_comet_beast_boss_damage[e.get_instance_id()] = used + dmg
+		var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
+		if rx != null and rx.is_airborne():
+			var ko := hit_enemy(e, dmg, false)
+			rx.mark_attack_applied(aid)
+			rx.flash_timer = maxf(rx.flash_timer, 0.18)
+			if ko:
+				if "down" in e:
+					e.down = true
+				rx.defeated = true
+			continue
+		var mode := "lean"
+		if strike_number == 3:
+			var can_launch := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.launchable)
+			mode = "launch" if can_launch else "lean"
+		elif strike_number >= 4:
+			var can_kd := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.knockdownable)
+			mode = "knockdown" if can_kd else "lean"
+		if apply_reaction_strike(e, mode, dir, dmg, {
+			"attack_id": aid,
+			"wall": wall,
+			"knockback": knockback if mode == "lean" else 0.0,
+			"lean_level": 1,
+			"duration": 0.42 if mode == "lean" else (0.35 if rank == "miniboss" else 0.80),
+			"fall_duration": 0.14,
+			"allow_grounded": strike_number >= 4,
+			"breaks_armor": true,
+		}):
+			if is_instance_valid(e) and rx != null:
+				rx.flash_timer = maxf(rx.flash_timer, 0.18)
+
+func _on_comet_beast_shockwave_launched(wave_id: int, _origin: Vector2, _facing: int) -> void:
+	_comet_beast_shockwave_hits[wave_id] = {}
+
+func _on_comet_beast_shockwave_hit(origin: Vector2, front_dist: float, lane_tol: float, base_dmg: int, knockback: float, facing: int, wave_id: int) -> void:
+	if not _comet_beast_shockwave_hits.has(wave_id):
+		_comet_beast_shockwave_hits[wave_id] = {}
+	var hit_map: Dictionary = _comet_beast_shockwave_hits[wave_id]
+	var dir := -1 if facing < 0 else 1
+	var wall: float = STREET_MIN_X if dir < 0 else street_max_x()
+	if wave_active:
+		wall = waves[wave_index].min_x if dir < 0 else waves[wave_index].max_x
+	var aid := next_attack_id("comet_beast_sw_%d_%d" % [_comet_beast_cast_counter, wave_id])
+	var targets := targets_in_forward_box(origin, dir, front_dist, lane_tol)
+	for e in targets:
+		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		var eid := e.get_instance_id()
+		if hit_map.has(eid):
+			continue
+		hit_map[eid] = true
+		var rank: String = str(e.get_meta("rank", "normal"))
+		var dmg := maxi(1, base_dmg)
+		if BOSS_BONK_CAPS.has(rank):
+			var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+			var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
+			var used := int(_comet_beast_boss_damage.get(eid, 0))
+			dmg = mini(dmg, maxi(0, cap - used))
+			if dmg <= 0:
+				continue
+			_comet_beast_boss_damage[eid] = used + dmg
+		var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
+		if rx != null and rx.is_airborne():
+			var ko := hit_enemy(e, dmg, false)
+			rx.mark_attack_applied(aid)
+			rx.flash_timer = maxf(rx.flash_timer, 0.20)
+			if ko:
+				if "down" in e:
+					e.down = true
+				rx.defeated = true
+			continue
+		var can_kd := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.knockdownable)
+		var mode := "knockdown" if can_kd else "lean"
+		if apply_reaction_strike(e, mode, dir, dmg, {
+			"attack_id": aid,
+			"wall": wall,
+			"knockback": knockback if mode == "lean" else 0.0,
+			"lean_level": 1,
+			"duration": 0.45 if mode == "lean" else (0.35 if rank == "miniboss" else 0.85),
+			"fall_duration": 0.14,
+			"allow_grounded": true,
+			"breaks_armor": true,
+		}):
+			if is_instance_valid(e) and rx != null:
+				rx.flash_timer = maxf(rx.flash_timer, 0.20)
 
 func is_mags_bonk_rain_active() -> bool:
 	return mags_bonk_rain != null and mags_bonk_rain.is_active()
@@ -1154,7 +1927,7 @@ func _on_mags_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int, cast_id: String) -> Array[Sprite2D]:
 	var struck: Array[Sprite2D] = []
 	var aid := next_attack_id("%s_rock_%d" % [cast_id, rock_index])
-	var wall: float = STREET_MIN_X if facing < 0 else STREET_MAX_X
+	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
 	if wave_active:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	if not _bonk_rain_cast_damage.has(cast_id):
@@ -1192,6 +1965,7 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 			"fall_duration": fall_dur,
 			"lean_level": 1,
 			"allow_grounded": true,
+			"breaks_armor": true,
 		}):
 			cast_hit[e.get_instance_id()] = true
 			struck.append(e)
@@ -1372,8 +2146,6 @@ func _finish_null_rift_sink(target: Node) -> void:
 # Cast ended or was cancelled: release holds from this cast and clean up any
 # sinking enemies whose sink did not finish (never leave a consumed enemy behind).
 func _finish_null_rift_cast(ctrl) -> void:
-	for s in ctrl.skill.slots:
-		pass
 	for eid in _rift_sinking.keys():
 		var rec: Dictionary = _rift_sinking[eid]
 		if rec.ctrl == ctrl:
@@ -1672,16 +2444,26 @@ func _resolve_holy_light_released(target: Node, cast_id: String) -> void:
 	if target.has_method("release_freeze"):
 		target.release_freeze(cast_id)
 
+const BONK_FORWARD_REACH := 340.0
+const BONK_BACK_REACH := 115.0
+const BONK_LANE_SPAN := 140.0
+const BONK_PUSH := 78.0
+
 func bonk_burst(push_min: float, push_max: float) -> void:
+	var facing := player_facing()
+	camera_shake_time = maxf(camera_shake_time, 0.18)
+	camera_shake_amp = maxf(camera_shake_amp, 7.5)
 	for e in enemies.duplicate():
 		var gap: Vector2 = e.position - feet
-		if absf(gap.x) > 150.0 or absf(gap.y) > 88.0:
+		var forward := gap.x * float(facing)
+		if forward > BONK_FORWARD_REACH or forward < -BONK_BACK_REACH or absf(gap.y) > BONK_LANE_SPAN:
 			continue
-		var side := 1 if gap.x >= 0.0 else -1
+		var side := facing if forward >= 0.0 else -facing
 		if hit_enemy(e, damage.bonk):
 			continue
-		e.position.x = clampf(e.position.x + side * 48.0, push_min, push_max)
-		e.stagger(0.34)
+		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
+		e.position.x = clampf(e.position.x + side * (BONK_PUSH * kb_mult), push_min, push_max)
+		e.stagger(0.42, true)
 
 
 # Mid range: two character spaces. Enter2Credits' guard pose is 75 px wide
@@ -1700,7 +2482,7 @@ const STAGGER := [0.23, 0.27, 0.38]
 func silver_hit(stage: int) -> void:
 	var facing := -1 if hero.flip_h else 1
 	var reach: float = REACH[stage] * depth_scale(feet.y)
-	var wall: float = 54.0 if facing < 0 else 2186.0
+	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
 	if wave_active:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	for e in enemies.duplicate():
@@ -1712,17 +2494,23 @@ func silver_hit(stage: int) -> void:
 			continue
 		if hit_enemy(e, damage.yoyo):
 			continue
+		var breaks_armor := stage >= 2
+		if not breaks_armor and e.has_method("has_super_armor") and e.has_super_armor():
+			e.flash_armor()
+			continue
 		# A still-entering thug outside the wall must not teleport inward.
+		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
 		var space := maxf(0.0, (wall - e.position.x) * facing)
-		e.position.x += facing * minf(PUSH[stage], space)
-		e.stagger(STAGGER[stage])
+		e.position.x += facing * minf(PUSH[stage] * kb_mult, space)
+		e.stagger(STAGGER[stage], breaks_armor)
 
 func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
+	_apply_player_launch_visual()
 	mags_sprite.flip_h = hero.flip_h
 	var facing := -1 if mags_sprite.flip_h else 1
-	var wall: float = STREET_MIN_X if facing < 0 else STREET_MAX_X
+	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
 	if wave_active:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	var strike_dmg: int = mags_sprite.get_strike_damage(strike_number, damage.yoyo)
@@ -1743,9 +2531,10 @@ func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
 func comet_hit(strike_number: int, attack_id: Variant = null) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
+	_apply_player_launch_visual()
 	comet_sprite.flip_h = hero.flip_h
 	var facing := -1 if comet_sprite.flip_h else 1
-	var wall: float = STREET_MIN_X if facing < 0 else STREET_MAX_X
+	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
 	if wave_active:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	var strike_dmg: int = comet_sprite.get_strike_damage(strike_number, damage.yoyo)
@@ -1766,9 +2555,10 @@ func comet_hit(strike_number: int, attack_id: Variant = null) -> void:
 func eva_hit(strike_number: int) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
+	_apply_player_launch_visual()
 	eva_sprite.flip_h = hero.flip_h
 	var facing := -1 if eva_sprite.flip_h else 1
-	var wall: float = STREET_MIN_X if facing < 0 else STREET_MAX_X
+	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
 	if wave_active:
 		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
 	var strike_dmg: int = eva_sprite.get_strike_damage(strike_number, damage.yoyo)
@@ -1782,13 +2572,19 @@ func eva_hit(strike_number: int) -> void:
 		hit_this_strike.append(e)
 		if hit_enemy(e, strike_dmg):
 			continue
+		var breaks_armor := strike_number >= 3
+		if not breaks_armor and e.has_method("has_super_armor") and e.has_super_armor():
+			e.flash_armor()
+			continue
+		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
 		var space := maxf(0.0, (wall - e.position.x) * facing)
-		e.position.x += facing * minf(knockback, space)
-		e.stagger(stagger_time)
+		e.position.x += facing * minf(knockback * kb_mult, space)
+		e.stagger(stagger_time, breaks_armor)
 
 func kyubi_strike(stage_number: int, reach: float) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
+	_apply_player_launch_visual()
 	kyubi_sprite.flip_h = hero.flip_h
 	var strike_dmg: int = kyubi_sprite.get_strike_damage(stage_number, damage.yoyo)
 	var knockback: float = kyubi_sprite.get_strike_knockback(stage_number)
@@ -1803,8 +2599,13 @@ func kyubi_strike(stage_number: int, reach: float) -> void:
 		kyubi_struck[e.get_instance_id()] = true
 		if hit_enemy(e, strike_dmg):
 			continue
+		var breaks_armor := stage_number >= 3
+		if not breaks_armor and e.has_method("has_super_armor") and e.has_super_armor():
+			e.flash_armor()
+			continue
+		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
 		var push_dir := diff.normalized() if diff.length_squared() > 0.0001 else Vector2(-1.0 if kyubi_sprite.flip_h else 1.0, 0.0)
-		var pushed: Vector2 = e.position + push_dir * knockback
+		var pushed: Vector2 = e.position + push_dir * (knockback * kb_mult)
 		if e.get_meta("entered"):
 			var bounds := wave_bounds()
 			pushed.x = clampf(pushed.x, bounds.x, bounds.y)
@@ -1812,7 +2613,7 @@ func kyubi_strike(stage_number: int, reach: float) -> void:
 		else:
 			pushed.y = clampf(pushed.y, STREET_TOP_Y, STREET_BOTTOM_Y)
 		e.position = pushed
-		e.stagger(stagger_time)
+		e.stagger(stagger_time, breaks_armor)
 
 func clear_daggers() -> void:
 	for d in daggers:
@@ -1824,6 +2625,7 @@ func clear_daggers() -> void:
 func bowman_fire(strike_number: int) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
+	_apply_player_launch_visual()
 	bowman_sprite.flip_h = hero.flip_h
 	var facing := -1 if bowman_sprite.flip_h else 1
 	var depth_s := depth_scale(feet.y)
@@ -1862,7 +2664,7 @@ func step_daggers(dt: float) -> void:
 	var min_x := bounds.x - 48.0
 	var max_x := bounds.y + 48.0
 	var wall_left: float = waves[wave_index].min_x if wave_active else STREET_MIN_X
-	var wall_right: float = waves[wave_index].max_x if wave_active else STREET_MAX_X
+	var wall_right: float = waves[wave_index].max_x if wave_active else street_max_x()
 	var remaining: Array[Dictionary] = []
 	for d in daggers:
 		var node: Sprite2D = d["node"]
@@ -1903,9 +2705,13 @@ func step_daggers(dt: float) -> void:
 			var stag: float = float(d["stagger"])
 			var wall := wall_left if facing < 0 else wall_right
 			if not hit_enemy(hit_target, dmg):
-				var space := maxf(0.0, (wall - hit_target.position.x) * facing)
-				hit_target.position.x += facing * minf(kb, space)
-				hit_target.stagger(stag)
+				if hit_target.has_method("has_super_armor") and hit_target.has_super_armor():
+					hit_target.flash_armor()
+				else:
+					var kb_mult: float = float(hit_target.knockback_mult) if "knockback_mult" in hit_target else 1.0
+					var space := maxf(0.0, (wall - hit_target.position.x) * facing)
+					hit_target.position.x += facing * minf(kb * kb_mult, space)
+					hit_target.stagger(stag)
 			if is_instance_valid(node):
 				node.queue_free()
 			continue
@@ -1923,8 +2729,74 @@ func step_daggers(dt: float) -> void:
 		remaining.append(d)
 	daggers = remaining
 
+func set_player_special_charges(count: int) -> void:
+	var clamped := clampi(count, 0, MAX_BONKS)
+	bonk_charges = clamped
+	if mags_bonk_rain != null:
+		mags_bonk_rain.set_charges(clamped)
+	if comet_beast != null:
+		comet_beast.set_charges(clamped)
+	if bowman_holy_light != null:
+		bowman_holy_light.set_charges(clamped)
+	if eva_null_rift != null:
+		eva_null_rift.set_charges(clamped)
+	if kyubi_legion != null:
+		kyubi_legion.set_charges(clamped)
+
+func refill_player_special_meter() -> void:
+	set_player_special_charges(MAX_BONKS)
+
+func apply_raelin_friendly_fire(center: Vector2, dmg: int) -> void:
+	if is_reaper_cinematic_protected():
+		return
+	hp -= maxi(1, dmg)
+	hurt = 0.88
+	if is_support_tossing():
+		cancel_support_toss()
+		refresh_support_hud()
+	silver.cancel()
+	mags_sprite.cancel_combo()
+	comet_sprite.cancel_combo()
+	bowman_sprite.cancel_combo()
+	eva_sprite.cancel_combo()
+	kyubi_sprite.cancel_combo()
+	if idle_anim != null:
+		idle_anim.cancel()
+	if hp <= 0:
+		defeat()
+		refresh()
+		refresh_bonk_rain_homing()
+		return
+	player_launch_dir = -1.0 if feet.x < center.x else 1.0
+	player_launch_time = PLAYER_LAUNCH_DURATION
+	_apply_player_launch_visual()
+
+func _apply_player_launch_visual() -> void:
+	if player_launch_time <= 0.0:
+		actor.position = feet.round()
+		if is_instance_valid(player_shadow):
+			player_shadow.position = Vector2.ZERO
+		return
+	var u := clampf(1.0 - player_launch_time / PLAYER_LAUNCH_DURATION, 0.0, 1.0)
+	var lift := 4.0 * PLAYER_LAUNCH_PEAK * u * (1.0 - u)
+	actor.position = feet.round() - Vector2(0.0, roundf(lift))
+	if is_instance_valid(player_shadow):
+		var sy := maxf(0.2, actor.scale.y)
+		player_shadow.position = Vector2(0.0, lift / sy)
+
 func fight(dt: float, attack: bool, special_press: bool = false) -> void:
+	if attack or special_press or step.length() > 0.001:
+		player_engaged = true
 	hurt -= dt
+	if player_launch_time > 0.0:
+		player_launch_time = maxf(0.0, player_launch_time - dt)
+		var bounds := wave_bounds()
+		feet.x = clampf(feet.x + player_launch_dir * PLAYER_LAUNCH_SPEED * dt, bounds.x, bounds.y)
+		_apply_player_launch_visual()
+		attack = false
+		special_press = false
+		yo_taps = 0
+		bonk_tapped = false
 	if not is_mags_bonk_rain_active():
 		mags_sprite.flip_h = hero.flip_h
 	comet_sprite.flip_h = hero.flip_h
@@ -1958,12 +2830,21 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		mags_sprite.modulate = Color.SALMON if hurt > 0.64 and not is_mags_bonk_rain_active() else Color.WHITE
 	elif is_comet():
+		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
 		bonk_tapped = false
-		comet_sprite.step_combo(dt, attack, yo_taps)
-		yo_taps = 0
-		comet_sprite.step_walk(dt, step.length() > 0.001, step.length())
-		comet_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
+		if pressed and bonk_ready:
+			cast_comet_beast()
+		if is_comet_beast_active():
+			comet_beast.set_facing(hero.flip_h)
+			comet_beast.step(dt, step.length() > 0.001, step.length(), attack, yo_taps)
+			yo_taps = 0
+		else:
+			comet_beast.step(dt, false, 0.0, false, 0)
+			comet_sprite.step_combo(dt, attack, yo_taps)
+			yo_taps = 0
+			comet_sprite.step_walk(dt, step.length() > 0.001, step.length())
+			comet_sprite.modulate = Color.SALMON if hurt > 0.64 else Color.WHITE
 	elif is_bowman():
 		var pressed := bonk_tapped or (special_press and not bonk_held)
 		bonk_held = special_press
@@ -2035,8 +2916,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		yo_taps = 0
 		update_pose()
 		hero.modulate = Color.SALMON if hurt > 0.64 and special_wind <= 0.0 else Color.WHITE
-	var push_min := 54.0
-	var push_max := 2186.0
+	var push_min := STREET_MIN_X
+	var push_max := street_max_x()
 	if wave_active:
 		push_min = waves[wave_index].min_x
 		push_max = waves[wave_index].max_x
@@ -2073,15 +2954,37 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			continue
 		apply_depth_scale(e, e.position.y)
 	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		if is_instance_valid(sylas) and sylas.is_enemy_charmed(e):
+			var foe: Node2D = sylas.get_charmed_target(e)
+			var c_contact := false
+			if is_instance_valid(foe) and enemies.has(foe):
+				var c_gap: Vector2 = e.position - foe.position
+				var c_side := 1 if c_gap.x >= 0.0 else -1
+				var c_goal := Vector2(foe.position.x + float(c_side) * 46.0, foe.position.y)
+				c_contact = e.advance(dt, foe.position, c_goal, active_bounds, true)
+			else:
+				e.advance(dt, e.position, e.position, active_bounds, false)
+			contain_thug(e)
+			apply_depth_scale(e, e.position.y)
+			if c_contact and is_instance_valid(foe) and enemies.has(foe):
+				sylas.on_charmed_hit(e, foe)
+			continue
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
-		var goal := flank_spot(e) if player_attacking() and e.get_meta("entered") else approach_spot(e, side)
+		var speed_flank: bool = ("flank_aggression" in e and e.flank_aggression and absf(gap.x) > 84.0)
+		var goal := flank_spot(e) if (player_attacking() or speed_flank) and e.get_meta("entered") else approach_spot(e, side)
 		var contact: bool = e.advance(dt, feet, goal, active_bounds, e.get_meta("entered", false))
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
 		if (e.has_method("is_rift_held") and e.is_rift_held()) or (e.has_method("is_legion_grabbed") and e.is_legion_grabbed()):
 			contact = false
+		if is_support_summon_protected():
+			contact = false
 		if contact and hurt <= 0.0:
+			if is_comet() and is_comet_beast_active():
+				continue
 			if is_mags() and is_mags_bonk_rain_active() and mags_bonk_rain.rain.lift() > 8.0:
 				continue
 			if is_kyubi() and kyubi_sprite.guard_rear(side):
@@ -2090,18 +2993,57 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				if e.get_meta("entered"):
 					pushed_x = clampf(pushed_x, bounds.x, bounds.y)
 				e.position.x = pushed_x
-				e.stagger(0.38)
+				e.stagger(0.38, true)
 				kyubi_sprite.sync_beasts()
 				continue
-			hp -= damage.enemy
+			var enemy_dmg: int = damage.enemy + (int(e.damage_bonus) if "damage_bonus" in e else 0)
+			hp -= enemy_dmg
 			hurt = 0.88
+			var push_dist: float = float(e.last_hit_push) if "last_hit_push" in e else 0.0
+			if push_dist > 0.0:
+				var push_dir := -1.0 if side >= 0 else 1.0
+				var bounds := wave_bounds()
+				feet.x = clampf(feet.x + push_dir * push_dist, bounds.x, bounds.y)
+				actor.position = feet.round()
+			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
+			if hit_shake > 0.0:
+				camera_shake_time = maxf(camera_shake_time, hit_shake)
+				camera_shake_amp = 6.0
 			if hp <= 0:
 				defeat()
 				refresh()
 				refresh_bonk_rain_homing()
 				return
+	if camera_shake_time > 0.0:
+		camera_shake_time = maxf(0.0, camera_shake_time - dt)
+		var decay := clampf(camera_shake_time / 0.14, 0.0, 1.0)
+		var phase := camera_shake_time * 95.0
+		$Camera.offset = Vector2(sin(phase) * camera_shake_amp * decay, cos(phase * 1.37) * camera_shake_amp * 0.55 * decay)
+	else:
+		$Camera.offset = Vector2.ZERO
 	refresh_bonk_rain_homing()
 	pin_null_rift_holds()
+	step_idle_anim(dt, attack, special_press)
+
+func step_idle_anim(dt: float, attack: bool = false, special_press: bool = false) -> void:
+	if idle_anim == null:
+		return
+	var can_idle := (
+		step.length() <= 0.001
+		and not attack
+		and not special_press
+		and not player_attacking()
+		and not is_support_tossing()
+		and not is_reaper_combat_locked()
+		and hurt <= 0.0
+		and special_wind <= 0.0
+		and not is_comet_beast_active()
+		and not is_mags_bonk_rain_active()
+		and not is_bowman_holy_light_active()
+		and not is_eva_null_rift_active()
+		and not is_kyubi_legion_active()
+	)
+	idle_anim.step(dt, character_id, hero.flip_h, can_idle)
 
 # After enemies have moved this frame, refresh un-landed BONK Rain marks so the
 # ground rings and falling asteroids drawn this frame sit on their targets.
@@ -2123,7 +3065,7 @@ func player_attacking() -> bool:
 	if is_mags():
 		return mags_sprite.is_attacking() or is_mags_bonk_rain_active()
 	if is_comet():
-		return comet_sprite.is_attacking()
+		return comet_beast.is_attacking() if is_comet_beast_active() else comet_sprite.is_attacking()
 	if is_bowman():
 		return bowman_sprite.is_attacking() or is_bowman_holy_light_active()
 	if is_eva():
@@ -2132,34 +3074,34 @@ func player_attacking() -> bool:
 		return kyubi_sprite.is_attacking() or is_kyubi_legion_active()
 	return silver.frame >= 0 or special_wind > 0.0
 
-# While the player attacks, thugs circle to the side behind Enter2Credits.
-# A thug still in front first steps out of the yo-yo's lane (above or below
-# the player), walks past the player along that line, then closes in behind.
-const FLANK_BACK := 56.0
-const FLANK_SPREAD := 44.0
+# While the player attacks, ALL thugs aggressively circle behind and pack right into punch range
+# so multiple enemies can attack simultaneously instead of waiting in a back line.
+const FLANK_BACK := 42.0
+const FLANK_SPREAD := 6.0
 const FLANK_LANE := 62.0
 
 func flank_spot(e: Thug) -> Vector2:
 	var facing := player_facing()
 	var bounds := wave_bounds()
-	# Space the thugs behind the player by their order along the street.
+	# Tightly pack behind the player inside punching distance with slight lane spread.
 	var mates: Array = []
 	for other in enemies:
 		if other.get_meta("entered"):
 			mates.append(other)
 	mates.sort_custom(func(a, b): return a.position.x < b.position.x if a.position.x != b.position.x else a.get_index() < b.get_index())
 	var rank := maxi(0, mates.find(e))
-	var back_x := feet.x - facing * (FLANK_BACK + FLANK_SPREAD * rank)
+	var back_x := feet.x - facing * (FLANK_BACK + FLANK_SPREAD * mini(rank, 2))
 	# Keep the spot inside the wave when the player hugs a wall.
 	if back_x < bounds.x + 8.0 or back_x > bounds.y - 8.0:
-		back_x = feet.x + facing * (FLANK_BACK + FLANK_SPREAD * rank)
+		back_x = feet.x + facing * (FLANK_BACK + FLANK_SPREAD * mini(rank, 2))
 	back_x = clampf(back_x, bounds.x, bounds.y)
 	var rel := (e.position.x - feet.x) * facing
 	var lane_gap := e.position.y - feet.y
 	if rel < -12.0:
-		# Behind: line up on the player's lane and punch.
+		# Behind: line up inside DEPTH_TOLERANCE (18 px) and punch immediately!
 		e.set_meta("flank_side", 0)
-		return Vector2(back_x, feet.y)
+		var y_jitter := 0.0 if rank == 0 else (7.0 if rank % 2 == 1 else -7.0)
+		return Vector2(back_x, clampf(feet.y + y_jitter, STREET_TOP_Y, STREET_BOTTOM_Y))
 	var side: int = e.get_meta("flank_side")
 	if side == 0:
 		side = 1 if lane_gap >= 0.0 else -1
@@ -2172,17 +3114,40 @@ func flank_spot(e: Thug) -> Vector2:
 	# stepping straight out, so the thug keeps moving around while in front.
 	return Vector2(back_x, pass_y)
 
-# Spawn lanes are entry points, not rails. The front thug on each side
-# closes to punching distance; the others follow in staggered positions.
+# Once combat is underway (or for Speed/Heavy thugs), EVERY enemy rushes straight into
+# punching range on both sides so multiple enemies attack simultaneously.
 func approach_spot(e: Thug, side: int) -> Vector2:
 	var rank := 0
+	var opposite_count := 0
 	for other in enemies:
-		if other == e or (other.position.x < feet.x) != (side < 0):
+		if other == e:
+			continue
+		if (other.position.x < feet.x) != (side < 0):
+			opposite_count += 1
 			continue
 		var ahead := (e.position.x - other.position.x) * side
 		if ahead > 0.0 or (ahead == 0.0 and other.get_index() < e.get_index()):
 			rank += 1
+	var y_spread := 0.0 if rank == 0 else (7.0 if rank % 2 == 1 else -7.0)
+	if "archetype_id" in e and e.archetype_id == "heavy":
+		# Heavy Thug marches straight into haymaker range immediately
+		return Vector2(feet.x + side * 54.0, clampf(feet.y + y_spread, 373.0, 520.0))
+	if "archetype_id" in e and e.archetype_id == "speed":
+		# Speed Thug sprints straight into close boxer jab range immediately
+		return Vector2(feet.x + side * 44.0, clampf(feet.y + y_spread, 373.0, 520.0))
+	# If nobody is attacking the player's opposite side, wrap around to sandwich & attack!
+	if rank == 1 and opposite_count == 0 and e.get_meta("entered", false):
+		var bounds := wave_bounds()
+		var wrap_x := clampf(feet.x - side * 48.0, bounds.x, bounds.y)
+		if absf(wrap_x - feet.x) >= 34.0:
+			var pass_dir := 1.0 if (e.position.y >= feet.y) else -1.0
+			var wrap_y := feet.y if absf(e.position.x - wrap_x) < 36.0 else clampf(feet.y + pass_dir * 44.0, 373.0, 520.0)
+			return Vector2(wrap_x, wrap_y)
+	# In active combat, Standard Thugs ALSO rush straight into punching range together (no waiting!)
+	if player_engaged:
+		var close_x := 46.0 + 5.0 * mini(rank, 2)
+		return Vector2(feet.x + side * close_x, clampf(feet.y + y_spread, 373.0, 520.0))
 	var y := feet.y
 	if rank > 0:
-		y += 36.0 if rank % 2 == 1 else -36.0
-	return Vector2(feet.x + side * (54 + 54 * rank), clampf(y, 373, 520))
+		y += 30.0 if rank % 2 == 1 else -30.0
+	return Vector2(feet.x + side * (54 + 52 * rank), clampf(y, 373, 520))

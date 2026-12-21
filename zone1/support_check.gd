@@ -144,7 +144,7 @@ func verify() -> void:
 			expect(s.rose.visible, "Rosa visible through full 3-second cast")
 		if s.rose.frame == 16 and not seal_checked:
 			seal_checked = true
-			expect(s.seal.flip_h and s.seal.visible and s.seal.position == Vector2(48, -82) and s.seal.frame == 4, "green arc seal matches original offset and frame")
+			expect(not s.seal.flip_h and s.seal.visible and s.seal.hframes == 16 and s.seal.position == Vector2(80, -82) and s.seal.scale.x > 0.5, "neon green pentagram sigil matches Rosa-Neon offset and scale")
 		d.fight(1.0 / 60.0, false)
 	expect(seal_checked and not s.stored and not s.rose.visible, "Rosa cast finishes cleanly")
 	expect(d.enemies.size() >= 3 and d.enemies[0].has_meta("fire") and d.enemies[0].get_meta("life") == 2, "burn dealt 1 damage tick during cast")
@@ -197,6 +197,7 @@ func verify() -> void:
 	expect(not s.pickup.visible and not s.stored and s.charges == 0 and d.support_drops.is_empty(), "reset clears charges and leaves no pre-placed pickup")
 
 	# 6. Enemy drops: 10% chance, deterministic rolls, clamping, charges, burn kills, cleanup
+	d.support_drop_pool = [s]
 	expect(is_equal_approx(d.SUPPORT_DROP_CHANCE, 0.10), "SUPPORT_DROP_CHANCE is 10%")
 	d.feet = Vector2(360, 397)
 	d.refresh()

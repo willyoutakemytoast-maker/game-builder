@@ -12,6 +12,9 @@ const LINK_WINDOW := 0.25
 const SUMMON_APEX_FRAME := 9 # 9 / 15.0 = 0.60 s
 const SUMMON_APEX_TIME := float(SUMMON_APEX_FRAME) / SUMMON_FPS
 const SUMMON_FRAME_COUNT := 12
+const SUMMON_RELEASE := 0.20
+const SUMMON_RISE := 0.40
+const SUMMON_END := float(SUMMON_FRAME_COUNT) / SUMMON_FPS # 0.80 s
 const STANDING_HEIGHT := 108
 
 @export var brawler_reach := 110.0
@@ -30,6 +33,7 @@ var recovery_remaining := 0.0
 
 var summon_elapsed := -1.0
 var summon_apex_emitted := false
+var summon_coin := Vector2.ZERO
 var walk_travel := 0.0
 
 func _init() -> void:
@@ -70,6 +74,7 @@ func cancel_combo() -> void:
 func cancel_summon() -> void:
 	summon_elapsed = -1.0
 	summon_apex_emitted = false
+	queue_redraw()
 	if not is_attacking():
 		animation = &"idle"
 		frame = 0
@@ -88,6 +93,40 @@ func start_summon() -> void:
 	summon_apex_emitted = false
 	animation = &"summon"
 	frame = 0
+	_update_summon_coin()
+	queue_redraw()
+
+func _update_summon_coin() -> void:
+	var dir := -1.0 if flip_h else 1.0
+	if summon_elapsed < 0.12:
+		summon_coin = Vector2(dir * 38.0, -86.0)
+	elif summon_elapsed < SUMMON_RELEASE:
+		summon_coin = Vector2(dir * 38.0, -94.0)
+	else:
+		# Matches Enter2Credits coin/toss.gd parabolic rise & peak height (~168 px above feet)!
+		var t := clampf((summon_elapsed - SUMMON_RELEASE) / SUMMON_RISE, 0.0, 1.0)
+		summon_coin = Vector2(dir * (38.0 + 4.0 * t), -98.0 - 70.0 * t * (2.0 - t)).round()
+
+func _draw() -> void:
+	if summon_elapsed < 0.0:
+		return
+	var width := 5.0
+	if summon_elapsed >= SUMMON_RELEASE:
+		width = 1.0 + 4.0 * absf(cos((summon_elapsed - SUMMON_RELEASE) * TAU * 5.0))
+	if summon_elapsed >= SUMMON_APEX_TIME:
+		var flash := clampf(1.0 - (summon_elapsed - SUMMON_APEX_TIME) / maxf(0.01, SUMMON_END - SUMMON_APEX_TIME), 0.0, 1.0)
+		for d in [Vector2.RIGHT, Vector2.DOWN]:
+			draw_line(summon_coin - d * 14.0 * flash, summon_coin + d * 14.0 * flash, Color(0.86, 0.96, 1.0, flash), 2.0)
+		width *= flash
+	for row in range(-5, 6):
+		var r := roundi(width * sqrt(1.0 - float(row * row) / 30.0))
+		for col in range(-r - 1, r + 2):
+			var color := Color("172037")
+			if abs(col) <= r:
+				color = Color("e8f6ff") if row < 0 else Color("8b9dbb")
+				if abs(col) < r - 1 and abs(row) < 4:
+					color = Color("ffffff") if abs(row + col) <= 1 else Color("657a99")
+			draw_rect(Rect2(summon_coin + Vector2(col, row), Vector2.ONE), color)
 
 func step_summon(dt: float) -> void:
 	if summon_elapsed < 0.0:
@@ -98,15 +137,20 @@ func step_summon(dt: float) -> void:
 		summon_apex_emitted = true
 		animation = &"summon"
 		frame = mini(next_frame, SUMMON_FRAME_COUNT - 1)
+		_update_summon_coin()
+		queue_redraw()
 		summon_apex.emit()
 	if next_frame >= SUMMON_FRAME_COUNT:
 		summon_elapsed = -1.0
 		summon_apex_emitted = false
 		animation = &"idle"
 		frame = 0
+		queue_redraw()
 		return
 	animation = &"summon"
 	frame = next_frame
+	_update_summon_coin()
+	queue_redraw()
 
 func step_combo(dt: float, down: bool, taps: int) -> void:
 	if is_summoning():

@@ -2,7 +2,7 @@ extends Node2D
 const CAST_FPS = 8.0
 const IGNITION = 15.0 / CAST_FPS
 const DURATION = 24.0 / CAST_FPS
-const SYMBOL = preload("arc.png")
+const SYMBOL = preload("Rosa-Sigil.png")
 const CAPS = {"miniboss": 0.15, "boss": 0.05}
 const INTERVAL = 0.75
 var host
@@ -52,8 +52,8 @@ func _ready():
 	rose.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(rose)
 	seal.texture = SYMBOL
-	seal.hframes = 8
-	seal.flip_h = true
+	seal.hframes = 16
+	seal.flip_h = false
 	seal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rose.add_child(seal)
 	reset()
@@ -103,8 +103,10 @@ func advance_background(dt: float) -> void:
 		cast += dt
 		rose.frame = mini(23, int(cast * CAST_FPS))
 		seal.visible = rose.frame >= 12 and rose.frame <= 19
-		seal.frame = clampi(rose.frame - 12, 0, 7)
-		seal.position = Vector2(48, -82) if rose.frame != 19 else Vector2(44, -79)
+		seal.frame = floori((cast - 1.5) * 18) % 16 if seal.visible else 0
+		var growth: float = smoothstep(1.5, 1.75, cast) * (1.0 - smoothstep(2.3, 2.5, cast))
+		seal.scale = Vector2(0.72, 1.0) * growth
+		seal.position = Vector2(80, -82)
 		if old < IGNITION and cast >= IGNITION:
 			for enemy in host.enemies:
 				ignite(enemy)
@@ -126,6 +128,13 @@ func begin_cast():
 	rose.frame = 0
 	seal.hide()
 	rose.show()
+
+# Stop the summon animation (and its summon protection) without touching charges
+# or burns already lit. Called on hero switch, respawn and scene exit, like the other kits.
+func cancel():
+	cast = -1
+	rose.hide()
+	seal.hide()
 
 func reset():
 	if host != null and host.has_method("cancel_support_toss"):
@@ -177,8 +186,10 @@ func advance(dt: float, pressed: bool):
 		cast += dt
 		rose.frame = mini(23, int(cast * CAST_FPS))
 		seal.visible = rose.frame >= 12 and rose.frame <= 19
-		seal.frame = clampi(rose.frame - 12, 0, 7)
-		seal.position = Vector2(48, -82) if rose.frame != 19 else Vector2(44, -79)
+		seal.frame = floori((cast - 1.5) * 18) % 16 if seal.visible else 0
+		var growth: float = smoothstep(1.5, 1.75, cast) * (1.0 - smoothstep(2.3, 2.5, cast))
+		seal.scale = Vector2(0.72, 1.0) * growth
+		seal.position = Vector2(80, -82)
 		if old < IGNITION and cast >= IGNITION:
 			for enemy in host.enemies:
 				ignite(enemy)
@@ -231,10 +242,19 @@ func tick(e, dt):
 	while t >= (count + 1) * INTERVAL:
 		count += 1
 		var damage := 1 if limit == 0 else floori(limit * count / 5.0) - floori(limit * (count - 1) / 5.0)
+		# any() instead of has(): host.enemies is a typed Array[Thug] and burn targets may be plain sprites.
 		if host != null and host.has_method("hit_enemy") and host.enemies.any(func(other): return other == e):
 			if host.hit_enemy(e, damage):
+				extinguish(e)
 				return
 		else:
+			# A defeated enemy demo.gd is still animating (corpse or rift sink) is not ours to free.
+			if host != null and "corpses" in host and host.corpses.any(func(other): return other == e):
+				extinguish(e)
+				return
+			if e.has_meta("rift_consumed"):
+				extinguish(e)
+				return
 			var hp: int = e.get_meta("life") - damage
 			e.set_meta("life", hp)
 			if hp <= 0:

@@ -32,6 +32,7 @@ var walk_clock := 0.0
 var beasts: Array[Sprite2D] = []
 var clock := 0.0
 var guard_delay := 0.0
+var idle_hide_front_beast := false
 
 func _init() -> void:
 	sprite_frames = preload("res://Kyubi/Kyubi.tres")
@@ -128,6 +129,7 @@ func reset_state() -> void:
 	cancel_summon()
 	walk_clock = 0.0
 	guard_delay = 0.0
+	idle_hide_front_beast = false
 	animation = &"idle"
 	frame = 0
 	pause()
@@ -221,7 +223,10 @@ func sync_beasts() -> void:
 		var fox := beasts[i]
 		if not is_instance_valid(fox):
 			continue
-		fox.visible = visible and i < count
+		var show_this := (visible or idle_hide_front_beast) and i < count
+		if idle_hide_front_beast and i == 0:
+			show_this = false
+		fox.visible = show_this
 		if not fox.visible:
 			continue
 		var p := Vector2(-49.0, -67.0) if i == 1 else Vector2(46.0, -37.0)
@@ -241,6 +246,7 @@ func sync_beasts() -> void:
 			fox.frame = 5
 			p = Vector2(-52.0, -50.0)
 		fox.flip_h = left != flip_h
+		fox.scale = scale
 		fox.position = position + Vector2(-p.x if flip_h else p.x, p.y).round()
 
 func guard_rear(enemy_side: int) -> bool:

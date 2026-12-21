@@ -1,0 +1,122 @@
+extends Node2D
+signal hit(enemy:Node2D,damage:int,finisher:bool)
+signal finished
+@export var damage=40
+@export var splash_radius=128.0
+const RELEASE=1.0
+const GAP=0.2083333333
+const FALL=2.25
+const STEP=0.1666666667
+signal fired(index:int)
+signal landed(index:int)
+const LAND=2.82
+const SIZES=[Vector2(224,80),Vector2(160,160),Vector2(66,20),Vector2(256,192),Vector2(48,48)]
+var art=[]
+var t=-1.0
+var aims=[]
+var sparks=[[],[],[],[]]
+var facing=1
+func _ready():
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	for file in ["Circle","Tulcavaryar","Mug-Arrow","Splash","Fire"]:
+		art.append(load(get_script().resource_path.get_base_dir().path_join(file+".png")))
+func foes():
+	var found=[]
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e is Node2D and not e.is_queued_for_deletion() and not e.is_in_group("players") and e.is_visible_in_tree() and get_viewport_rect().has_point(e.get_global_transform_with_canvas().origin):
+			found.append(e)
+	return found
+func cast(center:Vector2)->bool:
+	if t>=0:return false
+	var group=foes()
+	if group.is_empty():return false
+	global_position=center
+	group.sort_custom(func(a,b):return a.global_position.x<b.global_position.x)
+	facing=-1 if group[0].global_position.x+group[-1].global_position.x<2*center.x else 1
+	if facing<0:group.reverse()
+	aims.clear()
+	for i in 4:
+		aims.append(to_local(group[i%group.size()].global_position))
+		sparks[i].clear()
+	t=0.0
+	return true
+
+func cancel():
+	if t<0:return
+	t=-1.0
+	queue_redraw()
+	finished.emit()
+
+func _process(dt):
+	if t<0:return
+	var prev=t
+	t+=dt
+	for i in 4:
+		var release=RELEASE+i*GAP
+		if prev<release and t>=release:
+			fired.emit(i)
+			if t<0:return
+	for i in 4:
+		var land=LAND+i*STEP
+		if prev<land and t>=land:
+			landed.emit(i)
+			if t<0:return
+			for e in foes():
+				if not is_instance_valid(e):continue
+				var p=to_local(e.global_position)
+				if p.distance_to(aims[i])<=splash_radius:
+					sparks[i].append(p-Vector2(0,57))
+					hit.emit(e,damage,true)
+					if t<0:return
+	queue_redraw()
+	if t>=4.35:cancel()
+
+func tiles():
+	var fade=smoothstep(0.18,0.54,t)*(1-smoothstep(3.53,4.19,t))
+	var out=[[0,0,0,0,1,1,smoothstep(0,0.22,t)*(1-smoothstep(3.9,4.35,t)),0]]
+	var frame=0
+	if t>=0.54 and t<0.74:
+		frame=1
+	elif t>=0.74 and t<1.98:
+		frame=2
+		for k in 4:
+			var elapsed=t-RELEASE-k*GAP
+			if elapsed>=-0.00001:
+				frame=3 if elapsed<0.076 else (4 if elapsed<0.119 or k==3 else 2)
+	elif t>=1.98:
+		frame=5
+	out.append([1,frame,0,-71,facing,1,fade,0])
+	var angle=-0.51
+	var start=Vector2(19,-116)
+	if frame==2:
+		out.append([2,0,start.x*facing,start.y,facing,1,1,angle*facing])
+	var top=get_global_transform_with_canvas().affine_inverse()*Vector2.ZERO
+	for i in 4:
+		var age=t-RELEASE-i*GAP
+		if age>=-0.00001 and age<0.55:
+			var u=maxf(age,0.0)
+			var direction=Vector2.from_angle(angle)
+			var speed=maxf(1320.0,(start.y-top.y+40.0)/(-direction.y*0.54))
+			var p=start+direction*speed*u
+			out.append([2,0,p.x*facing,p.y,facing,1,1,angle*facing])
+		var aim=aims[i]
+		var u=(t-FALL-i*STEP)/(LAND-FALL)
+		if u>=0 and u<1:
+			var y=lerpf(top.y-36,aim.y-83,u*(0.55+0.45*u))
+			out.append([2,0,aim.x,y,1,1,1,PI/2])
+		var impact=t-LAND-i*STEP
+		if impact>=0 and impact<0.75:
+			out.append([3,int(impact*16),aim.x,aim.y-60,1,1,1,0])
+			if impact<0.15:
+				for p in sparks[i]:out.append([4,3+int(impact*20),p.x,p.y,1,1,1,0])
+	return out
+
+func _draw():
+	if t<0:return
+	for b in tiles():
+		var s=SIZES[b[0]]
+		var cols=int(art[b[0]].get_width()/s.x)
+		var origin=Vector2(b[1]%cols,floori(float(b[1])/cols))*s
+		draw_set_transform(Vector2(b[2],b[3]),b[7],Vector2(b[4],b[5]))
+		draw_texture_rect_region(art[b[0]],Rect2(-s/2,s),Rect2(origin,s),Color(1,1,1,b[6]),false,true)
+	draw_set_transform(Vector2.ZERO)
