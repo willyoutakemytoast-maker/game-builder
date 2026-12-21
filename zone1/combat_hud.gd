@@ -350,6 +350,9 @@ func _draw_tuner() -> void:
 			elif value == 15:
 				sup_text = "SYLAS x%d" % int(game.sylas.charges)
 				sup_col = Color("88ffcf")
+			elif value == 16:
+				sup_text = "EMBER x%d" % int(game.ember_shade.charges)
+				sup_col = Color("ff9a4a")
 			label(552, y + 23, sup_text, sup_col, 13)
 		else:
 			for j in game.MAX_HP:
