@@ -276,6 +276,7 @@ func _ready() -> void:
 	idle_anim.setup(actor, hero, mags_sprite, comet_sprite, bowman_sprite, eva_sprite, kyubi_sprite)
 	equip_support(support)
 	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade]
+	_put_summons_on_street()
 	support_rng.randomize()
 	refresh()
 
@@ -1125,6 +1126,7 @@ func _process(delta: float) -> void:
 		feet += step
 	refresh()
 	step_support(delta, support_pressed)
+	step_summon_depth()
 	step_support_drops(delta)
 	if true:
 		if current_zone == 2 and is_instance_valid(zone2_street):
@@ -3825,3 +3827,84 @@ func boss_release_front(dmg: int, from_x: float) -> void:
 	boss_release_player()
 	hurt = 0.0
 	boss_hit_player(dmg, from_x, "hammer")
+
+
+# ===================================================================
+# Summons stand on the street: depth-sorted with the fighters
+# ===================================================================
+# Each support's summoned figure is moved under a small wrapper inside the
+# y-sorted $Actors. The wrapper sits at the figure's feet, so the player and
+# enemies walk in front of it (lower on screen) or behind it (higher). A second
+# node cancels the wrapper's offset, so every kit keeps drawing in the same
+# world coordinates it always used.
+var _summon_depth: Array = []      # [{"wrap", "node", "foot": Callable}]
+
+
+func _summon_entries() -> Array:
+	var out: Array = []
+	var center := func(n): return n.global_position
+	if is_instance_valid(support) and "rose" in support:
+		out.append([support.rose, center])
+	for s in [cora, saber, jc, nachtnova, mango, bones, tulcavaryar]:
+		if is_instance_valid(s) and s.skill is Node2D:
+			out.append([s.skill, center])
+	if is_instance_valid(sylas) and sylas.fx is Node2D:
+		out.append([sylas.fx, center])
+	if is_instance_valid(jes) and jes.skill is Node2D:
+		var k = jes.skill
+		out.append([k, func(_n): return k.actor.global_position if is_instance_valid(k.actor) else k.global_position])
+	if is_instance_valid(shyver) and shyver.fx is Node2D:
+		var k2 = shyver.fx
+		out.append([k2, func(_n): return k2.actor.global_position if is_instance_valid(k2.actor) else k2.global_position])
+	if is_instance_valid(ember_shade) and ember_shade.skill is Node2D:
+		var k3 = ember_shade.skill
+		out.append([k3, func(_n): return k3.to_global(k3.base)])
+	if is_instance_valid(raelin) and raelin.stomp_fx != null and raelin.stomp_fx.body_node is Node2D:
+		var f = raelin.stomp_fx
+		out.append([f.body_node, func(_n): return f.get_stand_anchor()])
+	if is_instance_valid(exa) and exa.mop_fx != null and exa.mop_fx.body_node is Node2D:
+		var f2 = exa.mop_fx
+		out.append([f2.body_node, func(_n): return f2.current_pos])
+	if is_instance_valid(rayn) and rayn.storm_fx != null and rayn.storm_fx.actor_node is Node2D:
+		var f3 = rayn.storm_fx
+		out.append([f3.actor_node, func(_n): return f3.anchor])
+	return out
+
+
+func _put_summons_on_street() -> void:
+	_summon_depth.clear()
+	for e in _summon_entries():
+		var node: Node2D = e[0]
+		if not is_instance_valid(node):
+			continue
+		var wrap := Node2D.new()
+		wrap.name = "SummonDepth"
+		var cancel := Node2D.new()
+		cancel.name = "Counter"
+		wrap.add_child(cancel)
+		$Actors.add_child(wrap)
+		var g := node.global_position
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		cancel.add_child(node)
+		node.global_position = g
+		node.z_as_relative = true
+		node.z_index = 0
+		_summon_depth.append({"wrap": wrap, "cancel": cancel, "node": node, "foot": e[1]})
+
+
+func step_summon_depth() -> void:
+	for d in _summon_depth:
+		var node: Node2D = d["node"]
+		if not is_instance_valid(node):
+			continue
+		var foot_y: float = 0.0
+		if node.is_visible_in_tree():
+			var f: Vector2 = d["foot"].call(node)
+			foot_y = f.y
+		d["wrap"].position = Vector2(0.0, foot_y)
+		d["cancel"].position = Vector2(0.0, -foot_y)
+
+
+func summon_foot(index: int) -> float:
+	return float(_summon_depth[index]["wrap"].position.y) if index < _summon_depth.size() else 0.0

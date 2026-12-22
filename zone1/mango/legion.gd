@@ -4,6 +4,7 @@ signal finished
 @export var rifle_damage=2
 @export var tank_damage=24
 var t=-1.0
+var cast_origin=Vector2.ZERO
 var art=[]
 var sparks=[]
 var sounds=[]
@@ -21,6 +22,8 @@ func _ready():
 func cast(center:Vector2)->bool:
 	if t>=0:return false
 	global_position=center
+	# Lock the squad to the street: positions are laid out from where the screen was at cast time.
+	cast_origin=get_global_transform_with_canvas().origin
 	t=0
 	return true
 func cancel():
@@ -51,7 +54,7 @@ func _process(dt):
 func tiles():
 	var out=[]
 	var front=[]
-	var origin=get_global_transform_with_canvas().origin
+	var origin=cast_origin
 	var f=0 if t<0.68 or t>5.5 else (1 if t<1.05 or t>5.18 else 2)
 	var fade=smoothstep(0.21,0.57,t)*(1-smoothstep(6.13,6.57,t))
 	out.append([0,0,0,0,1,1,smoothstep(0,0.24,t)*(1-smoothstep(6.28,6.77,t))])
