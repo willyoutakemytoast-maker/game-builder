@@ -1124,7 +1124,7 @@ func _process(delta: float) -> void:
 	refresh()
 	step_support(delta, support_pressed)
 	step_support_drops(delta)
-	if current_zone >= 2:
+	if true:
 		if current_zone == 2 and is_instance_valid(zone2_street):
 			zone2_street.step_fx(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
@@ -1167,10 +1167,18 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
-	if current_zone == 3:
-		# Crates and barrels only (health); the last crate sits right before the gate arena.
-		for spec3 in [["crate", Vector2(560.0, 404.0)], ["barrel", Vector2(1160.0, 398.0)],
-				["crate", Vector2(1360.0, 412.0)]]:
+	var zone_specs := {
+		# Zone 1 city street: trash cans heal, the newspaper box gives a support.
+		1: [["trash_can", Vector2(470.0, 400.0)], ["newspaper_box", Vector2(1010.0, 392.0)],
+			["crate", Vector2(1330.0, 408.0)], ["trash_can", Vector2(1720.0, 404.0)]],
+		# Zone 3 Club Tartarus: ice buckets heal, the urn gives a support, the brazier
+		# sets a fire that burns enemies, and the lucky crate before the arena gives Epic+.
+		3: [["ice_bucket", Vector2(560.0, 404.0)], ["brazier", Vector2(880.0, 396.0)],
+			["gold_urn", Vector2(1160.0, 398.0)], ["ice_bucket", Vector2(1360.0, 412.0)],
+			["lucky_crate", Vector2(1600.0, 400.0)]],
+	}
+	if zone_specs.has(current_zone):
+		for spec3 in zone_specs[current_zone]:
 			var p3: Node2D = Zone2PropScript.new()
 			p3.setup(str(spec3[0]), Vector2(spec3[1]))
 			p3.broken.connect(_on_zone2_prop_broken)
@@ -1196,7 +1204,32 @@ func _spawn_zone2_props() -> void:
 		$Actors.add_child(p)
 		zone2_props.append(p)
 
+# Brazier fire on the road: every 0.5 s it burns enemies standing in it.
+var burn_patches: Array = []
+const BURN_TICK := 0.5
+const BURN_HALF := Vector2(62.0, 24.0)
+
+
+func _step_burn_patches(dt: float) -> void:
+	for b in burn_patches.duplicate():
+		b["t"] = float(b["t"]) - dt
+		b["tick"] = float(b["tick"]) - dt
+		if float(b["tick"]) <= 0.0:
+			b["tick"] = BURN_TICK
+			var at: Vector2 = b["pos"]
+			for e in enemies.duplicate():
+				if not is_instance_valid(e) or not enemies.has(e):
+					continue
+				var gap: Vector2 = e.position - at
+				if absf(gap.x) <= BURN_HALF.x and absf(gap.y) <= BURN_HALF.y:
+					apply_reaction_strike(e, "lean", 1 if gap.x >= 0.0 else -1, 1, {
+						"attack_id": next_attack_id("brazier_burn"), "lean_level": 0, "breaks_armor": true})
+		if float(b["t"]) <= 0.0:
+			burn_patches.erase(b)
+
+
 func _step_zone2_props(dt: float, attacking: bool) -> void:
+	_step_burn_patches(dt)
 	_prop_hit_cd = maxf(0.0, _prop_hit_cd - dt)
 	for p in zone2_props:
 		if not is_instance_valid(p):
@@ -1211,7 +1244,20 @@ func _step_zone2_props(dt: float, attacking: bool) -> void:
 				p.take_hit(feet.x)
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
-	if kind == "crate" or kind == "barrel":
+	if kind == "newspaper_box" or kind == "gold_urn":
+		if not support_drop_pool.is_empty():
+			spawn_support_drop(world_pos, gacha_pick())
+	elif kind == "lucky_crate":
+		camera_shake_time = maxf(camera_shake_time, 0.12)
+		camera_shake_amp = maxf(camera_shake_amp, 3.0)
+		if not support_drop_pool.is_empty():
+			spawn_support_drop(world_pos, gacha_pick(SupportGachaScript.EPIC))
+	elif kind == "trash_can" or kind == "ice_bucket":
+		hp = mini(MAX_HP, hp + 2)
+	elif kind == "brazier":
+		boss_shake(0.12, 4.0)
+		burn_patches.append({"pos": world_pos, "t": float(prop.KINDS["brazier"]["loop"]), "tick": 0.0})
+	elif kind == "crate" or kind == "barrel":
 		if hp < MAX_HP:
 			hp = mini(MAX_HP, hp + 2)
 		elif not support_drop_pool.is_empty():
@@ -1436,6 +1482,7 @@ func reset_wave() -> void:
 	clear_daggers()
 	clear_support_drops()
 	_spawn_zone2_props()
+	burn_patches.clear()
 	menoga = null
 	if is_instance_valid(hero_react):
 		hero_react.cancel()

@@ -65,7 +65,11 @@ func _run() -> void:
 
 	# 5. Switch back to Zone 1 cleanly.
 	demo.load_zone(1)
-	if demo.current_zone != 1 or not demo.get_node("Street").visible or demo.zone2_street.visible or not demo.zone2_props.is_empty():
+	var zone1_kinds_ok := true
+	for pr in demo.zone2_props:
+		if not (str(pr.kind) in ["trash_can", "newspaper_box", "crate"]):
+			zone1_kinds_ok = false
+	if demo.current_zone != 1 or not demo.get_node("Street").visible or demo.zone2_street.visible or not zone1_kinds_ok:
 		push_error("zone2_check: failed to return cleanly to Zone 1")
 		quit(1)
 		return
