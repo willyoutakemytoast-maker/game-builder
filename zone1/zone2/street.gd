@@ -28,22 +28,9 @@ func _ready() -> void:
 	fg_layer.z_index = 12
 	add_child(fg_layer)
 
-	for bx in [240.0, 1080.0, 1890.0]:
-		var barrier := Sprite2D.new()
-		barrier.texture = BARRIER_TEX
-		barrier.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		barrier.centered = false
-		barrier.position = Vector2(bx, 540.0 - BARRIER_TEX.get_height() + 8.0)
-		fg_layer.add_child(barrier)
-
-	for lx in [580.0, 1520.0, 2340.0]:
-		var lamp := Sprite2D.new()
-		lamp.texture = LAMP_TEX
-		lamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		lamp.centered = false
-		lamp.position = Vector2(lx, 540.0 - LAMP_TEX.get_height() + 18.0)
-		fg_layer.add_child(lamp)
-		_lamp_glows.append(lamp)
+	# The old street lamps and barriers were removed for the Chicago backdrop,
+	# which paints its own lamps. New foreground props go in fg_layer.
+	_lamp_glows.clear()
 
 
 func set_view(left: float) -> void:

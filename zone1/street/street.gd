@@ -40,13 +40,7 @@ func _ready() -> void:
 	fg_layer.z_as_relative = false
 	fg_layer.z_index = 12
 	add_child(fg_layer)
-	for lx in [620.0, 1540.0]:
-		var lamp := Sprite2D.new()
-		lamp.texture = LAMP_TEX
-		lamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		lamp.centered = false
-		lamp.position = Vector2(lx, 540.0 - LAMP_TEX.get_height() + 18.0)
-		fg_layer.add_child(lamp)
+	# Old street lamps removed for the new backdrop; new foreground props go in fg_layer.
 
 
 func set_view(left: float) -> void:
