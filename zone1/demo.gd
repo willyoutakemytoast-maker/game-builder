@@ -1919,7 +1919,7 @@ const HERO_LANE_MIN := 22.0         # world px (thug punch lane is 18)
 const HERO_TIPS := {                # per strike 1..3, art px
 	"mags_noctis": [94.0, 93.0, 102.0],
 	"comet_eclipse": [125.0, 127.0, 149.0],
-	"e_va": [141.0, 141.0, 143.0],
+	"e_va": [144.0, 144.0, 144.0],       # Digital Whip art, hit frames 3 / 6 / 13
 }
 const KYUBI_FOX_HALF := 30.0        # fox sprite half width, art px
 const KYUBI_ORBIT_DEPTH := 0.38     # the foxes' orbit is this flat (kyubi.gd)
