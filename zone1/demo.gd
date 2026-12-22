@@ -1125,7 +1125,7 @@ func _spawn_zone2_props() -> void:
 	if current_zone == 3:
 		# Crates and barrels only (health); the last crate sits right before the gate arena.
 		for spec3 in [["crate", Vector2(560.0, 404.0)], ["barrel", Vector2(1160.0, 398.0)],
-				["crate", Vector2(1500.0, 412.0)]]:
+				["crate", Vector2(1360.0, 412.0)]]:
 			var p3: Node2D = Zone2PropScript.new()
 			p3.setup(str(spec3[0]), Vector2(spec3[1]))
 			p3.broken.connect(_on_zone2_prop_broken)
