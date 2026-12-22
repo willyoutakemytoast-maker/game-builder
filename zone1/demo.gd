@@ -654,6 +654,9 @@ func street_max_x() -> float:
 var support_drop_pool: Array = []
 var support_drops: Array[Sprite2D] = []
 var support_rng := RandomNumberGenerator.new()
+const SupportGachaScript := preload("res://support_gacha.gd")
+var gacha = SupportGachaScript.new()
+var gacha_toast := {}          # {"text", "color", "t"} shown when a drop is picked up
 
 func support_drop_bounds() -> Rect2:
 	# While a wave locks the camera the player cannot leave the wave's walls.
@@ -669,13 +672,42 @@ func clamp_support_drop(at: Vector2) -> Vector2:
 	return Vector2(clampf(at.x, bounds.position.x, bounds.end.x), clampf(at.y, bounds.position.y, bounds.end.y))
 
 # Roll the 10% chance for one defeated enemy. Returns the drop or null.
-func roll_support_drop(at: Vector2) -> Sprite2D:
+# Enemy KO: a SUPPORT_DROP_CHANCE roll, then the gacha picks who. min_rarity > 0
+# (mini-boss) always drops, at that rarity or better.
+func roll_support_drop(at: Vector2, min_rarity: int = 0) -> Sprite2D:
 	if support_drop_pool.is_empty():
 		return null
-	if support_rng.randf() >= SUPPORT_DROP_CHANCE:
+	if min_rarity <= 0 and support_rng.randf() >= SUPPORT_DROP_CHANCE:
 		return null
-	var who = support_drop_pool[support_rng.randi_range(0, support_drop_pool.size() - 1)]
-	return spawn_support_drop(at, who)
+	return spawn_support_drop(at, gacha_pick(min_rarity))
+
+
+func support_key(who) -> String:
+	if who == null or not is_instance_valid(who):
+		return ""
+	for k in ["support:rosa", "lilreaper", "raelin", "rayn", "exa", "shyver", "cora", "saber", "jc", "jes", "nachtnova", "mango", "bones", "tulcavaryar", "sylas", "ember_shade"]:
+		var var_name: String = k.get_slice(":", 0)
+		if get(var_name) == who:
+			return k.get_slice(":", 1) if ":" in k else k
+	return ""
+
+
+func support_rarity(who) -> int:
+	return SupportGachaScript.rarity_of(support_key(who))
+
+
+# Roll the gacha over the current drop pool and return that support node.
+func gacha_pick(min_rarity: int = 0):
+	var keys: Array = []
+	var by_key := {}
+	for who in support_drop_pool:
+		var k := support_key(who)
+		if k.is_empty():
+			continue
+		keys.append(k)
+		by_key[k] = who
+	var key: String = gacha.roll(support_rng, keys, min_rarity)
+	return by_key.get(key, support_drop_pool[0])
 
 func spawn_support_drop(at: Vector2, who) -> Sprite2D:
 	var spot := clamp_support_drop(at)
@@ -688,6 +720,17 @@ func spawn_support_drop(at: Vector2, who) -> Sprite2D:
 		drop.hframes = 8
 	drop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	drop.set_meta("support", who)
+	var rarity := support_rarity(who)
+	drop.set_meta("rarity", rarity)
+	var glow := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for i in 20:
+		pts.append(Vector2.from_angle(TAU * i / 20.0) * Vector2(22, 22))
+	glow.polygon = pts
+	var gc: Color = SupportGachaScript.COLORS[rarity]
+	glow.color = Color(gc.r, gc.g, gc.b, 0.22 + 0.1 * rarity)
+	glow.show_behind_parent = true
+	drop.add_child(glow)
 	drop.set_meta("ground", spot)
 	drop.set_meta("age", 0.0)
 	drop.position = spot
@@ -728,6 +771,8 @@ func collect_support_drop(drop: Sprite2D) -> void:
 	drop.queue_free()
 	if who == null or not is_instance_valid(who):
 		return
+	var r := support_rarity(who)
+	gacha_toast = {"text": "%s  %s" % [SupportGachaScript.STARS[r], SupportGachaScript.NAMES[r]], "color": SupportGachaScript.COLORS[r], "t": 0.0}
 	var previous = equipped_support
 	if previous != null and is_instance_valid(previous) and previous != who:
 		clear_support_charges(previous)
@@ -1170,8 +1215,7 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 		if hp < MAX_HP:
 			hp = mini(MAX_HP, hp + 2)
 		elif not support_drop_pool.is_empty():
-			var who = support_drop_pool[support_rng.randi_range(0, support_drop_pool.size() - 1)]
-			spawn_support_drop(world_pos, who)
+			spawn_support_drop(world_pos, gacha_pick())
 	elif kind == "hydrant":
 		camera_shake_time = maxf(camera_shake_time, 0.16)
 		camera_shake_amp = maxf(camera_shake_amp, 5.0)
@@ -1710,7 +1754,7 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		return true
 	if null_rift_try_swallow(e):
 		note_kill(e.get_meta("tough", false))
-		roll_support_drop(drop_at)
+		roll_support_drop(drop_at, SupportGachaScript.EPIC if str(e.get_meta("rank", "normal")) == "miniboss" else 0)
 		return true
 	if auto_knockdown and e.has_method("begin_knockdown"):
 		e.begin_knockdown()
@@ -1718,7 +1762,7 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		e.down = true
 	corpses.append(e)
 	note_kill(e.get_meta("tough", false))
-	roll_support_drop(drop_at)
+	roll_support_drop(drop_at, SupportGachaScript.EPIC if str(e.get_meta("rank", "normal")) == "miniboss" else 0)
 	return true
 
 # Reusable enemy-agnostic reaction strike resolver. Works for Thug and any future
