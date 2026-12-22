@@ -4141,6 +4141,9 @@ func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, atta
 func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 	if not is_instance_valid(e) or is_burning(e):
 		return
+	if e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn")):
+		e.get_meta("afterburn").queue_free()
+		e.remove_meta("afterburn")
 	var b: Node2D = BurnScript.new()
 	b.kind = _burn_kind(e)
 	b.green = green
@@ -4155,7 +4158,7 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 	var rosa_fx: Node = e.get_meta("fire") if e.has_meta("fire") else null
 	if is_instance_valid(rosa_fx):
 		rosa_fx.visible = false
-	burns.append({"enemy": e, "node": b, "rosa_fx": rosa_fx,
+	burns.append({"enemy": e, "node": b, "rosa_fx": rosa_fx, "green": green,
 		"dir": 1 if push_dir >= 0 else -1, "start_x": e.position.x})
 
 
@@ -4226,6 +4229,28 @@ func _end_burn(r: Dictionary) -> void:
 		var fx = r["rosa_fx"]
 		if is_instance_valid(fx):
 			fx.visible = true
+		elif enemies.has(e) and r.get("node_done", true):
+			start_afterburn(e, bool(r.get("green", false)))
+
+
+# After getting up from the burn the enemy smoulders for a few seconds (orange,
+# or green if Rosa lit it). Skipped while Rosa's own flames are still on it.
+const AfterburnScript := preload("res://burn/afterburn.gd")
+
+
+func start_afterburn(e: Sprite2D, green: bool) -> void:
+	if not is_instance_valid(e):
+		return
+	if e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn")):
+		e.get_meta("afterburn").queue_free()
+	var a: Node2D = AfterburnScript.new()
+	a.green = green
+	e.add_child(a)
+	e.set_meta("afterburn", a)
+
+
+func is_afterburning(e: Node) -> bool:
+	return is_instance_valid(e) and e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn"))
 
 
 func clear_burns() -> void:

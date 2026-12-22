@@ -125,6 +125,27 @@ func _run() -> void:
 		demo.enemies.erase(h)
 		h.queue_free()
 
+	# Afterburn: after getting up the enemy smoulders for 3 s (orange, or green
+	# for Rosa's fire), then it dies out. Not on a KO.
+	for g in [false, true]:
+		var ab_e: Sprite2D = demo.spawn_thug(Vector2(500, 447), 1, 12, false, "right", "standard")
+		ab_e.set_meta("entered", true)
+		demo.fire_strike(ab_e, 0, 1, g)
+		while demo.is_burning(ab_e):
+			if ab_e.reaction.is_active():
+				ab_e.advance_knockdown(DT)
+			demo.step_burns(DT)
+		expect(demo.is_afterburning(ab_e), "afterburn starts once the enemy is up (%s)" % ("green" if g else "orange"))
+		var abn = ab_e.get_meta("afterburn")
+		expect(abn.green == g, "afterburn colour matches the fire (%s)" % ("green" if g else "orange"))
+		for i in int(3.1 / DT):
+			if is_instance_valid(abn):
+				abn.step(DT)
+		await process_frame
+		expect(not demo.is_afterburning(ab_e), "afterburn dies out after about 3 s")
+		demo.enemies.erase(ab_e)
+		ab_e.queue_free()
+
 	# Push-back: 1.5 body widths, moving with the airborne frames, still after landing.
 	for d in [1, -1]:
 		var p: Sprite2D = demo.spawn_thug(Vector2(700, 447), 1, 6, false, "right", "standard")
