@@ -172,8 +172,8 @@ func _run() -> void:
 	var ds: float = game.depth_scale(440.0)
 	var thug_near = game.spawn_thug(Vector2(560.0, 440.0), 1, 6, true, "right")
 	var thug_edge = game.spawn_thug(Vector2(500.0 + 132.0 * ds, 440.0 + 21.0 * ds), 1, 6, true, "right") # +132 local px, +21 local y -> HIT
-	var thug_far = game.spawn_thug(Vector2(500.0 + 138.0 * ds, 440.0), 1, 6, true, "right") # +138 local px -> MISS
-	var thug_lane = game.spawn_thug(Vector2(560.0, 440.0 + 25.0 * ds), 1, 6, true, "right") # +25 local y -> MISS
+	var thug_far = game.spawn_thug(Vector2(500.0 + 200.0 * ds, 440.0), 1, 6, true, "right") # beyond whip tip + body -> MISS
+	var thug_lane = game.spawn_thug(Vector2(560.0, 440.0 + 34.0 * ds), 1, 6, true, "right") # +34 local y (beyond the 22 px lane) -> MISS
 	var thug_back = game.spawn_thug(Vector2(440.0, 440.0), 1, 6, true, "right") # -60 px behind -> MISS
 
 	var x0_near: float = thug_near.position.x

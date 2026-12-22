@@ -232,8 +232,8 @@ func check_reach_behind_and_multi_enemy() -> void:
 
 			var inside: Sprite2D = game.spawn_thug(Vector2(450.0 + side * (55.0 * sc), ly), lane, 10, false, "right")
 			var near_edge: Sprite2D = game.spawn_thug(Vector2(450.0 + side * (world_reach - 2.0), ly), lane, 10, false, "right")
-			var outside: Sprite2D = game.spawn_thug(Vector2(450.0 + side * (115.0 * sc), ly), lane, 10, false, "right")
-			var behind: Sprite2D = game.spawn_thug(Vector2(450.0 - side * (30.0 * sc), ly), lane, 10, false, "left")
+			var outside: Sprite2D = game.spawn_thug(Vector2(450.0 + side * (150.0 * sc), ly), lane, 10, false, "right")
+			var behind: Sprite2D = game.spawn_thug(Vector2(450.0 - side * (50.0 * sc), ly), lane, 10, false, "left")
 			var other_lane: int = 1 if lane == 0 else 0
 			var off_lane: Sprite2D = game.spawn_thug(Vector2(450.0 + side * (55.0 * sc), game.lane_y(450.0, other_lane)), other_lane, 10, false, "right")
 
@@ -254,7 +254,7 @@ func check_reach_behind_and_multi_enemy() -> void:
 
 			expect(inside.get_meta("life") == 7, "lane=%d side=%d inside(55px) took 3 hits (1 per strike), hp=%d" % [lane, side, inside.get_meta("life")])
 			expect(near_edge.get_meta("life") == 7, "lane=%d side=%d near_edge(90px) took 3 hits (multi-enemy), hp=%d" % [lane, side, near_edge.get_meta("life")])
-			expect(outside.get_meta("life") == 10, "lane=%d side=%d outside(115px) took 0 hits, hp=%d" % [lane, side, outside.get_meta("life")])
+			expect(outside.get_meta("life") == 10, "lane=%d side=%d outside(150px) took 0 hits, hp=%d" % [lane, side, outside.get_meta("life")])
 			expect(behind.get_meta("life") == 10, "lane=%d side=%d behind took 0 hits, hp=%d" % [lane, side, behind.get_meta("life")])
 			expect(off_lane.get_meta("life") == 10, "lane=%d side=%d other lane took 0 hits, hp=%d" % [lane, side, off_lane.get_meta("life")])
 

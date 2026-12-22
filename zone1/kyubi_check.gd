@@ -158,8 +158,18 @@ func _run() -> void:
 				game.feet = Vector2(500, 440)
 				game.refresh()
 				var axis := Vector2.from_angle(TAU * float(j) / 16.0)
-				var e_in = game.spawn_thug(game.feet + axis * (rad - 1.0), 1, 6, true, "right")
-				var e_out = game.spawn_thug(game.feet + axis * (rad + 2.0), 1, 6, true, "right")
+				# The fox orbit: an ellipse R across, R x 0.38 deep (scaled with depth),
+				# grown by a fox (30 art px) + the enemy's half body across and the
+				# 22 px hero lane in depth. In just inside the edge, out just outside.
+				var sc: float = game.depth_scale(game.feet.y)
+				var e_in = game.spawn_thug(game.feet, 1, 6, true, "right")
+				var e_out = game.spawn_thug(game.feet, 1, 6, true, "right")
+				var half: float = game.enemy_body_half(e_in)
+				var across: float = rad * sc + 30.0 * sc + half
+				var deep: float = rad * sc * 0.38 + 22.0
+				var edge: float = 1.0 / sqrt(pow(axis.x / across, 2.0) + pow(axis.y / deep, 2.0))
+				e_in.position = game.feet + axis * (edge * 0.92)
+				e_out.position = game.feet + axis * (edge * 1.08)
 				var before_dist: float = e_in.position.distance_to(game.feet)
 				game.kyubi_struck.clear()
 				game.kyubi_strike(n, rad)

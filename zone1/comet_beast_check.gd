@@ -143,7 +143,7 @@ func _run() -> void:
 	var e_giant: Sprite2D = game.spawn_thug(Vector2(400 + 185.0 * dscale, 440), 1, 15, false, "right")
 	var e_wave_far: Sprite2D = game.spawn_thug(Vector2(400 + 290.0 * dscale, 440), 1, 15, false, "right")
 	var e_beyond: Sprite2D = game.spawn_thug(Vector2(400 + 360.0 * dscale, 440), 1, 15, false, "right")
-	var e_behind: Sprite2D = game.spawn_thug(Vector2(400 - 30.0 * dscale, 440), 1, 15, false, "left")
+	var e_behind: Sprite2D = game.spawn_thug(Vector2(400 - 50.0 * dscale, 440), 1, 15, false, "left")
 
 	game.comet_beast.t = 1.0
 	game.comet_beast._reset_combo()

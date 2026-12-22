@@ -37,6 +37,7 @@ func _run() -> void:
 		expect(str(b.kind) == kind.capitalize(), "%s uses the %s sheets (%s)" % [kind, kind.capitalize(), str(b.kind)])
 		expect(e.self_modulate.a == 0.0 and e.visible, "%s: only its own sprite is hidden" % kind)
 		expect(e.reaction.is_active(), "%s is knocked down under the burn" % kind)
+		expect(not b.is_processing(), "%s: the burn is stepped only by the game (no double speed)" % kind)
 		demo.fire_strike(e, 2, 1, false)
 		expect(int(e.get_meta("life")) == life - 4, "%s: a second fire hit just deals damage" % kind)
 		var face_down_seen := false

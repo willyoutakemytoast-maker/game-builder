@@ -71,12 +71,14 @@ func run() -> void:
 		expect(tip >= width * 2 - 2, "contact frame %d reaches the full two spaces" % (k + 1))
 
 	for lane_y in [384.0, 447.0, 510.0]:
-		var reach: float = width * 2.0 * game.depth_scale(lane_y)
+		# The disc tip is two character spaces out; a hit lands once the tip
+		# reaches the front of the thug's body (tip + its half body width).
+		var reach: float = width * 2.0 * game.depth_scale(lane_y) + game.ENEMY_BODY_HALF * game.depth_scale(lane_y)
 		for side in [1, -1]:
 			var inside := swing(side, lane_y, reach - 4.0)
 			var outside := swing(side, lane_y, reach + 6.0)
 			print("lane_y=", lane_y, " side=", side, " reach=", snappedf(reach, 0.1), " inside hits=", inside, " outside hits=", outside)
-			expect(inside == 3, "thug just inside two character spaces takes all three hits")
-			expect(outside == 0, "thug just beyond two character spaces is not hit")
+			expect(inside == 3, "thug whose body the disc reaches takes all three hits")
+			expect(outside == 0, "thug just beyond the disc tip + body is not hit")
 	print("YOYO_RANGE_OK" if failures == 0 else "YOYO_RANGE_FAIL")
 	quit(0 if failures == 0 else 1)

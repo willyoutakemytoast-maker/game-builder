@@ -153,7 +153,7 @@ func test_ground_comet_both_directions_and_rules() -> void:
 
 		var a = game.spawn_thug(Vector2(600.0 + 42.0 * sc * side, lane_y - 10.0), 1, 6, false, "right")
 		var b = game.spawn_thug(Vector2(600.0 + 82.0 * sc * side, lane_y + 10.0), 1, 6, false, "right")
-		var c = game.spawn_thug(Vector2(600.0 + 170.0 * sc * side, lane_y), 1, 6, false, "right")
+		var c = game.spawn_thug(Vector2(600.0 + 230.0 * sc * side, lane_y), 1, 6, false, "right")   # beyond fist tip + body
 		for e in [a, b, c]:
 			e.set_meta("entered", true)
 
@@ -165,7 +165,7 @@ func test_ground_comet_both_directions_and_rules() -> void:
 		for i in 120:
 			game.fight(DT, i < 55)
 			var h: int = a.get_meta("life")
-			expect(h == b.get_meta("life") and c.get_meta("life") == 6, "comet group side=%d two in-range match & control stays 6" % side)
+			expect(h == b.get_meta("life") and c.get_meta("life") == 6, "comet group side=%d two in-range match & control stays 6 (a%d b%d c%d i%d)" % [side, a.get_meta("life"), b.get_meta("life"), c.get_meta("life"), i])
 			if h != last:
 				snapshots.append(h)
 				last = h

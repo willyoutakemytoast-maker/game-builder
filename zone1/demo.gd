@@ -1240,13 +1240,26 @@ func _step_zone2_props(dt: float, attacking: bool) -> void:
 		if not is_instance_valid(p):
 			continue
 		p.step(dt)
-		if attacking and _prop_hit_cd <= 0.0 and p.intact:
-			var diff: Vector2 = p.position - feet
-			# Only props in front of the player (a little overlap allowed), on the same lane.
-			var ahead: float = diff.x * float(player_facing())
-			if ahead >= -12.0 and ahead <= 78.0 and absf(diff.y) <= 36.0:
-				_prop_hit_cd = 0.22
-				p.take_hit(feet.x)
+		if attacking and _prop_hit_cd <= 0.0 and p.intact and hero_reaches_prop(p):
+			_prop_hit_cd = 0.22
+			p.take_hit(feet.x)
+
+# Breakables use the same reach rule as enemies, with each hero's own weapon:
+# yo-yo, sword, fists, whip, or Kyubi's fox orbit. Bowman's daggers break
+# props in flight (step_daggers), so his bow doesn't swing at them.
+const PROP_LANE := 36.0
+
+
+func hero_reaches_prop(p: Node2D) -> bool:
+	var half: float = p.intact_half_width() if p.has_method("intact_half_width") else 28.0
+	if is_kyubi():
+		var r: float = kyubi_sprite.HEIGHT_PX * 0.5 * float(maxi(1, kyubi_sprite.stage))
+		return kyubi_reaches(feet, r, p, half)
+	if is_bowman():
+		return false
+	var tip := hero_tip(1) * depth_scale(feet.y)       # the first strike's (shortest) tip
+	return hero_reaches(feet, player_facing(), tip, PROP_LANE, p, half)
+
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
 	if kind == "newspaper_box" or kind == "gold_urn":
@@ -1894,20 +1907,64 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 				rx.start_stomp(facing, ko, attack_id)
 	return true
 
+# --- Hero reach: one rule for every playable character -------------------------
+# A hit lands when the weapon's visible tip reaches the FRONT of the enemy's
+# body, not its centre: reach = tip + the enemy's half body width. An enemy
+# pressed up against the hero (centre a little behind the hero's) still counts.
+# Lane: never tighter than the thugs' own punch lane, so a thug that can hit
+# you can be hit back. Tips are measured from each hero's attack art (art px
+# from the sprite centre, scaled with depth like the sprites).
+const ENEMY_BODY_HALF := 36.0       # thug guard pose half width, art px
+const HERO_LANE_MIN := 22.0         # world px (thug punch lane is 18)
+const HERO_TIPS := {                # per strike 1..3, art px
+	"mags_noctis": [94.0, 93.0, 102.0],
+	"comet_eclipse": [125.0, 127.0, 149.0],
+	"e_va": [141.0, 141.0, 143.0],
+}
+const KYUBI_FOX_HALF := 30.0        # fox sprite half width, art px
+const KYUBI_ORBIT_DEPTH := 0.38     # the foxes' orbit is this flat (kyubi.gd)
+
+
+func enemy_body_half(e: Node2D) -> float:
+	return float(e.get_meta("body_half", ENEMY_BODY_HALF)) * absf(e.scale.x)
+
+
+func hero_tip(strike_number: int) -> float:
+	var tips: Array = HERO_TIPS.get(character_id, [])
+	if tips.is_empty():
+		return YOYO_REACH
+	return float(tips[clampi(strike_number - 1, 0, tips.size() - 1)])
+
+
+func hero_reaches(origin: Vector2, facing: int, tip_world: float, lane_world: float, target: Node2D, half: float) -> bool:
+	var diff: Vector2 = target.position - origin
+	var forward := diff.x * float(facing)
+	return forward >= -half and forward <= tip_world + half and absf(diff.y) <= maxf(lane_world, HERO_LANE_MIN)
+
+
 func targets_in_forward_box(origin: Vector2, facing: int, reach: float, lane_tol: float) -> Array[Sprite2D]:
 	var sc := depth_scale(origin.y)
-	var world_reach := reach * sc
-	var world_lane := lane_tol * sc
 	var out: Array[Sprite2D] = []
 	for e in enemies.duplicate():
 		if not is_instance_valid(e):
 			continue
-		var diff: Vector2 = e.position - origin
-		var forward := diff.x * float(facing)
-		if forward >= 0.0 and forward <= world_reach and absf(diff.y) <= world_lane:
+		if hero_reaches(origin, facing, reach * sc, lane_tol * sc, e, enemy_body_half(e)):
 			if not out.has(e):
 				out.append(e)
 	return out
+
+
+# Kyubi's foxes orbit him in a flat ellipse (radius R across, R x 0.38 deep),
+# so his hit area is that ellipse grown by a fox and an enemy body across and
+# by the hero lane in depth, all round him (front and back).
+func kyubi_reaches(origin: Vector2, radius_local: float, target: Node2D, half: float) -> bool:
+	var sc := depth_scale(origin.y)
+	var diff: Vector2 = target.position - origin
+	var across := radius_local * sc + KYUBI_FOX_HALF * sc + half
+	var deep := maxf(radius_local * sc * KYUBI_ORBIT_DEPTH, 0.0) + HERO_LANE_MIN
+	var u := diff.x / across
+	var v := diff.y / deep
+	return u * u + v * v <= 1.0
 
 # Co-op / multiplayer strike resolver so independent player characters can combine
 # attacks (e.g., Player 1 Mags launch -> settle -> Player 2 Comet stomp).
@@ -1922,7 +1979,7 @@ func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector
 		var strike_dmg: int = mags_sprite.get_strike_damage(strike_number, damage.yoyo)
 		var knockback: float = mags_sprite.get_strike_knockback(strike_number)
 		var stagger_time: float = maxf(mags_sprite.get_strike_stagger(strike_number), 0.34)
-		var targets := targets_in_forward_box(origin, dir, mags_sprite.sword_reach, mags_sprite.lane_tolerance)
+		var targets := targets_in_forward_box(origin, dir, HERO_TIPS["mags_noctis"][clampi(strike_number - 1, 0, 2)], mags_sprite.lane_tolerance)
 		var mode := "launch" if strike_number == 3 else "lean"
 		for e in targets:
 			if strike_number == 3 and _mags_flame_burns(e):
@@ -1940,7 +1997,7 @@ func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector
 	elif attacker_id == Characters.COMET_ECLIPSE_ID:
 		var strike_dmg: int = comet_sprite.get_strike_damage(strike_number, damage.yoyo)
 		var knockback: float = comet_sprite.get_strike_knockback(strike_number)
-		var targets := targets_in_forward_box(origin, dir, comet_sprite.brawler_reach, comet_sprite.lane_tolerance)
+		var targets := targets_in_forward_box(origin, dir, HERO_TIPS["comet_eclipse"][clampi(strike_number - 1, 0, 2)], comet_sprite.lane_tolerance)
 		var mode := "stomp" if strike_number == 3 else ("knockdown" if strike_number == 2 else "lean")
 		for e in targets:
 			if apply_reaction_strike(e, mode, dir, strike_dmg, {
@@ -2738,9 +2795,7 @@ func silver_hit(stage: int) -> void:
 	for e in enemies.duplicate():
 		if "reaction" in e and e.reaction != null and not e.reaction.can_accept_standing_hit():
 			continue
-		var gap: Vector2 = e.position - feet
-		var ahead := gap.x * facing
-		if ahead < 0.0 or ahead > reach or absf(gap.y) >= DEPTH[stage]:
+		if not hero_reaches(feet, facing, reach, DEPTH[stage], e, enemy_body_half(e)):
 			continue
 		if hit_enemy(e, damage.yoyo):
 			continue
@@ -2767,7 +2822,7 @@ func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
 	var knockback: float = mags_sprite.get_strike_knockback(strike_number)
 	var stagger_time: float = maxf(mags_sprite.get_strike_stagger(strike_number), 0.34)
 	var aid: Variant = attack_id if attack_id != null else next_attack_id("mags_%d" % strike_number)
-	var targets := mags_sprite.targets_in_reach(enemies)
+	var targets := targets_in_forward_box(feet, facing, hero_tip(strike_number), mags_sprite.lane_tolerance)
 	var mode := "launch" if strike_number == 3 else "lean"
 	for e in targets:
 		if strike_number == 3 and _mags_flame_burns(e):
@@ -2793,7 +2848,7 @@ func comet_hit(strike_number: int, attack_id: Variant = null) -> void:
 	var strike_dmg: int = comet_sprite.get_strike_damage(strike_number, damage.yoyo)
 	var knockback: float = comet_sprite.get_strike_knockback(strike_number)
 	var aid: Variant = attack_id if attack_id != null else next_attack_id("comet_%d" % strike_number)
-	var targets := comet_sprite.targets_in_reach(enemies)
+	var targets := targets_in_forward_box(feet, facing, hero_tip(strike_number), comet_sprite.lane_tolerance)
 	var mode := "stomp" if strike_number == 3 else ("knockdown" if strike_number == 2 else "lean")
 	for e in targets:
 		apply_reaction_strike(e, mode, facing, strike_dmg, {
@@ -2817,7 +2872,7 @@ func eva_hit(strike_number: int) -> void:
 	var strike_dmg: int = eva_sprite.get_strike_damage(strike_number, damage.yoyo)
 	var knockback: float = eva_sprite.get_strike_knockback(strike_number)
 	var stagger_time: float = eva_sprite.get_strike_stagger(strike_number)
-	var targets := eva_sprite.targets_in_reach(enemies)
+	var targets := targets_in_forward_box(feet, facing, hero_tip(strike_number), eva_sprite.lane_tolerance)
 	var hit_this_strike: Array = []
 	for e in targets:
 		if hit_this_strike.has(e) or not is_instance_valid(e):
@@ -2842,12 +2897,11 @@ func kyubi_strike(stage_number: int, reach: float) -> void:
 	var strike_dmg: int = kyubi_sprite.get_strike_damage(stage_number, damage.yoyo)
 	var knockback: float = kyubi_sprite.get_strike_knockback(stage_number)
 	var stagger_time: float = kyubi_sprite.get_strike_stagger(stage_number)
-	var reach_sq := reach * reach
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or kyubi_struck.has(e.get_instance_id()):
 			continue
 		var diff: Vector2 = e.position - feet
-		if diff.length_squared() > reach_sq:
+		if not kyubi_reaches(feet, reach, e, enemy_body_half(e)):
 			continue
 		kyubi_struck[e.get_instance_id()] = true
 		if hit_enemy(e, strike_dmg):
@@ -2965,6 +3019,24 @@ func step_daggers(dt: float) -> void:
 					var space := maxf(0.0, (wall - hit_target.position.x) * facing)
 					hit_target.position.x += facing * minf(kb * kb_mult, space)
 					hit_target.stagger(stag)
+			if is_instance_valid(node):
+				node.queue_free()
+			continue
+
+		# Daggers break props they fly into (Bowman's way to smash breakables).
+		var prop_hit: Node2D = null
+		for p in zone2_props:
+			if not is_instance_valid(p) or not p.intact:
+				continue
+			var ph: float = p.intact_half_width() if p.has_method("intact_half_width") else 28.0
+			if p.position.x < seg_min_x - ph or p.position.x > seg_max_x + ph:
+				continue
+			if absf(p.position.y - next_pos.y) > PROP_LANE:
+				continue
+			prop_hit = p
+			break
+		if prop_hit != null:
+			prop_hit.take_hit(prev_pos.x)
 			if is_instance_valid(node):
 				node.queue_free()
 			continue
@@ -3984,8 +4056,10 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 	b.green = green
 	b.z_index = 3                       # above the fire streams
 	b.scale = Vector2(1.0 if push_dir >= 0 else -1.0, 1.0)   # the art falls away to the right
-	b.set_process(false)                 # stepped by step_burns
 	e.add_child(b)
+	# After add_child: NOTIFICATION_READY re-enables _process, which made the
+	# burn run twice a frame (double speed). step_burns steps it.
+	b.set_process(false)
 	e.set_meta("burn_node", b)
 	e.self_modulate.a = 0.0             # hide only the enemy's own sprite
 	var rosa_fx: Node = e.get_meta("fire") if e.has_meta("fire") else null

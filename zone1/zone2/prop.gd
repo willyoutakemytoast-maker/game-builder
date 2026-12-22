@@ -88,6 +88,10 @@ func setup(p_kind: String, pos: Vector2) -> void:
 	queue_redraw()
 
 
+func intact_half_width() -> float:
+	return float((KINDS[kind]["tex"] as Texture2D).get_width()) * ART_SCALE * 0.5 * absf(scale.x)
+
+
 func intact_height() -> float:
 	return float((KINDS[kind]["tex"] as Texture2D).get_height()) * ART_SCALE
 

@@ -142,8 +142,8 @@ func _run() -> void:
 	game.enemies.clear()
 	var e_near: Sprite2D = game.spawn_thug(Vector2(500 + 40.0 * dscale, 440), 1, 6, false, "right")
 	var e_edge: Sprite2D = game.spawn_thug(Vector2(500 + 82.0 * dscale, 440), 1, 6, false, "right")
-	var e_far: Sprite2D = game.spawn_thug(Vector2(500 + 120.0 * dscale, 440), 1, 6, false, "right")
-	var e_behind: Sprite2D = game.spawn_thug(Vector2(500 - 30.0 * dscale, 440), 1, 6, false, "left")
+	var e_far: Sprite2D = game.spawn_thug(Vector2(500 + 200.0 * dscale, 440), 1, 6, false, "right")
+	var e_behind: Sprite2D = game.spawn_thug(Vector2(500 - 50.0 * dscale, 440), 1, 6, false, "left")
 
 	# Trigger strike 1 (damage 1), strike 2 (damage 1), strike 3 (damage 2)
 	var near_x0: float = e_near.position.x
