@@ -74,6 +74,7 @@ var bones := preload("res://bones/support.gd").new()
 var tulcavaryar := preload("res://tulcavaryar/support.gd").new()
 var sylas := preload("res://sylas/support.gd").new()
 var ember_shade := preload("res://embershade/support.gd").new()
+var nodoka := preload("res://nodoka/support.gd").new()
 var equipped_support: Node = null
 var _pending_support_action: Callable = Callable()
 var _pending_support_consume := false
@@ -199,6 +200,7 @@ func _ready() -> void:
 	add_child(tulcavaryar)
 	add_child(sylas)
 	add_child(ember_shade)
+	add_child(nodoka)
 	actor.add_to_group(&"players")
 	$Actors.add_child(actor)
 	var shadow := Polygon2D.new()
@@ -275,7 +277,7 @@ func _ready() -> void:
 	add_child(idle_anim)
 	idle_anim.setup(actor, hero, mags_sprite, comet_sprite, bowman_sprite, eva_sprite, kyubi_sprite)
 	equip_support(support)
-	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade]
+	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
 	_put_summons_on_street()
 	support_rng.randomize()
 	refresh()
@@ -356,6 +358,8 @@ func select_character(next_id: String) -> bool:
 		sylas.cancel()
 	if is_instance_valid(ember_shade):
 		ember_shade.cancel()
+	if is_instance_valid(nodoka):
+		nodoka.cancel()
 	silver.cancel()
 	clear_daggers()
 	mags_bonk_rain.cancel(false)
@@ -447,6 +451,8 @@ func _exit_tree() -> void:
 		sylas.cancel()
 	if is_instance_valid(ember_shade):
 		ember_shade.cancel()
+	if is_instance_valid(nodoka):
+		nodoka.cancel()
 
 func is_reaper_combat_locked() -> bool:
 	return is_instance_valid(lilreaper) and lilreaper.is_combat_locked()
@@ -486,6 +492,8 @@ func is_support_summon_protected() -> bool:
 	if is_instance_valid(sylas) and sylas.is_active():
 		return true
 	if is_instance_valid(ember_shade) and ember_shade.is_active():
+		return true
+	if is_instance_valid(nodoka) and nodoka.is_active():
 		return true
 	if is_instance_valid(support) and float(support.cast) >= 0.0:
 		return true
@@ -562,6 +570,8 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 	if is_instance_valid(sylas) and sylas.is_active():
 		return false
 	if is_instance_valid(ember_shade) and ember_shade.is_active():
+		return false
+	if is_instance_valid(nodoka) and nodoka.is_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -659,7 +669,6 @@ var support_drops: Array[Sprite2D] = []
 var support_rng := RandomNumberGenerator.new()
 const SupportGachaScript := preload("res://support_gacha.gd")
 var gacha = SupportGachaScript.new()
-var gacha_toast := {}          # {"text", "color", "t"} shown when a drop is picked up
 
 func support_drop_bounds() -> Rect2:
 	# While a wave locks the camera the player cannot leave the wave's walls.
@@ -688,7 +697,7 @@ func roll_support_drop(at: Vector2, min_rarity: int = 0) -> Sprite2D:
 func support_key(who) -> String:
 	if who == null or not is_instance_valid(who):
 		return ""
-	for k in ["support:rosa", "lilreaper", "raelin", "rayn", "exa", "shyver", "cora", "saber", "jc", "jes", "nachtnova", "mango", "bones", "tulcavaryar", "sylas", "ember_shade"]:
+	for k in ["support:rosa", "lilreaper", "raelin", "rayn", "exa", "shyver", "cora", "saber", "jc", "jes", "nachtnova", "mango", "bones", "tulcavaryar", "sylas", "ember_shade", "nodoka"]:
 		var var_name: String = k.get_slice(":", 0)
 		if get(var_name) == who:
 			return k.get_slice(":", 1) if ":" in k else k
@@ -723,17 +732,7 @@ func spawn_support_drop(at: Vector2, who) -> Sprite2D:
 		drop.hframes = 8
 	drop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	drop.set_meta("support", who)
-	var rarity := support_rarity(who)
-	drop.set_meta("rarity", rarity)
-	var glow := Polygon2D.new()
-	var pts := PackedVector2Array()
-	for i in 20:
-		pts.append(Vector2.from_angle(TAU * i / 20.0) * Vector2(22, 22))
-	glow.polygon = pts
-	var gc: Color = SupportGachaScript.COLORS[rarity]
-	glow.color = Color(gc.r, gc.g, gc.b, 0.22 + 0.1 * rarity)
-	glow.show_behind_parent = true
-	drop.add_child(glow)
+	drop.set_meta("rarity", support_rarity(who))   # internal only, never shown to players
 	drop.set_meta("ground", spot)
 	drop.set_meta("age", 0.0)
 	drop.position = spot
@@ -774,8 +773,7 @@ func collect_support_drop(drop: Sprite2D) -> void:
 	drop.queue_free()
 	if who == null or not is_instance_valid(who):
 		return
-	var r := support_rarity(who)
-	gacha_toast = {"text": "%s  %s" % [SupportGachaScript.STARS[r], SupportGachaScript.NAMES[r]], "color": SupportGachaScript.COLORS[r], "t": 0.0}
+
 	var previous = equipped_support
 	if previous != null and is_instance_valid(previous) and previous != who:
 		clear_support_charges(previous)
@@ -827,8 +825,8 @@ func refresh_support_hud() -> void:
 	support.portrait.visible = charged
 	if who != null and is_instance_valid(who) and "portrait" in who and who.portrait is Sprite2D and who.portrait.texture != null:
 		support.portrait.texture = who.portrait.texture
-	support.hint.modulate = Color("c4d8ff") if who == lilreaper else (Color("ff8a7a") if who == raelin else (Color("8fd8ff") if who == rayn else (Color("ff9ac2") if who == exa else (Color("8ce8ff") if who == shyver else (Color("e476ff") if who == cora else (Color("ffa84e") if who == saber else (Color("ff665e") if who == jc else (Color("66f0e0") if who == jes else (Color("c284ff") if who == nachtnova else (Color("f4c45c") if who == mango else (Color("7eff8e") if who == bones else (Color("b0e46e") if who == tulcavaryar else (Color("88ffcf") if who == sylas else (Color("ff9a4a") if who == ember_shade else Color("acff68")))))))))))))))
-	var label_name := "LILREAPERJR" if who == lilreaper else ("RAELIN" if who == raelin else ("RAYN" if who == rayn else ("EXA" if who == exa else ("SHYVER" if who == shyver else ("CORA" if who == cora else ("SABER" if who == saber else ("J.C." if who == jc else ("JES" if who == jes else ("NACHTNOVA" if who == nachtnova else ("MANGO" if who == mango else ("BONES" if who == bones else ("TULCAVARYAR" if who == tulcavaryar else ("SYLAS" if who == sylas else ("EMBER SHADE" if who == ember_shade else "SUPPORT"))))))))))))))
+	support.hint.modulate = Color("c4d8ff") if who == lilreaper else (Color("ff8a7a") if who == raelin else (Color("8fd8ff") if who == rayn else (Color("ff9ac2") if who == exa else (Color("8ce8ff") if who == shyver else (Color("e476ff") if who == cora else (Color("ffa84e") if who == saber else (Color("ff665e") if who == jc else (Color("66f0e0") if who == jes else (Color("c284ff") if who == nachtnova else (Color("f4c45c") if who == mango else (Color("7eff8e") if who == bones else (Color("b0e46e") if who == tulcavaryar else (Color("88ffcf") if who == sylas else (Color("ff9a4a") if who == ember_shade else (Color("e0aaff") if who == nodoka else Color("acff68"))))))))))))))))
+	var label_name := "LILREAPERJR" if who == lilreaper else ("RAELIN" if who == raelin else ("RAYN" if who == rayn else ("EXA" if who == exa else ("SHYVER" if who == shyver else ("CORA" if who == cora else ("SABER" if who == saber else ("J.C." if who == jc else ("JES" if who == jes else ("NACHTNOVA" if who == nachtnova else ("MANGO" if who == mango else ("BONES" if who == bones else ("TULCAVARYAR" if who == tulcavaryar else ("SYLAS" if who == sylas else ("EMBER SHADE" if who == ember_shade else ("NODOKA & SAYOKO" if who == nodoka else "SUPPORT")))))))))))))))
 	support.hint.text = "%s   •   E / RT" % label_name if charged else "SUPPORT   •   EMPTY"
 	var ready: bool = who != null and is_instance_valid(who) and who.has_method("can_activate") and who.can_activate()
 	support.hint.disabled = not ready or is_support_tossing()
@@ -848,8 +846,10 @@ func clear_support_drops() -> void:
 			drop.queue_free()
 	support_drops.clear()
 
-# F2 Balance menu helper: 0 = NONE, 1..16 = ROSA..EMBER SHADE
+# F2 Balance menu helper: 0 = NONE, 1..17 = ROSA..NODOKA & SAYOKO
 func get_tuner_support_index() -> int:
+	if equipped_support == nodoka and support_has_charge(nodoka):
+		return 17
 	if equipped_support == ember_shade and support_has_charge(ember_shade):
 		return 16
 	if equipped_support == sylas and support_has_charge(sylas):
@@ -885,7 +885,7 @@ func get_tuner_support_index() -> int:
 	return 0
 
 func set_tuner_support(index: int) -> void:
-	var roster: Array = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade]
+	var roster: Array = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
 	var idx := wrapi(index, 0, roster.size() + 1)
 	if idx == 0:
 		for s in roster:
@@ -1020,7 +1020,7 @@ func _input(event: InputEvent) -> void:
 		load_zone(current_zone % 3 + 1)
 		return
 	if debug_keys and event is InputEventKey and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
-		var quick_map := {KEY_1: nachtnova, KEY_2: mango, KEY_3: bones, KEY_4: tulcavaryar, KEY_5: sylas, KEY_6: ember_shade}
+		var quick_map := {KEY_1: nachtnova, KEY_2: mango, KEY_3: bones, KEY_4: tulcavaryar, KEY_5: sylas, KEY_6: ember_shade, KEY_7: nodoka}
 		var target_sup: Node = quick_map[event.keycode]
 		if not is_support_tossing() and is_instance_valid(target_sup):
 			if equipped_support != target_sup:
@@ -1473,6 +1473,8 @@ func reset_wave() -> void:
 		sylas.reset()
 	if is_instance_valid(ember_shade):
 		ember_shade.reset()
+	if is_instance_valid(nodoka):
+		nodoka.reset()
 	if equipped_support != null and not support_drop_pool.has(equipped_support) and is_instance_valid(equipped_support) and equipped_support.has_method("reset"):
 		equipped_support.reset()
 	for e in enemies:
@@ -1592,6 +1594,8 @@ func start_life(recovery: float) -> void:
 		sylas.cancel()
 	if is_instance_valid(ember_shade):
 		ember_shade.cancel()
+	if is_instance_valid(nodoka):
+		nodoka.cancel()
 	silver.cancel()
 	yo_taps = 0
 	bonk_tapped = false

@@ -58,7 +58,6 @@ func _draw() -> void:
 		_draw_miniboss_bar()
 		_draw_go_prompt()
 		_draw_zone3_story()
-		_draw_gacha_toast()
 	if tuning:
 		_draw_tuner()
 	elif selecting_character:
@@ -374,6 +373,9 @@ func _draw_tuner() -> void:
 			elif value == 16:
 				sup_text = "EMBER x%d" % int(game.ember_shade.charges)
 				sup_col = Color("ff9a4a")
+			elif value == 17:
+				sup_text = "DRAGONS x%d" % int(game.nodoka.charges)
+				sup_col = Color("e0aaff")
 			label(552, y + 23, sup_text, sup_col, 13)
 		else:
 			for j in game.MAX_HP:
@@ -446,21 +448,3 @@ func _draw_zone3_story() -> void:
 			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
 		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
 			draw_string(body_font, Vector2(0, 440), "Press J to play again", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
-
-
-# Rarity of the support just picked up (support gacha).
-func _draw_gacha_toast() -> void:
-	if not ("gacha_toast" in game) or game.gacha_toast.is_empty():
-		return
-	var t: float = float(game.gacha_toast["t"])
-	game.gacha_toast["t"] = t + get_process_delta_time()
-	if t > 2.0:
-		game.gacha_toast = {}
-		return
-	var a := clampf(minf(t / 0.15, (2.0 - t) / 0.4), 0.0, 1.0)
-	var c: Color = game.gacha_toast["color"]
-	var text: String = game.gacha_toast["text"]
-	var y := 74.0 - 6.0 * minf(t / 0.3, 1.0)
-	draw_rect(Rect2(14, y - 18, 230, 26), Color(0.05, 0.03, 0.09, 0.8 * a))
-	draw_rect(Rect2(14, y - 18, 230, 26), Color(c.r, c.g, c.b, a), false, 2.0)
-	draw_string(title, Vector2(24, y + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(c.r, c.g, c.b, a))

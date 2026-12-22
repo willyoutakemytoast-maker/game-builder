@@ -26,7 +26,7 @@ func _run() -> void:
 		var k: String = demo.support_key(who)
 		expect(not k.is_empty() and Gacha.TIERS.has(k), "support %s has a rarity" % k)
 		keys.append(k)
-	expect(keys.size() == 16, "16 supports in the gacha (%d)" % keys.size())
+	expect(keys.size() == 17, "17 supports in the gacha (%d)" % keys.size())
 	expect(demo.support_key(demo.support) == "rosa" and demo.support_rarity(demo.mango) == Gacha.LEGENDARY, "keys and tiers line up")
 
 	# Odds without pity (reset pity every roll).
@@ -86,11 +86,16 @@ func _run() -> void:
 		expect(demo.support_drops.size() == 1, "mini-boss always drops a support")
 		if demo.support_drops.size() == 1:
 			expect(int(demo.support_drops[0].get_meta("rarity")) >= Gacha.EPIC, "mini-boss drop is Epic+")
-	# Pickup toast.
+	# Rarity stays internal: no glow on the pickup, no banner when it's picked up.
 	demo.clear_support_drops()
 	var d: Sprite2D = demo.spawn_support_drop(Vector2(600, 447), demo.mango)
+	var glows := 0
+	for c in d.get_children():
+		if c is Polygon2D:
+			glows += 1
+	expect(glows == 0, "pickups don't show their rarity")
 	demo.collect_support_drop(d)
-	expect(str(demo.gacha_toast.get("text", "")).contains("LEGENDARY"), "picking up Mango shows LEGENDARY")
+	expect(not ("gacha_toast" in demo), "no rarity banner on pickup")
 
 	if failures == 0:
 		print("PASS gacha_check")

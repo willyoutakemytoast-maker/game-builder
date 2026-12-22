@@ -7,6 +7,9 @@ extends RefCounted
 # inside it. Pity makes bad luck end: an Epic or better is guaranteed within
 # 10 drops, a Legendary within 40, and Legendary odds climb from drop 30.
 # Mini-bosses always drop Epic or better.
+#
+# Rarity is for the design team only: nothing in the game shows a player a
+# support's rarity (no stars, names or coloured glow on pickups).
 
 const COMMON := 0
 const RARE := 1
@@ -30,6 +33,7 @@ const TIERS := {
 	"rosa": EPIC, "jc": EPIC, "rayn": EPIC, "bones": EPIC,
 	"tulcavaryar": RARE, "saber": RARE, "exa": RARE, "lilreaper": RARE, "raelin": RARE, "nachtnova": RARE,
 	"sylas": COMMON, "ember_shade": COMMON, "jes": COMMON, "shyver": COMMON,
+	"nodoka": COMMON,
 }
 
 var since_epic := 0            # drops since the last Epic or Legendary
