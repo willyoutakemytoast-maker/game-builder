@@ -141,7 +141,7 @@ func _draw_stage() -> void:
 	elif game.wave_index >= game.waves.size():
 		var next_lbl := "CLEAR   /   GATE OF TARTARUS  >>" if znum == 2 else "CLEAR   /   ZONE 02  >>"
 		if znum == 3:
-			next_lbl = "THE GATE IS OPEN" if str(game.gate_state) != "closed" else "CLEAR"
+			next_lbl = "CLUB TARTARUS IS OPEN" if str(game.gate_state) != "closed" else "CLEAR"
 		label(550, 36, next_lbl, MINT)
 	else:
 		label(550, 36, "GO  >>   (F12: ZONE %02d)" % (znum % 3 + 1), GOLD)
@@ -430,13 +430,13 @@ func _draw_zone3_story() -> void:
 		var gx: float = 2080.0 - cam_left
 		draw_rect(Rect2(gx - 92, 70, 184, 30), Color(0.06, 0.04, 0.12, 0.8))
 		draw_rect(Rect2(gx - 92, 70, 184, 30), MINT, false, 2.0)
-		draw_string(title, Vector2(gx - 92, 92), "ENTER THE GATE  ^", HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
+		draw_string(title, Vector2(gx - 92, 92), "ENTER THE CLUB  ^", HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
 	if str(game.gate_state) == "complete":
 		var k: float = clampf(float(game.gate_t) / 0.8, 0.0, 1.0)
 		draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
 		var c := Color(1, 1, 1, k)
 		draw_string(title, Vector2(0, 190), "LEVEL 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
-		draw_string(title, Vector2(0, 226), "You made it inside the Gate of Tartarus", HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
+		draw_string(title, Vector2(0, 226), "You made it inside Club Tartarus", HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
 		var secs := int(game.level_time)
 		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]
 		for i in rows.size():

@@ -1,10 +1,10 @@
 extends Node2D
 # Level 1 — Zone 3: the road to the Gate of Tartarus.
 #
-# Art (Tartarus-Zone3 kit): backdrop.png 2560 x 496 at world (0,44); road from
-# image y 330. gate_doors.png is the closed 408 x 211 composite, top-left at
-# world (1876,163), split at local x 204; each half slides 204 px outward and is
-# clipped so the torchlit passage painted in the backdrop shows through.
+# Art (Club-Tartarus-Zone3 kit): backdrop.png 2560 x 496 at world (0,44); road
+# from world y 374. gate_doors.png is the closed 464 x 187 composite, top-left at
+# world (1848,178), split down the middle; each half slides outward and is
+# clipped so the open club painted in the backdrop shows through.
 # pillar / chain / brazier draw above actors, no collision, none in the arena.
 
 const WIDTH := 2560
@@ -17,8 +17,8 @@ const PROPS := [
 	[preload("res://zone3/brazier.png"), Vector2(1460, 375)],
 ]
 const GATE_X := 2080.0
-const DOORS_TOP_LEFT := Vector2(1876, 163)
-const HALF := 204
+const DOORS_TOP_LEFT := Vector2(1848, 178)
+const HALF := 232
 
 var backdrop: Sprite2D
 var door_l: Sprite2D

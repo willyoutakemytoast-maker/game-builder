@@ -125,7 +125,7 @@ var gate_t := 0.0
 var level_time := 0.0
 var level_kos := 0
 var level_falls := 0
-const GATE_OPEN_TIME := 2.6
+const GATE_OPEN_TIME := 1.3
 const GATE_ENTER_HALF_W := 150.0
 
 # Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss ("IRON JAW").
