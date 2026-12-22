@@ -786,6 +786,16 @@ func collect_support_drop(drop: Sprite2D) -> void:
 		equip_support(who)
 	refresh_support_hud()
 
+func support_charge_count(who) -> int:
+	if who == null or not is_instance_valid(who):
+		return 0
+	if who.has_method("get_charges"):
+		return int(who.get_charges())
+	if "charges" in who:
+		return int(who.charges)
+	return 0
+
+
 func grant_support_charge(who) -> void:
 	if who.has_method("grant_charge"):
 		who.grant_charge()
@@ -1017,7 +1027,7 @@ func _input(event: InputEvent) -> void:
 			refresh_support_hud()
 		return
 	if event is InputEventKey and event.keycode == KEY_F12:
-		load_zone(current_zone % 3 + 1)
+		load_zone(current_zone % 3 + 1, true)
 		return
 	if debug_keys and event is InputEventKey and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
 		var quick_map := {KEY_1: nachtnova, KEY_2: mango, KEY_3: bones, KEY_4: tulcavaryar, KEY_5: sylas, KEY_6: ember_shade, KEY_7: nodoka}
@@ -1135,7 +1145,21 @@ func _process(delta: float) -> void:
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
 
-func load_zone(zone_num: int) -> void:
+# carry_support: moving on to the next zone of the level. The support the player
+# holds keeps its charges, and support drops still on the ground (a mini-boss
+# drop the player walked past) are waiting at the start of the next zone, so the
+# player still chooses whether to swap. A fresh level start (carry false) resets.
+func load_zone(zone_num: int, carry_support: bool = false) -> void:
+	var carried = null
+	var carried_charges := 0
+	var carried_drops: Array = []
+	if carry_support:
+		if equipped_support != null and is_instance_valid(equipped_support):
+			carried = equipped_support
+			carried_charges = support_charge_count(carried)
+		for drop in support_drops:
+			if is_instance_valid(drop) and drop.get_meta("support") != null:
+				carried_drops.append(drop.get_meta("support"))
 	current_zone = clampi(zone_num, 1, 3)
 	if current_zone == 3:
 		waves = ZONE3_WAVES.duplicate(true)
@@ -1154,6 +1178,13 @@ func load_zone(zone_num: int) -> void:
 		zone3_street.visible = (current_zone == 3)
 	reset_wave()
 	feet = Vector2(152, 430) if current_zone >= 2 else Vector2(152, 397)
+	if carried != null and carried_charges > 0:
+		set_support_charges(carried, carried_charges)
+		equip_support(carried)
+		refresh_support_hud()
+	for i in carried_drops.size():
+		var d := spawn_support_drop(Vector2(feet.x + 130.0 + 60.0 * i, feet.y), carried_drops[i])
+		d.set_meta("age", SUPPORT_DROP_FALL)      # already landed, no fall-in
 	hero.flip_h = false
 	mags_sprite.flip_h = false
 	comet_sprite.flip_h = false
@@ -1345,12 +1376,12 @@ func refresh() -> void:
 		reached = true
 		zone_two_requested.emit()
 		if DisplayServer.get_name() != "headless":
-			call_deferred("load_zone", 2)
+			call_deferred("load_zone", 2, true)
 	if current_zone == 2 and wave_index >= waves.size() and feet.x >= 2440.0 and not reached:
 		reached = true
 		zone_three_requested.emit()
 		if DisplayServer.get_name() != "headless":
-			call_deferred("load_zone", 3)
+			call_deferred("load_zone", 3, true)
 
 signal zone_two_requested
 signal zone_three_requested
