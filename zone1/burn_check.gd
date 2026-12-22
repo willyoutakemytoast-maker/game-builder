@@ -41,13 +41,18 @@ func _run() -> void:
 		expect(int(e.get_meta("life")) == life - 4, "%s: a second fire hit just deals damage" % kind)
 		var face_down_seen := false
 		var t := 0.0
+		var n := 0
 		while t < 4.0 and demo.is_burning(e):
-			e.advance_knockdown(DT)
+			n += 1
+			if n % 3 != 0:           # live, the knockdown clock can run behind the burn's
+				e.advance_knockdown(DT)
 			demo.step_burns(DT)
 			t += DT
 		expect(t >= 2.0, "%s: the burn plays its full 2 s (%.2f)" % [kind, t])
 		expect(not demo.is_burning(e) and e.self_modulate.a == 1.0, "%s: burn hands back and the sprite comes back" % kind)
-		expect(e.reaction.is_recovering() or not e.reaction.is_active(), "%s: hands back as it gets up, not while lying face down" % kind)
+		expect(absf(t - (demo.BURN_TIME + demo.BURN_GETUP_TIME)) < 0.05, "%s: hands back after the face-up get-up (%.2f)" % [kind, t])
+		e.advance_knockdown(DT)
+		expect(not e.reaction.is_active(), "%s: standing again when the burn hands back" % kind)
 		while e.reaction.is_active():
 			if e.reaction.is_prone():
 				face_down_seen = true
@@ -108,6 +113,11 @@ func _run() -> void:
 	g.set_meta("entered", true)
 	demo.fire_strike(g, 0, -1, true)
 	var gb: Node2D = g.get_meta("burn_node")
+	gb.age = 2.05
+	expect(gb.getup_frame() == 0, "get-up starts on its lying frame after the landing")
+	gb.age = 2.0 + 0.63
+	expect(gb.getup_frame() == 4, "get-up ends on the fight stance")
+	gb.age = 0.0
 	expect(gb.green and gb.scale.x < 0.0, "green burn, mirrored for a hit from the right")
 	demo.clear_burns()
 	expect(not demo.is_burning(g) and g.self_modulate.a == 1.0, "restart clears burns")

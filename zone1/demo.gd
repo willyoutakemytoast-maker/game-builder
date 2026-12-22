@@ -3934,6 +3934,7 @@ func summon_foot(index: int) -> float:
 # mini-bosses take the damage without the burn (no boss launch rules).
 const BurnScript := preload("res://burn/burn.gd")
 const BURN_TIME := 2.0
+const BURN_GETUP_TIME := 0.64        # burn.gd GETUP_TIMES
 var burns: Array = []        # [{"enemy", "node", "rosa_fx"}]
 
 
@@ -3966,7 +3967,7 @@ func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, atta
 	var ko: bool = apply_reaction_strike(e, "knockdown", push_dir, dmg, {
 		"attack_id": aid,
 		"wall": bounds.y if push_dir > 0 else bounds.x,
-		"duration": BURN_TIME + 0.3,
+		"duration": BURN_TIME + BURN_GETUP_TIME,
 		"fall_duration": 0.14,
 		"allow_grounded": true,
 		"breaks_armor": true,
@@ -4003,7 +4004,15 @@ func step_burns(dt: float) -> void:
 			continue
 		b._process(dt)
 		_burn_push(r, float(b.age))
-		if float(b.age) >= BURN_TIME and not _burn_still_lying(e):
+		var lying := _burn_still_lying(e)
+		b.getup = not lying
+		var age := float(b.age)
+		var rx_on: bool = e.reaction != null and e.reaction.is_active() if "reaction" in e else false
+		if not lying and (age >= BURN_TIME + BURN_GETUP_TIME or (age >= BURN_TIME and not rx_on)):
+			# The burn played the get-up, so the enemy is standing now: end its
+			# knockdown too, or its own face-down lie and kneel would replay.
+			if rx_on and not e.reaction.defeated:
+				e.reaction._finish_recovery()
 			_end_burn(r)
 
 
@@ -4014,14 +4023,12 @@ const BURN_PUSH := 112.0              # 1.5 x the standard thug's 75 px body wid
 const BURN_AIR_TIME := 20.0 / 12.0    # burn art lands on frame 20 at 12 fps
 
 
-# The burn art lands the body face up. Keep that last frame on screen while the
-# enemy is still lying down (or KO'd and fading), and hand back only when it
-# starts to get up, so the enemy's own face-down lying pose never shows.
+# The burn art lands the body face up; it then gets up face up with the burn's
+# own get-up frames and hands back standing. A KO'd body keeps lying face up
+# (the burn's last frame) while it fades.
 func _burn_still_lying(e: Sprite2D) -> bool:
 	var rx = e.reaction if "reaction" in e else null
-	if rx == null or not rx.is_active():
-		return false
-	return rx.defeated or rx.is_prone() or rx.state == rx.State.FALLING
+	return rx != null and rx.defeated
 
 
 func _burn_push(r: Dictionary, age: float) -> void:

@@ -12,6 +12,15 @@ const GREEN_FIRE = {
  &"Standard":preload("res://burn/StandardFireGreen.png"),
  &"Heavy":preload("res://burn/HeavyFireGreen.png")
 }
+# Host addition: face-up get-up after the landing (lie, sit, crouch, rise,
+# stance), from the burn's own facing. Off for a KO, which keeps lying.
+const GETUP = {
+ &"Speed":preload("res://burn/SpeedGetUp.png"),
+ &"Standard":preload("res://burn/StandardGetUp.png"),
+ &"Heavy":preload("res://burn/HeavyGetUp.png")
+}
+const GETUP_TIMES = [0.12, 0.14, 0.14, 0.12, 0.12]   # 0.64 s in all
+var getup:=true
 var kind:=&"Standard"
 var green:=false
 var age:=0.0
@@ -27,7 +36,20 @@ func _process(delta):
   set_process(false)
   completed.emit()
  queue_redraw()
+func getup_frame():
+ if not getup or age<2.0:
+  return -1
+ var t=age-2.0
+ for i in GETUP_TIMES.size():
+  t-=GETUP_TIMES[i]
+  if t<0.0:
+   return i
+ return GETUP_TIMES.size()-1
 func _draw():
+ var g=getup_frame()
+ if g>=0:
+  draw_texture_rect_region(GETUP[kind],Rect2(-96,-206,192,224),Rect2(g*192,0,192,224))
+  return
  var k=mini(23,floori(age*12))
  var layers=[GREEN_FIRE[kind],SETS[kind][1]] if green else SETS[kind]
  for layer in layers:
