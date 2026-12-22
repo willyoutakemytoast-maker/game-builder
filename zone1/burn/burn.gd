@@ -1,0 +1,34 @@
+extends Node2D
+signal landed
+signal completed
+const SETS = {
+ &"Speed":[preload("res://burn/SpeedFire.png"),preload("res://burn/SpeedBody.png")],
+ &"Standard":[preload("res://burn/StandardFire.png"),preload("res://burn/StandardBody.png")],
+ &"Heavy":[preload("res://burn/HeavyFire.png"),preload("res://burn/HeavyBody.png")]
+}
+# Host addition: Rosa's green fire (hue-shifted copies of the fire sheets).
+const GREEN_FIRE = {
+ &"Speed":preload("res://burn/SpeedFireGreen.png"),
+ &"Standard":preload("res://burn/StandardFireGreen.png"),
+ &"Heavy":preload("res://burn/HeavyFireGreen.png")
+}
+var kind:=&"Standard"
+var green:=false
+var age:=0.0
+var touching:=false
+func _ready():
+ texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+func _process(delta):
+ age+=delta
+ if age>=20.0/12 and not touching:
+  touching=true
+  landed.emit()
+ if age>=2:
+  set_process(false)
+  completed.emit()
+ queue_redraw()
+func _draw():
+ var k=mini(23,floori(age*12))
+ var layers=[GREEN_FIRE[kind],SETS[kind][1]] if green else SETS[kind]
+ for layer in layers:
+  draw_texture_rect_region(layer,Rect2(-96,-206,192,224),Rect2(k%6*192,floori(k/6)*224,192,224))

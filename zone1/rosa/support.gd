@@ -223,6 +223,10 @@ func ignite(e):
 			extinguish(e)
 			return
 	e.set_meta("limit", limit)
+	# Rosa's fire is green: play the burn reaction in green (no extra damage; the ticks deal it).
+	if host != null and host.has_method("fire_strike") and limit == 0 and str(rank) == "normal":
+		var dir := 1 if e.global_position.x >= rose.global_position.x else -1
+		host.fire_strike(e, 0, dir, true)
 
 func extinguish(e):
 	if e.has_meta("fire") and is_instance_valid(e.get_meta("fire")):

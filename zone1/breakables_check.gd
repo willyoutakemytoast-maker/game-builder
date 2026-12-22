@@ -111,11 +111,15 @@ func _run() -> void:
 	far.set_meta("entered", true)
 	_break(demo, "brazier", Vector2(880, 396))
 	expect(demo.burn_patches.size() == 1, "brazier leaves fire")
+	var saw_burn := false
 	for i in int(1.6 / DT):
 		e.position = Vector2(900, 400)
 		far.position = Vector2(1100, 400)
 		demo._step_zone2_props(DT, false)
-	expect(int(e.get_meta("life")) <= 3, "fire burns an enemy standing in it (%d)" % int(e.get_meta("life")))
+		demo.step_burns(DT)
+		saw_burn = saw_burn or demo.is_burning(e)
+	expect(int(e.get_meta("life")) == 4, "fire burns an enemy standing in it for 2 (%d)" % int(e.get_meta("life")))
+	expect(saw_burn, "the burning enemy plays the burn reaction")
 	expect(int(far.get_meta("life")) == 6, "fire doesn't reach far enemies")
 	expect(demo.hp == demo.MAX_HP, "fire doesn't hurt the player")
 	for i in int(2.0 / DT):

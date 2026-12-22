@@ -238,6 +238,9 @@ func _on_struck(target: Node2D, _lane: StringName) -> void:
 				target.down = true
 			rx.defeated = true
 		return
+	if host.has_method("fire_strike") and not CAPS.has(rank):
+		host.fire_strike(target, dmg, push_dir, false, aid)
+		return
 	if host.has_method("apply_reaction_strike"):
 		var can_kd: bool = rank != "boss" and (rx == null or rx.profile == null or bool(rx.profile.knockdownable))
 		var mode := "knockdown" if can_kd else "lean"

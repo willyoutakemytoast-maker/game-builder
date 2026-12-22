@@ -1226,8 +1226,9 @@ func _step_burn_patches(dt: float) -> void:
 					continue
 				var gap: Vector2 = e.position - at
 				if absf(gap.x) <= BURN_HALF.x and absf(gap.y) <= BURN_HALF.y:
-					apply_reaction_strike(e, "lean", 1 if gap.x >= 0.0 else -1, 1, {
-						"attack_id": next_attack_id("brazier_burn"), "lean_level": 0, "breaks_armor": true})
+					if is_burning(e):
+						continue
+					fire_strike(e, 2, 1 if gap.x >= 0.0 else -1, false)
 		if float(b["t"]) <= 0.0:
 			burn_patches.erase(b)
 
@@ -1489,6 +1490,7 @@ func reset_wave() -> void:
 	clear_support_drops()
 	_spawn_zone2_props()
 	burn_patches.clear()
+	clear_burns()
 	menoga = null
 	breaker = null
 	if is_instance_valid(hero_react):
@@ -3191,6 +3193,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		if is_instance_valid(ctrl):
 			ctrl.step(dt)
 	step_daggers(dt)
+	step_burns(dt)
 	_step_boss_fleeing(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
@@ -3912,3 +3915,103 @@ func step_summon_depth() -> void:
 
 func summon_foot(index: int) -> float:
 	return float(_summon_depth[index]["wrap"].position.y) if index < _summon_depth.size() else 0.0
+
+
+# ===================================================================
+# Fire damage: Dragon Burn reaction (Burn kit)
+# ===================================================================
+# Any fire hit on a regular enemy plays the burn: the enemy's own sprite is
+# hidden, the burn sheets (fire, then body) play over 2 s while the reaction
+# system knocks it down and slides it, then the enemy's own ground pose and
+# get-up (or defeat) take over. Rosa's fire uses the green copies. Bosses and
+# mini-bosses take the damage without the burn (no boss launch rules).
+const BurnScript := preload("res://burn/burn.gd")
+const BURN_TIME := 2.0
+var burns: Array = []        # [{"enemy", "node", "rosa_fx"}]
+
+
+func is_burning(e: Node) -> bool:
+	return is_instance_valid(e) and e.has_meta("burn_node") and is_instance_valid(e.get_meta("burn_node"))
+
+
+func _burn_kind(e: Node) -> StringName:
+	var arch := str(e.get("archetype_id")) if "archetype_id" in e else "standard"
+	if arch == "speed":
+		return &"Speed"
+	if arch == "heavy":
+		return &"Heavy"
+	return &"Standard"
+
+
+# One fire hit: damage plus the burn reaction. Returns true if it KO'd.
+func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, attack_id: Variant = null) -> bool:
+	if not is_instance_valid(e) or not enemies.has(e):
+		return false
+	var rank := str(e.get_meta("rank", "normal"))
+	var aid: Variant = attack_id if attack_id != null else next_attack_id("fire")
+	if is_burning(e):
+		return hit_enemy(e, dmg, false) if dmg > 0 else false
+	if rank == "boss" or rank == "miniboss" or e.has_method("is_boss_body"):
+		if dmg > 0:
+			return apply_reaction_strike(e, "lean", push_dir, dmg, {"attack_id": aid, "lean_level": 1, "breaks_armor": true})
+		return false
+	var bounds := wave_bounds()
+	var ko: bool = apply_reaction_strike(e, "knockdown", push_dir, dmg, {
+		"attack_id": aid,
+		"wall": bounds.y if push_dir > 0 else bounds.x,
+		"duration": BURN_TIME + 0.3,
+		"fall_duration": 0.14,
+		"allow_grounded": true,
+		"breaks_armor": true,
+	})
+	start_burn(e, push_dir, green)
+	return ko
+
+
+func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
+	if not is_instance_valid(e) or is_burning(e):
+		return
+	var b: Node2D = BurnScript.new()
+	b.kind = _burn_kind(e)
+	b.green = green
+	b.z_index = 3                       # above the fire streams
+	b.scale = Vector2(1.0 if push_dir >= 0 else -1.0, 1.0)   # the art falls away to the right
+	b.set_process(false)                 # stepped by step_burns
+	e.add_child(b)
+	e.set_meta("burn_node", b)
+	e.self_modulate.a = 0.0             # hide only the enemy's own sprite
+	var rosa_fx: Node = e.get_meta("fire") if e.has_meta("fire") else null
+	if is_instance_valid(rosa_fx):
+		rosa_fx.visible = false
+	burns.append({"enemy": e, "node": b, "rosa_fx": rosa_fx})
+
+
+func step_burns(dt: float) -> void:
+	for r in burns.duplicate():
+		var e: Sprite2D = r["enemy"]
+		var b: Node2D = r["node"]
+		if not is_instance_valid(e) or not is_instance_valid(b):
+			burns.erase(r)
+			continue
+		b._process(dt)
+		if float(b.age) >= BURN_TIME:
+			_end_burn(r)
+
+
+func _end_burn(r: Dictionary) -> void:
+	burns.erase(r)
+	var e = r["enemy"]
+	if is_instance_valid(r["node"]):
+		r["node"].queue_free()
+	if is_instance_valid(e):
+		e.self_modulate.a = 1.0
+		e.remove_meta("burn_node")
+		var fx = r["rosa_fx"]
+		if is_instance_valid(fx):
+			fx.visible = true
+
+
+func clear_burns() -> void:
+	for r in burns.duplicate():
+		_end_burn(r)
+	burns.clear()
