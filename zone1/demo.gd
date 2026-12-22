@@ -1920,6 +1920,11 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opts: Dictionary = {}) -> bool:
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
+	# A burning enemy plays the burn through (flung back, landing, face-up
+	# get-up). Other hits only do damage: a new knockdown or launch here would
+	# end before the burn and free the enemy while it still looks on fire.
+	if is_burning(e):
+		return hit_enemy(e, dmg, false) if dmg > 0 else false
 	var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
 	var attack_id: Variant = opts.get("attack_id", null)
 	if rx != null:
@@ -4170,6 +4175,11 @@ func step_burns(dt: float) -> void:
 		b.getup = not lying
 		var age := float(b.age)
 		var rx_on: bool = e.reaction != null and e.reaction.is_active() if "reaction" in e else false
+		# Safety net: if anything ever frees a living burning enemy before the
+		# burn is done, end the burn now so a burning silhouette never walks.
+		if not lying and not rx_on and enemies.has(e) and age < BURN_TIME:
+			_end_burn(r)
+			continue
 		if not lying and (age >= BURN_TIME + BURN_GETUP_TIME or (age >= BURN_TIME and not rx_on)):
 			# The burn played the get-up, so the enemy is standing now: end its
 			# knockdown too, or its own face-down lie and kneel would replay.

@@ -97,6 +97,34 @@ func _run() -> void:
 		expect(seen_at_landing, tag + ": still there at 1.9 s, flung the full push, not faded")
 		expect(not is_instance_valid(kk) or not demo.corpses.has(kk), tag + ": fades out after landing (gone by %.2f s)" % tt)
 
+	# Other hits on a burning enemy (Lil Reaper's blackout cut, combo launches,
+	# short knockdowns) only do damage: the burn plays through in full and the
+	# enemy is never free to walk while it still looks on fire.
+	for kind2 in ["heavy", "standard", "speed"]:
+		var h: Sprite2D = demo.spawn_thug(Vector2(500, 447), 1, 12, kind2 == "heavy", "right", kind2)
+		h.set_meta("entered", true)
+		demo.fire_strike(h, 1, 1, false)
+		var life0: int = int(h.get_meta("life"))
+		var tt := 0.0
+		var free_while_burning := false
+		var cut_done := false
+		while tt < 4.0 and demo.is_burning(h):
+			if not cut_done and tt >= 0.5:
+				cut_done = true
+				demo.apply_reaction_strike(h, "knockdown", -1, 1, {"attack_id": demo.next_attack_id("reaper_cut"), "duration": 0.6, "allow_grounded": true, "breaks_armor": true})
+				demo.apply_reaction_strike(h, "launch", -1, 1, {"attack_id": demo.next_attack_id("combo"), "allow_grounded": true})
+			if h.reaction.is_active():
+				h.advance_knockdown(DT)
+			demo.step_burns(DT)
+			tt += DT
+			if demo.is_burning(h) and not h.reaction.is_active():
+				free_while_burning = true
+		expect(int(h.get_meta("life")) == life0 - 2, "%s: hits on a burning enemy still do damage" % kind2)
+		expect(absf(tt - (demo.BURN_TIME + demo.BURN_GETUP_TIME)) < 0.05, "%s: the burn plays through in full after other hits (%.2f s)" % [kind2, tt])
+		expect(not free_while_burning, "%s: never free to walk while it still looks on fire" % kind2)
+		demo.enemies.erase(h)
+		h.queue_free()
+
 	# Push-back: 1.5 body widths, moving with the airborne frames, still after landing.
 	for d in [1, -1]:
 		var p: Sprite2D = demo.spawn_thug(Vector2(700, 447), 1, 6, false, "right", "standard")
