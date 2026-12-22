@@ -114,6 +114,29 @@ func _run() -> void:
 	_strike("dark_kyubi", 1)
 	expect(int(close.get_meta("life")) < 20, "kyubi stage 1 reaches a thug at its punching distance")
 
+	# Bosses are wider than thugs: the reach rule uses their own body width.
+	game.select_character("mags_noctis")
+	for pair in [["Menoga", game.MenogaScript, 53.0], ["Axel Graves", game.BreakerScript, 46.0]]:
+		_clear()
+		game.feet = Vector2(900.0, 447.0)
+		game.hero.flip_h = false
+		game.refresh()
+		var boss: Sprite2D = pair[1].new()
+		boss.setup(game, 1)
+		game.get_node("Actors").add_child(boss)
+		game.apply_depth_scale(boss, 447.0)
+		game.enemies.append(boss)
+		var sc: float = game.depth_scale(447.0)
+		var bh: float = float(pair[2]) * absf(boss.scale.x)
+		expect(absf(game.enemy_body_half(boss) - bh) < 0.01, "%s has its own body width (%.1f)" % [pair[0], game.enemy_body_half(boss)])
+		var tip: float = game.hero_tip(1) * sc
+		boss.position = Vector2(900.0 + tip + bh - 3.0, 447.0)
+		expect(game.targets_in_forward_box(game.feet, 1, game.hero_tip(1), 18.0).has(boss), "%s: the sword reaching the front of her/his body hits" % pair[0])
+		boss.position = Vector2(900.0 + tip + bh + 8.0, 447.0)
+		expect(not game.targets_in_forward_box(game.feet, 1, game.hero_tip(1), 18.0).has(boss), "%s: beyond the body misses" % pair[0])
+		game.enemies.erase(boss)
+		boss.queue_free()
+
 	# Breakables: each hero's own reach; Bowman's daggers break them in flight.
 	game.load_zone(1)
 	_clear()

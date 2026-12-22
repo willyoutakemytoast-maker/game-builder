@@ -113,6 +113,9 @@ func is_boss_body() -> bool:
 
 
 func setup(game: Node, players: int = 1) -> void:
+	# Hit body for the heroes' reach rule (demo.enemy_body_half): half the
+	# standing silhouette in art px, measured like the thug's 36. Menoga is wider.
+	set_meta("body_half", 53.0)
 	host = game
 	var life := int(round(BASE_LIFE * (1.0 + EXTRA_PLAYER_LIFE * maxf(0.0, float(players - 1)))))
 	set_meta("base_life", life)
