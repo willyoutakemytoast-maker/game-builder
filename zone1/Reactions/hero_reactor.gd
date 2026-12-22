@@ -184,6 +184,21 @@ func begin_throw() -> void:
 	_tile(7)
 
 
+# Held up in front (Breaker's headbutt): grabbed pose, feet on the ground facing him.
+func begin_front_hold(boss: Sprite2D) -> bool:
+	if not _ensure_frames():
+		return false
+	_boss = boss
+	mode = "held"
+	t = 0.0
+	flip_h = boss.flip_h
+	_hide_hero()
+	visible = true
+	position = Vector2(0, -64)
+	_tile(4)
+	return true
+
+
 func cancel_hold() -> void:
 	if mode == "held":
 		_finish()

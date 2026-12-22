@@ -1,0 +1,224 @@
+{
+  "vest_guard": {
+    "fps": 4,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "vest_walk": {
+    "fps": 7,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "vest_run": {
+    "fps": 10,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "vest_steel_knuckles": {
+    "fps": 12,
+    "count": 16,
+    "loop": false,
+    "events": {
+      "3": "jab_1",
+      "6": "cross_1",
+      "11": "heavy_2"
+    }
+  },
+  "vest_shoulder_check": {
+    "fps": 12,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "4": "charge_3",
+      "9": "stop"
+    }
+  },
+  "vest_concrete_crusher": {
+    "fps": 12,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "7": "shockwave_3"
+    }
+  },
+  "vest_toss_barrel": {
+    "fps": 10,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "3": "lift",
+      "8": "throw_2"
+    }
+  },
+  "vest_toss_crate": {
+    "fps": 10,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "3": "lift",
+      "8": "throw_2"
+    }
+  },
+  "vest_headbutt": {
+    "fps": 11,
+    "count": 9,
+    "loop": false,
+    "events": {
+      "1": "grab",
+      "5": "headbutt_2",
+      "7": "release"
+    }
+  },
+  "vest_hit": {
+    "fps": 10,
+    "count": 3,
+    "loop": false,
+    "events": {}
+  },
+  "vest_stagger": {
+    "fps": 6,
+    "count": 5,
+    "loop": false,
+    "events": {}
+  },
+  "vest_shock": {
+    "fps": 9,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "vest_launch": {
+    "fps": 8,
+    "count": 3,
+    "loop": false,
+    "events": {}
+  },
+  "vest_land": {
+    "fps": 6,
+    "count": 5,
+    "loop": false,
+    "events": {}
+  },
+  "vest_shed_vest": {
+    "fps": 7,
+    "count": 8,
+    "loop": false,
+    "events": {
+      "4": "phase_two"
+    }
+  },
+  "rage_guard": {
+    "fps": 4,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "rage_walk": {
+    "fps": 8.4,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "rage_run": {
+    "fps": 12,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "rage_steel_knuckles": {
+    "fps": 12,
+    "count": 16,
+    "loop": false,
+    "events": {
+      "3": "jab_1",
+      "6": "cross_1",
+      "11": "heavy_2"
+    }
+  },
+  "rage_shoulder_check": {
+    "fps": 12,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "4": "charge_3",
+      "9": "stop"
+    }
+  },
+  "rage_concrete_crusher": {
+    "fps": 12,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "7": "shockwave_3"
+    }
+  },
+  "rage_toss_barrel": {
+    "fps": 10,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "3": "lift",
+      "8": "throw_2"
+    }
+  },
+  "rage_toss_crate": {
+    "fps": 10,
+    "count": 12,
+    "loop": false,
+    "events": {
+      "3": "lift",
+      "8": "throw_2"
+    }
+  },
+  "rage_headbutt": {
+    "fps": 11,
+    "count": 9,
+    "loop": false,
+    "events": {
+      "1": "grab",
+      "5": "headbutt_2",
+      "7": "release"
+    }
+  },
+  "rage_hit": {
+    "fps": 10,
+    "count": 3,
+    "loop": false,
+    "events": {}
+  },
+  "rage_stagger": {
+    "fps": 6,
+    "count": 5,
+    "loop": false,
+    "events": {}
+  },
+  "rage_shock": {
+    "fps": 9,
+    "count": 4,
+    "loop": true,
+    "events": {}
+  },
+  "rage_launch": {
+    "fps": 8,
+    "count": 3,
+    "loop": false,
+    "events": {}
+  },
+  "rage_land": {
+    "fps": 6,
+    "count": 5,
+    "loop": false,
+    "events": {}
+  },
+  "rage_defeat": {
+    "fps": 6,
+    "count": 8,
+    "loop": false,
+    "events": {
+      "5": "lucky_crate"
+    }
+  }
+}

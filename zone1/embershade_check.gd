@@ -108,7 +108,8 @@ func _run() -> void:
 			demo._process(1.0 / 60.0)
 			t += 1.0 / 60.0
 		var dealt := life_before - int(boss.get_meta("life"))
-		expect(dealt >= 1 and dealt <= 2, "mini-boss takes 1-2 from a full volley (took %d)" % dealt)
+		var cap := maxi(1, floori(float(boss.get_meta("max_hp")) * float(demo.BOSS_BONK_CAPS["miniboss"])))
+		expect(dealt >= 1 and dealt <= cap, "mini-boss takes at most its 15%% cap (%d) from a full volley (took %d)" % [cap, dealt])
 		expect(ember.skill.street.position.x + ember.skill.position.x >= demo.wave_bounds().x - 0.5, "Zone 2 bomb area stays inside the wave bounds")
 
 	# 3. Defeat mid-volley cancels the cast and its protection.

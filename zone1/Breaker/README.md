@@ -1,0 +1,8 @@
+# Axel Graves • Level 1, Zone 2
+Copy Breaker to res://Breaker. Assign Breaker.tres to an AnimatedSprite2D, nearest filter, centered and position (0,-82) relative to the ground anchor. Faces left. Use flip_h for right. Transparent PNG sheets have four columns, 224x192 cells and pivot (112,178). model.png is a two-row reference. See clips.json for actual frame counts, looping and zero-based frame events. Some poses hold for multiple frames.
+
+Start with vest_guard. Play vest_shed_vest once at half HP and use rage_ clips afterwards. Walk and run playback is already 20% faster in rage. Increase actual movement speed separately. Follow rage_shoulder_check with rage_concrete_crusher. Play rage_defeat once on KO.
+
+On frame_changed fire each event once per playback. Numbers following attack event names indicate proposed HP damage. Stop charge hit detection on stop, limit to one hit per target. On crusher frame 7 play art/impact.png at ground contact 44 px forward, four columns, two rows, 320x112 cells, 16 fps, centered. Use an oval area. Grab only on contact, cancel on miss. On lift hide the original object and on throw spawn art/oil_barrel.png or art/wooden_crate.png near the outstretched hands, about 68 px forward and 100 px up. Suggested displayed size 38x56 or 38x38. Rotate barrel sideways. Use game physics for travel. Held and thrown objects are separate illustrations.
+
+Play launch while game physics supplies vertical motion, hold last frame until floor contact then land. Shock is a reaction pose loop for your electrical overlay. Hit or stagger covers hydrant pushback. This is art and animation data. The game supplies AI, hit areas, targets, damage, drops, physics and status effects.

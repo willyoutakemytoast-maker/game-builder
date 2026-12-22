@@ -94,6 +94,8 @@ var _prop_hit_cd := 0.0
 
 const Zone3StreetScript := preload("res://zone3/street.gd")
 const MenogaScript := preload("res://Menoga/menoga_boss.gd")
+const BreakerScript := preload("res://Breaker/breaker_boss.gd")
+var breaker: Sprite2D = null
 var zone3_street: Node2D = null
 # Level 1 — Zone 3 (Road to the Gate of Tartarus): 5 waves, then the boss,
 # MENOGA, Gate Guardian. Beat her, the gate opens, walk inside: Level 1 complete.
@@ -128,7 +130,7 @@ var level_falls := 0
 const GATE_OPEN_TIME := 1.3
 const GATE_ENTER_HALF_W := 150.0
 
-# Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss ("IRON JAW").
+# Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss (AXEL GRAVES, "Breaker").
 const ZONE2_WAVES := [
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
 		"thugs": [[3, false, "right", 0, "standard"], [2, false, "right", 2, "speed"], [3, false, "left", 1, "standard"], [2, false, "bottom", 1, "speed"]]},
@@ -141,7 +143,7 @@ const ZONE2_WAVES := [
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
 		"thugs": [[6, true, "right", 1, "heavy"], [2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
 	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
-		"thugs": [[18, true, "right", 1, "heavy", "miniboss"], [2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]]},
+		"thugs": [[2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
 ]
 
 # Six camera-locked waves along zone 1, four thugs each, no reinforcements.
@@ -1484,6 +1486,7 @@ func reset_wave() -> void:
 	_spawn_zone2_props()
 	burn_patches.clear()
 	menoga = null
+	breaker = null
 	if is_instance_valid(hero_react):
 		hero_react.cancel()
 	boss_holding = false
@@ -1706,6 +1709,8 @@ func start_wave() -> void:
 	var wave: Dictionary = waves[wave_index]
 	if str(wave.get("boss", "")) == "menoga":
 		spawn_menoga()
+	elif str(wave.get("boss", "")) == "breaker":
+		spawn_breaker()
 	var slots := {"left": 0, "right": 0, "bottom": 0}
 	for spec in wave.thugs:
 		var entry: String = spec[2]
@@ -1797,7 +1802,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		e.begin_knockdown()
 		corpses.append(e)
 		note_kill(true)
-		on_boss_defeated(e)
+		if e == menoga:
+			on_boss_defeated(e)
 		return true
 	if null_rift_try_swallow(e):
 		note_kill(e.get_meta("tough", false))
@@ -3726,3 +3732,96 @@ func boss_toss_landed() -> void:
 	if hp <= 0:
 		defeat()
 		refresh()
+
+
+# ===================================================================
+# Zone 2 mini-boss — AXEL GRAVES ("Breaker")
+# ===================================================================
+
+func spawn_breaker() -> void:
+	var b: Sprite2D = BreakerScript.new()
+	b.setup(self, maxi(1, get_tree().get_nodes_in_group(&"players").size()))
+	var life: int = int(b.get_meta("base_life")) + enemy_hp_bonus
+	b.set_meta("life", life)
+	b.set_meta("max_life", life)
+	b.set_meta("max_hp", life)
+	b.set_meta("lane", 1)
+	b.set_meta("entry", "right")
+	b.set_meta("entered", true)
+	b.set_meta("flank_side", 0)
+	b.position = Vector2(waves[wave_index].max_x, lane_y(0.0, 1))
+	b.add_to_group(&"enemies")
+	$Actors.add_child(b)
+	enemies.append(b)
+	apply_depth_scale(b, b.position.y)
+	breaker = b
+
+
+# Nearest unbroken crate or barrel he can pick up.
+func breaker_find_prop(from: Vector2, radius: float) -> Node2D:
+	var best: Node2D = null
+	var best_d := radius
+	var bounds := wave_bounds()
+	for p in zone2_props:
+		if not is_instance_valid(p) or not p.intact or not (str(p.kind) in ["crate", "barrel"]):
+			continue
+		if p.position.x < bounds.x or p.position.x > bounds.y:
+			continue
+		var d: float = from.distance_to(p.position)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+# On lift the street prop disappears into his hands (no reward).
+func breaker_lift_prop(p: Node2D) -> void:
+	zone2_props.erase(p)
+	if is_instance_valid(p):
+		p.queue_free()
+
+
+# A thrown prop hits the ground or a hero: break animation only, no loot.
+func breaker_shatter(kind: String, at: Vector2) -> void:
+	var p: Node2D = Zone2PropScript.new()
+	p.setup(kind, at)
+	$Actors.add_child(p)
+	p.take_hit(at.x - 1.0)
+	p.take_hit(at.x - 1.0)
+	zone2_props.append(p)
+	boss_shake(0.1, 4.0)
+
+
+func breaker_drop_lucky_crate(at: Vector2) -> void:
+	var bounds := wave_bounds()
+	var spot := Vector2(clampf(at.x, bounds.x + 30.0, bounds.y - 30.0), clampf(at.y, STREET_TOP_Y + 6.0, STREET_BOTTOM_Y - 6.0))
+	var p: Node2D = Zone2PropScript.new()
+	p.setup("lucky_crate", spot)
+	p.broken.connect(_on_zone2_prop_broken)
+	$Actors.add_child(p)
+	zone2_props.append(p)
+
+
+func boss_grab_front(boss: Sprite2D) -> bool:
+	if not boss_player_hittable():
+		return false
+	boss_holding = true
+	_cancel_player_actions()
+	if is_instance_valid(hero_react):
+		hero_react.begin_front_hold(boss)
+	return true
+
+
+func boss_hold_front(boss: Sprite2D) -> void:
+	if not boss_holding:
+		return
+	hurt = maxf(hurt, 0.2)
+	var bounds := wave_bounds()
+	feet = Vector2(clampf(boss.position.x + float(boss.facing()) * 46.0 * boss.scale.y, bounds.x, bounds.y), boss.position.y + 1.0)
+	refresh()
+
+
+func boss_release_front(dmg: int, from_x: float) -> void:
+	boss_release_player()
+	hurt = 0.0
+	boss_hit_player(dmg, from_x, "hammer")

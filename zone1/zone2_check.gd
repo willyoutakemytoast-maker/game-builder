@@ -49,17 +49,17 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# 4. Test Wave 6 spawns Level 1 Mini-Boss ("IRON JAW") with rank == "miniboss".
+	# 4. Test Wave 6 spawns the Level 1 Mini-Boss (AXEL GRAVES, "Breaker") with rank == "miniboss".
 	demo.reset_wave()
 	demo.wave_index = 5
 	demo.start_wave()
 	var found_miniboss := false
 	for e in demo.enemies:
-		if str(e.get_meta("rank", "normal")) == "miniboss" and str(e.get_meta("boss_name", "")) == "IRON JAW":
+		if str(e.get_meta("rank", "normal")) == "miniboss" and str(e.get_meta("boss_name", "")) == "AXEL GRAVES":
 			found_miniboss = true
 			break
 	if not found_miniboss:
-		push_error("zone2_check: Wave 6 did not spawn IRON JAW miniboss")
+		push_error("zone2_check: Wave 6 did not spawn the AXEL GRAVES miniboss")
 		quit(1)
 		return
 
