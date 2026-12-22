@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cs0crir2jcej5"
-path="res://.godot/imported/E-Va.png-b3f2f4be167107ff5fa7c2fe1d7365a8.ctex"
+uid="uid://b636rqwioebyo"
+path="res://.godot/imported/Mags.png-21d132165b75f19e2a0b6da836934b22.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Reactions/E-Va.png"
-dest_files=["res://.godot/imported/E-Va.png-b3f2f4be167107ff5fa7c2fe1d7365a8.ctex"]
+source_file="res://hero_reactions/Mags.png"
+dest_files=["res://.godot/imported/Mags.png-21d132165b75f19e2a0b6da836934b22.ctex"]
 
 [params]
 

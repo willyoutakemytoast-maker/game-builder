@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dd6q30galdqxp"
-path="res://.godot/imported/Enter2Credits.png-d6c4b4eeaf90d6c4f221c4e705abc7c2.ctex"
+uid="uid://cs0crir2jcej5"
+path="res://.godot/imported/E-Va.png-806cd7e60942339562d9554161931a97.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Reactions/Enter2Credits.png"
-dest_files=["res://.godot/imported/Enter2Credits.png-d6c4b4eeaf90d6c4f221c4e705abc7c2.ctex"]
+source_file="res://hero_reactions/E-Va.png"
+dest_files=["res://.godot/imported/E-Va.png-806cd7e60942339562d9554161931a97.ctex"]
 
 [params]
 

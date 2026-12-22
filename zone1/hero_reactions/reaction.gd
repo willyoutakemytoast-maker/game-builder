@@ -9,7 +9,7 @@ static func build(hero:String)->SpriteFrames:
 	assert(hero in HEROES)
 	var frames=SpriteFrames.new()
 	frames.remove_animation("default")
-	var sheet=load("res://Reactions/"+hero+".png")
+	var sheet=load("res://hero_reactions/"+hero+".png")
 	var k=0
 	for clip in CLIPS:
 		frames.add_animation(clip)

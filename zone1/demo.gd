@@ -115,7 +115,7 @@ const ZONE3_WAVES := [
 		"thugs": [], "boss": "menoga"},
 ]
 var menoga: Sprite2D = null
-const HeroReactorScript := preload("res://Reactions/hero_reactor.gd")
+const HeroReactorScript := preload("res://hero_reactions/hero_reactor.gd")
 var hero_react: AnimatedSprite2D = null
 var _toss_dmg := 0
 var boss_holding := false          # Menoga has the player in an Orc Toss

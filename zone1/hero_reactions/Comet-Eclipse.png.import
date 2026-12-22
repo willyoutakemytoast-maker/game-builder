@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2u5qql0cwf8"
-path="res://.godot/imported/Comet-Eclipse.png-3253e13ceee14257e5f4c692d7de2140.ctex"
+path="res://.godot/imported/Comet-Eclipse.png-743cf5592fc270893c4294aef4d49e46.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Reactions/Comet-Eclipse.png"
-dest_files=["res://.godot/imported/Comet-Eclipse.png-3253e13ceee14257e5f4c692d7de2140.ctex"]
+source_file="res://hero_reactions/Comet-Eclipse.png"
+dest_files=["res://.godot/imported/Comet-Eclipse.png-743cf5592fc270893c4294aef4d49e46.ctex"]
 
 [params]
 

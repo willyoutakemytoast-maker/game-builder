@@ -13,7 +13,7 @@ Clearing IRON JAW in Zone 2 and walking right loads Zone 3. F12 cycles zones 1 â
 | `zone3/street.gd` | Backdrop at (0,44), Club Tartarus doors at (1848,178) sliding 232 px per half over 1.3 s, foreground pillar / chain / brazier above actors (no collision, none in the arena) |
 | `zone3/*.png` | Club-Tartarus-Zone3 art kit (props from the Tartarus-Zone3 pass) |
 | `Menoga/` | Menoga handoff kit (art, `Menoga.tres`, `clips.json`, `rules.gd`, `rings.gd`) plus `menoga_boss.gd`, her brain |
-| `Reactions/` | Menoga-Six kit (six hero reaction sheets, `reaction.gd`) plus `hero_reactor.gd`, which plays them |
+| `hero_reactions/` | Menoga-Six kit (six hero reaction sheets, `reaction.gd`) plus `hero_reactor.gd`, which plays them |
 | `menoga_check.gd` | Headless test of the whole zone, boss and reactions |
 
 ## Menoga on the game's scale

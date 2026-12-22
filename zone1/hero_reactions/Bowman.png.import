@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b636rqwioebyo"
-path="res://.godot/imported/Mags.png-7276bbaef029494e56859a755f07a5c9.ctex"
+uid="uid://dhe4hiw25vgh1"
+path="res://.godot/imported/Bowman.png-7103a236717a8ba3e668bfdfc41d95fd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Reactions/Mags.png"
-dest_files=["res://.godot/imported/Mags.png-7276bbaef029494e56859a755f07a5c9.ctex"]
+source_file="res://hero_reactions/Bowman.png"
+dest_files=["res://.godot/imported/Bowman.png-7103a236717a8ba3e668bfdfc41d95fd.ctex"]
 
 [params]
 

@@ -10,7 +10,7 @@ extends AnimatedSprite2D
 # Orc Toss carries the hero at Reactions.carry() and throws along
 # Reactions.fall(). This script never writes HP: the game applies damage.
 
-const R := preload("res://Reactions/reaction.gd")
+const R := preload("res://hero_reactions/reaction.gd")
 const HERO_KEYS := {
 	"enter2credits": "Enter2Credits",
 	"mags_noctis": "Mags",
