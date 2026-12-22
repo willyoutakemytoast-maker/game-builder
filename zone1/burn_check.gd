@@ -137,10 +137,10 @@ func _run() -> void:
 			demo.step_burns(DT)
 		expect(demo.is_afterburning(ab_e), "afterburn starts once the enemy is up (%s)" % ("green" if g else "orange"))
 		var abn = ab_e.get_meta("afterburn")
-		expect(abn.green == g, "afterburn colour matches the fire (%s)" % ("green" if g else "orange"))
+		expect(abn.rosa == g, "afterburn colour matches the fire (%s)" % ("green" if g else "orange"))
 		for i in int(3.1 / DT):
-			if is_instance_valid(abn):
-				abn.step(DT)
+			if is_instance_valid(abn) and abn.is_processing():
+				abn._process(DT)
 		await process_frame
 		expect(not demo.is_afterburning(ab_e), "afterburn dies out after about 3 s")
 		demo.enemies.erase(ab_e)

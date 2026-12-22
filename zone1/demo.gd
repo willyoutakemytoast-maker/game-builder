@@ -4142,8 +4142,7 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 	if not is_instance_valid(e) or is_burning(e):
 		return
 	if e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn")):
-		e.get_meta("afterburn").queue_free()
-		e.remove_meta("afterburn")
+		e.get_meta("afterburn").extinguish()
 	var b: Node2D = BurnScript.new()
 	b.kind = _burn_kind(e)
 	b.green = green
@@ -4241,16 +4240,16 @@ const AfterburnScript := preload("res://burn/afterburn.gd")
 func start_afterburn(e: Sprite2D, green: bool) -> void:
 	if not is_instance_valid(e):
 		return
-	if e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn")):
-		e.get_meta("afterburn").queue_free()
-	var a: Node2D = AfterburnScript.new()
-	a.green = green
-	e.add_child(a)
-	e.set_meta("afterburn", a)
+	var a: Node2D = e.get_meta("afterburn") if e.has_meta("afterburn") else null
+	if not is_instance_valid(a):
+		a = AfterburnScript.new()
+		e.add_child(a)
+		e.set_meta("afterburn", a)
+	a.ignite(green)
 
 
 func is_afterburning(e: Node) -> bool:
-	return is_instance_valid(e) and e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn"))
+	return is_instance_valid(e) and e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn")) and e.get_meta("afterburn").is_burning_now()
 
 
 func clear_burns() -> void:

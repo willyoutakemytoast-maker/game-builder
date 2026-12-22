@@ -1,182 +1,174 @@
 extends Node2D
-# Afterburn: once an enemy gets up from the burn it smoulders for a few
-# seconds, then the fire dies out. Orange for ordinary fire, green for Rosa's.
-# Clean, arcade-style read:
-#  - a heat flicker on the enemy's own sprite (its colours pulse toward the
-#    fire colour and back), easing off as it cools;
-#  - three small crisp pixel flames sitting ON the silhouette - head and both
-#    shoulders - found from the enemy's current animation frame, so they ride
-#    the body as it walks and punches;
-#  - a few embers and a thin wisp of smoke.
-# Cosmetic only. A child of the enemy (origin at its feet, scales with depth).
+# Afterburn (user-supplied design): child of the enemy's sprite. Call ignite
+# when it finishes getting up from the burn. A heat-tinted copy of the current
+# frame pulses over the body, and five procedural flame tongues, embers and a
+# smoke trail sit on its head and shoulders. Orange, or green for Rosa.
+# Host adaptation: works with an AnimatedSprite2D parent (as written) or a
+# Sprite2D using a sprite sheet (hframes/vframes or a region), like the thugs.
+var elapsed := 3.0
+var rosa := false
+var cache := {}
+var cover: Sprite2D
+var sparks: Sprite2D
+var last := -1
+var source: Node2D               # AnimatedSprite2D or Sprite2D
+var _atlas := {}                 # Sprite2D sheet frame -> AtlasTexture
+var pad := Vector2i(24,48)
+const HOT = [Color("be2314"),Color("ff530b"),Color("ffab0b"),Color("fff57d"),Color("fffdd2")]
+const GREEN = [Color("007455"),Color("00cc60"),Color("64fa39"),Color("daff62"),Color("ffffd6")]
 
-const DURATION := 3.0
-const FADE := 1.0
-const PALETTES := {
-	false: [Color("5a0e08"), Color("d2401a"), Color("ff9a2a"), Color("ffe58a")],   # outline, body, inner, core
-	true: [Color("0d3a12"), Color("2fb43a"), Color("8cf04a"), Color("eaffb0")],
-}
-const TINT := {false: Color(1.0, 0.62, 0.38), true: Color(0.66, 1.0, 0.5)}
-
-var green := false
-var age := 0.0
-var _rng := RandomNumberGenerator.new()
-var _embers: Array = []        # [pos, vel, life, max_life]
-var _smoke: Array = []         # [pos, life, max_life]
-var _ember_t := 0.0
-var _smoke_t := 0.0
-var _spots: Array = []         # flame anchor points on the silhouette (local px)
-var _seed := [0.0, 1.3, 2.1, 3.4, 4.3]
-const FRACS := [0.24, 0.38, 0.5, 0.62, 0.76]          # across the body: shoulder .. head .. shoulder
-const SIZES := [[14.0, 9.0], [20.0, 11.0], [26.0, 13.0], [20.0, 11.0], [14.0, 9.0]]   # [height, width] art px
-var _host: Sprite2D
-static var _tops_cache := {}    # "texture rid:frame" -> [left, head, right] tops
-
-
-func _ready() -> void:
-	_rng.randomize()
-	z_index = 2
+func _ready():
+	source = get_parent() as Node2D
+	if not (source is AnimatedSprite2D or source is Sprite2D): source = null
+	if not source: return
+	z_index = 1
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_host = get_parent() as Sprite2D
-	for i in _seed.size():
-		_seed[i] = _rng.randf() * TAU
+	cover = Sprite2D.new()
+	sparks = Sprite2D.new()
+	add_child(cover)
+	add_child(sparks)
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform vec3 heat;
+uniform float intensity;
+varying vec4 tint;
+void vertex(){tint=COLOR;}
+void fragment(){
+ vec4 s=texture(TEXTURE,UV);
+ COLOR=vec4(mix(s.rgb,heat,0.35+0.65*max(s.r,max(s.g,s.b))),s.a*intensity)*tint;
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	cover.material = mat
+	extinguish()
 
+func ignite(green := false):
+	rosa = green
+	elapsed = 0.0
+	last = -1
+	show()
+	set_process(true)
+	_process(0.0)
 
-func _process(dt: float) -> void:
-	step(dt)
+func extinguish():
+	elapsed = 3.0
+	hide()
+	set_process(false)
 
+func pulse(t: float) -> float:
+	return (0.32+0.15*sin(t*TAU*2.5))*smoothstep(0.0,1.0,3.0-t)
 
-func _exit_tree() -> void:
-	if is_instance_valid(_host):
-		_host.self_modulate = Color(1, 1, 1, _host.self_modulate.a)
-
-
-func strength_now() -> float:
-	return clampf((DURATION - age) / FADE, 0.0, 1.0)
-
-
-func step(dt: float) -> void:
-	age += dt
-	var s := strength_now()
-	# Heat flicker on the enemy's own sprite.
-	if is_instance_valid(_host):
-		var pulse := 0.5 + 0.5 * sin(age * 11.0)
-		var k := (0.38 + 0.3 * pulse) * s
-		var t: Color = TINT[green]
-		_host.self_modulate = Color(lerpf(1.0, t.r, k), lerpf(1.0, t.g, k), lerpf(1.0, t.b, k), _host.self_modulate.a)
-	_spots = _silhouette_spots()
-	_ember_t += dt
-	while _ember_t >= 0.09:
-		_ember_t -= 0.09
-		if _rng.randf() < s and not _spots.is_empty():
-			var p: Vector2 = _spots[_rng.randi() % _spots.size()]
-			_embers.append([p + Vector2(_rng.randf_range(-3, 3), -6), Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-40, -24)), 0.0, _rng.randf_range(0.4, 0.7)])
-	_smoke_t += dt
-	while _smoke_t >= 0.22:
-		_smoke_t -= 0.22
-		if not _spots.is_empty():
-			_smoke.append([_spots[2] + Vector2(_rng.randf_range(-6, 6), -20), 0.0, 0.9])
-	for em in _embers:
-		em[0] += em[1] * dt
-		em[2] += dt
-	_embers = _embers.filter(func(em): return em[2] < em[3])
-	for sm in _smoke:
-		sm[0] += Vector2(sin(age * 3.0 + sm[0].x) * 6.0, -22.0) * dt
-		sm[1] += dt
-	_smoke = _smoke.filter(func(sm): return sm[1] < sm[2])
-	queue_redraw()
-	if age >= DURATION:
-		queue_free()
-
-
-# Head and shoulder points of the current frame: the top opaque pixel at the
-# middle column and at a third of the way in from each side.
-func _silhouette_spots() -> Array:
-	if not is_instance_valid(_host) or _host.texture == null:
-		return [Vector2(-18, -60), Vector2(-9, -70), Vector2(0, -80), Vector2(9, -70), Vector2(18, -60)]
-	var key := "%d:%d:%d:%d" % [_host.texture.get_rid().get_id(), _host.frame, _host.hframes, _host.vframes]
-	var tops: Array = _tops_cache.get(key, [])
-	if tops.is_empty():
-		tops = _measure_tops()
-		_tops_cache[key] = tops
-	var out: Array = []
-	for t in tops:
-		var p: Vector2 = t
-		if _host.flip_h:
-			p.x = -p.x
-		out.append(p)
-	return out
-
-
-func _measure_tops() -> Array:
-	var img: Image = _host.texture.get_image()
-	if img == null:
-		return [Vector2(-18, -60), Vector2(-9, -70), Vector2(0, -80), Vector2(9, -70), Vector2(18, -60)]
-	if img.is_compressed():
-		img.decompress()
-	var fw := img.get_width() / maxi(1, _host.hframes)
-	var fh := img.get_height() / maxi(1, _host.vframes)
-	var fx := (_host.frame % maxi(1, _host.hframes)) * fw
-	var fy := (_host.frame / maxi(1, _host.hframes)) * fh
-	var used := img.get_region(Rect2i(fx, fy, fw, fh)).get_used_rect()
-	if used.size.x <= 0:
-		return [Vector2(-18, -60), Vector2(-9, -70), Vector2(0, -80), Vector2(9, -70), Vector2(18, -60)]
-	var origin := Vector2(fw * 0.5, fh * 0.5) - _host.offset if _host.centered else -_host.offset
-	var out: Array = []
-	for frac in FRACS:
-		var col := used.position.x + int(used.size.x * frac)
-		var top := used.position.y
-		for y in range(used.position.y, used.position.y + used.size.y):
-			if img.get_pixel(fx + col, fy + y).a > 0.5:
-				top = y
-				break
-		out.append(Vector2(col, top + 2) - origin)
-	# Keep flames on the upper body: a column whose top is low (a leg in a
-	# wide stride, an arm hanging down) borrows the nearest higher spot.
-	var head_y: float = out[2].y
-	var limit: float = head_y + used.size.y * 0.32
-	for i in out.size():
-		if out[i].y > limit:
-			var j: int = i + 1 if i < 2 else i - 1
-			out[i] = Vector2(lerpf(out[i].x, out[2].x, 0.5), out[j].y)
-	return out
-
-
-# One small pixel flame: a tapering tongue in 4 colour bands, flickering.
-func _flame(at: Vector2, h: float, w: float, phase: float, s: float) -> void:
-	var pal: Array = PALETTES[green]
-	var hh := int(roundf(h * (0.75 + 0.25 * sin(age * 17.0 + phase)) * (0.45 + 0.55 * s)))
-	if hh < 2:
+func _process(delta):
+	elapsed += delta
+	if elapsed >= 3.0:
+		extinguish()
 		return
-	var sway := sin(age * 9.0 + phase) * 1.5
-	for row in hh:
-		var u := float(row) / float(hh)               # 0 at the base, 1 at the tip
-		# Tongue shape: full width at the base, tapering to a sharp tip, with a
-		# little lick to one side near the top.
-		var half := maxf(0.5, w * 0.5 * pow(1.0 - u, 0.9))
-		var lick := sway * u * u * 2.0
-		var x0 := roundf(at.x + lick - half)
-		var x1 := roundf(at.x + lick + half)
-		var y := roundf(at.y - row)
-		draw_rect(Rect2(x0 - 1, y, x1 - x0 + 2, 1), Color(pal[0], 0.9 * s))
-		draw_rect(Rect2(x0, y, x1 - x0, 1), Color(pal[1], s))
-		if u < 0.75 and x1 - x0 >= 3:
-			draw_rect(Rect2(x0 + 1, y, x1 - x0 - 2, 1), Color(pal[2], s))
-		if u < 0.4 and x1 - x0 >= 5:
-			draw_rect(Rect2(x0 + 2, y, x1 - x0 - 4, 1), Color(pal[3], s))
-
-
-func _draw() -> void:
-	var s := strength_now()
-	if s <= 0.0 or _spots.size() < 5:
+	if not source: return
+	var tex := _frame_texture()
+	if not tex:
+		cover.hide()
+		sparks.hide()
+		last = -1
 		return
-	for sm in _smoke:
-		var a := (1.0 - float(sm[1]) / float(sm[2])) * 0.35 * s
-		var r := 3.0 + 5.0 * float(sm[1]) / float(sm[2])
-		draw_rect(Rect2((sm[0] - Vector2(r, r)).round(), Vector2(r, r) * 2.0), Color(0.12, 0.1, 0.14, a))
-	for i in mini(_spots.size(), SIZES.size()):
-		_flame(_spots[i], SIZES[i][0], SIZES[i][1], _seed[i], s)
-	var ember: Color = PALETTES[green][3]
-	for em in _embers:
-		var a := (1.0 - float(em[2]) / float(em[3])) * s
-		draw_rect(Rect2(em[0].round(), Vector2(2, 2)), Color(ember, a))
+	cover.show()
+	sparks.show()
+	for child in [cover,sparks]:
+		child.flip_h = source.flip_h
+		child.flip_v = source.flip_v
+		child.position = source.offset + (Vector2.ZERO if source.centered else tex.get_size()*0.5)
+	cover.material.set_shader_parameter("heat",Vector3(0.22,1.0,0.14) if rosa else Vector3(1.0,0.31,0.02))
+	cover.material.set_shader_parameter("intensity",pulse(elapsed))
+	var tick := int(elapsed*20)
+	if tick == last and cover.texture == tex: return
+	last = tick
+	cover.texture = tex
+	if not cache.has(tex): cache[tex] = anchors(tex.get_image())
+	var im := flames(Vector2i(tex.get_size()),cache[tex],elapsed,rosa)
+	if sparks.texture and sparks.texture.get_size() == Vector2(im.get_size()):
+		sparks.texture.update(im)
+	else:
+		sparks.texture = ImageTexture.create_from_image(im)
+
+# The texture of the frame the parent is showing now.
+func _frame_texture() -> Texture2D:
+	if source is AnimatedSprite2D:
+		var a := source as AnimatedSprite2D
+		return a.sprite_frames.get_frame_texture(a.animation, a.frame) if a.sprite_frames else null
+	var s := source as Sprite2D
+	if s.texture == null: return null
+	var region := Rect2()
+	if s.region_enabled:
+		region = s.region_rect
+	else:
+		var fs := s.texture.get_size() / Vector2(maxi(1, s.hframes), maxi(1, s.vframes))
+		region = Rect2(Vector2(s.frame % maxi(1, s.hframes), s.frame / maxi(1, s.hframes)) * fs, fs)
+	if region.size == s.texture.get_size(): return s.texture
+	var key := [s.texture.get_rid(), region]
+	if not _atlas.has(key):
+		var at := AtlasTexture.new()
+		at.atlas = s.texture
+		at.region = region
+		_atlas[key] = at
+	return _atlas[key]
+
+func is_burning_now() -> bool:
+	return visible and elapsed < 3.0
+
+func anchors(im: Image) -> Array:
+	if im.is_compressed(): im.decompress()
+	var rect := im.get_used_rect()
+	if rect.size.y < 5: return []
+	var top := rect.position.y
+	var scale_px := rect.size.y / 100.0
+	var center := 0.0
+	var count := 0
+	for y in range(top,mini(top+5,rect.end.y)):
+		for x in range(rect.position.x,rect.end.x):
+			if im.get_pixel(x,y).a > 0.5:
+				center += x
+				count += 1
+	if count == 0: return []
+	center = center / count + 2.0
+	var result := []
+	for dx in [-6,1,9,19,27]:
+		var x := clampi(roundi(center+dx*scale_px),0,im.get_width()-1)
+		var start := top if dx < 15 else top+int(scale_px*14)
+		var found := false
+		for shift in range(16):
+			for y in range(start,mini(rect.end.y,top+int(scale_px*36))):
+				if im.get_pixel(x,y).a > 0.5:
+					result.append(Vector2i(x,y+3)+pad)
+					found = true
+					break
+			if found: break
+			x = clampi(x+int(sign(center-x)),0,im.get_width()-1)
+	return result
+
+func flames(size: Vector2i, pts: Array, t: float, green: bool) -> Image:
+	var im := Image.create(size.x+2*pad.x,size.y+2*pad.y,false,Image.FORMAT_RGBA8)
+	var fade := smoothstep(0.0,1.0,3.0-t)
+	if pts.size()<5 or fade<0.03: return im
+	var pal := GREEN if green else HOT
+	for j in range(22):
+		var smoke := Vector2i(roundi(0.32*j+2.4*sin(t*5-j*0.35)), -8-j)
+		var p: Vector2i = pts[1]+smoke
+		im.fill_rect(Rect2i(p,Vector2i(2+j/9,2)),Color(0.13,0.11,0.16,0.65*fade*(1.0-j/22.0)))
+	for i in range(5):
+		var base: Vector2i = pts[i]
+		var phase := 11.0*t+4.1*i
+		var h := roundi(fade*([11,17,12,14,10][i]+2.5*sin(phase)+1.4*sin(1.7*phase)))
+		for y in range(h):
+			var f := float(y)/h
+			var bend := roundi(f*(2.6*sin(phase-5*f)+2*f))
+			var r := fade*(4.5+0.7*cos(phase-9*f))*pow(1.0-f,0.77)
+			for x in range(-floori(r),floori(r)+1):
+				var heat := 1.14-f*0.88-0.85*absf(x+0.55*sin(5*f+phase))/(r+0.6)+0.09*sin(phase+0.85*x+6*f)
+				var col: Color = pal[clampi(floori(heat*4.1),0,4)]
+				col.a = minf(1.0,fade*2)
+				im.set_pixel(base.x+x+bend,base.y-y,col)
+		var age := fmod(t*1.52+i*0.37,1.0)
+		var pos := base+Vector2i(roundi(5*sin(phase*0.45)+age*6),-roundi(7+age*21))
+		var ember: Color = pal[3 if age<0.4 else 2]
+		ember.a = fade*(1.0-age)
+		im.fill_rect(Rect2i(pos,Vector2i(1,2)),ember)
+	return im
