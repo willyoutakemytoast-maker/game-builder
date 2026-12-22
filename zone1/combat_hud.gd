@@ -146,18 +146,17 @@ func _draw_stage() -> void:
 	else:
 		label(550, 36, "GO  >>   (F12: ZONE %02d)" % (znum % 3 + 1), GOLD)
 
+const GO_SIGN := preload("res://hud/go_sign.png")   # 8x6 sheet, 160x64 frames
+const GO_FRAME := Vector2(160, 64)
+const GO_FRAMES := 48
+const GO_FRAME_MS := 60
+
 func _draw_go_prompt() -> void:
 	if game.wave_active or game.wave_index <= 0 or game.wave_index >= game.waves.size():
 		return
-	var pulse := sin(Time.get_ticks_msec() * 0.008)
-	if pulse < -0.15:
-		return
-	var x := 856.0 + roundf(pulse * 5.0)
-	var y := 102.0
-	draw_rect(Rect2(x - 10, y - 24, 92, 34), Color(0.06, 0.04, 0.12, 0.78))
-	draw_rect(Rect2(x - 10, y - 24, 92, 34), GOLD, false, 2.0)
-	draw_string(title, Vector2(x + 2, y + 1), "GO  >>", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.BLACK)
-	draw_string(title, Vector2(x, y - 1), "GO  >>", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GOLD)
+	var f := int(Time.get_ticks_msec() / GO_FRAME_MS) % GO_FRAMES
+	var src := Rect2(Vector2(f % 8, f / 8) * GO_FRAME, GO_FRAME)
+	draw_texture_rect_region(GO_SIGN, Rect2(Vector2(786, 66), GO_FRAME), src)
 
 func _draw_miniboss_bar() -> void:
 	for e in game.enemies:
