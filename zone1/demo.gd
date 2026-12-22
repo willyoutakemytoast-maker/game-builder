@@ -4003,7 +4003,7 @@ func step_burns(dt: float) -> void:
 			continue
 		b._process(dt)
 		_burn_push(r, float(b.age))
-		if float(b.age) >= BURN_TIME:
+		if float(b.age) >= BURN_TIME and not _burn_still_lying(e):
 			_end_burn(r)
 
 
@@ -4012,6 +4012,16 @@ func step_burns(dt: float) -> void:
 # frame. Fast off the hit, easing into the landing. Walls stop it.
 const BURN_PUSH := 112.0              # 1.5 x the standard thug's 75 px body width
 const BURN_AIR_TIME := 20.0 / 12.0    # burn art lands on frame 20 at 12 fps
+
+
+# The burn art lands the body face up. Keep that last frame on screen while the
+# enemy is still lying down (or KO'd and fading), and hand back only when it
+# starts to get up, so the enemy's own face-down lying pose never shows.
+func _burn_still_lying(e: Sprite2D) -> bool:
+	var rx = e.reaction if "reaction" in e else null
+	if rx == null or not rx.is_active():
+		return false
+	return rx.defeated or rx.is_prone() or rx.state == rx.State.FALLING
 
 
 func _burn_push(r: Dictionary, age: float) -> void:

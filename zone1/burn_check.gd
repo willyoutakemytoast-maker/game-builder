@@ -39,11 +39,35 @@ func _run() -> void:
 		expect(e.reaction.is_active(), "%s is knocked down under the burn" % kind)
 		demo.fire_strike(e, 2, 1, false)
 		expect(int(e.get_meta("life")) == life - 4, "%s: a second fire hit just deals damage" % kind)
-		for i in int(2.05 / DT):
+		var face_down_seen := false
+		var t := 0.0
+		while t < 4.0 and demo.is_burning(e):
+			e.advance_knockdown(DT)
 			demo.step_burns(DT)
-		expect(not demo.is_burning(e) and e.self_modulate.a == 1.0, "%s: burn ends after 2 s and the sprite comes back" % kind)
+			t += DT
+		expect(t >= 2.0, "%s: the burn plays its full 2 s (%.2f)" % [kind, t])
+		expect(not demo.is_burning(e) and e.self_modulate.a == 1.0, "%s: burn hands back and the sprite comes back" % kind)
+		expect(e.reaction.is_recovering() or not e.reaction.is_active(), "%s: hands back as it gets up, not while lying face down" % kind)
+		while e.reaction.is_active():
+			if e.reaction.is_prone():
+				face_down_seen = true
+			e.advance_knockdown(DT)
+		expect(not face_down_seen, "%s: the face-down lying pose never shows after the burn" % kind)
 		demo.enemies.erase(e)
 		e.queue_free()
+
+	# A KO by fire stays face up (the burn's last frame) while it fades.
+	var k: Sprite2D = demo.spawn_thug(Vector2(500, 447), 1, 2, false, "right", "standard")
+	k.set_meta("entered", true)
+	demo.fire_strike(k, 2, 1, false)
+	expect(k.reaction.defeated, "a 2-damage fire hit KOs a 2 HP thug")
+	for i in int(2.4 / DT):
+		k.advance_knockdown(DT)
+		demo.step_burns(DT)
+	expect(demo.is_burning(k), "the KO'd body keeps the face-up burn frame while it lies there")
+	demo.clear_burns()
+	demo.enemies.erase(k)
+	k.queue_free()
 
 	# Push-back: 1.5 body widths, moving with the airborne frames, still after landing.
 	for d in [1, -1]:
