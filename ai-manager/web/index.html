@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Manager</title>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef1ef,#141917);--panel:light-dark(#fff,#1d2421);--ink:light-dark(#18211d,#e6ece8);
+ --soft:light-dark(#55645c,#9fafa6);--line:light-dark(#d3dbd6,#33403a);--accent:light-dark(#0b6b4b,#5fd0a2);
+ --on:light-dark(#fff,#0c1f17);--warn:light-dark(#8a4b00,#f0b35c);--bad:light-dark(#a3271f,#ff9a8f);
+ --claude:#c8643c;--chatgpt:#16876c;--grok:#77808a;--gemini:#4a78e0;--hermes:#b08a1e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+nav{border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+nav b{font-size:18px;padding:0 10px 12px}
+nav button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;box-sizing:border-box;width:100%}
+nav button:hover,nav button[aria-current=true]{background:var(--panel)}
+nav button small{display:block;color:var(--soft)}
+nav button span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+nav hr{width:100%;border:0;border-top:1px solid var(--line);margin:8px 0}
+main{padding:36px clamp(16px,5vw,64px) 80px;max-width:980px;width:100%}
+h1{font-size:24px;line-height:1.3;margin:0 0 8px;text-wrap:balance}h2{font-size:19px;margin:32px 0 10px}
+p{margin:0 0 12px;max-width:68ch}.soft{color:var(--soft)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.goal,.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+textarea,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+textarea{resize:vertical;min-height:90px}select{width:auto}
+label{display:block;font-weight:600;margin:0 0 4px}
+.btn{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px}
+.card textarea,.card input,.card select{background:var(--bg)}
+.head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.head strong{flex:1 1 220px;overflow-wrap:anywhere}
+.ai{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.ai::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c)}
+.state{font-size:14px;color:var(--soft)}
+details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-weight:600}
+code,pre{font-family:Consolas,ui-monospace,monospace;font-size:14px}
+pre{background:var(--bg);padding:12px;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.md{overflow-wrap:anywhere}.md h3{margin:18px 0 6px;font-size:18px}.md ul,.md ol{padding-left:24px;margin:0 0 12px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;max-width:min(560px,90vw)}
+#toast:empty{display:none}
+@media(max-width:720px){body{display:block}nav{position:static;height:auto;max-height:240px;border:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Jobs"></nav>
+<main id="main"></main>
+<div id="toast" role="status"></div>
+<script>
+const TOKEN = "__TOKEN__";
+let state = null, view = "new", drawn = "", toastTimer;
+const drafts = {}, plans = {}, opened = new Set();
+const STATUS = {planning:"Making a plan", plan_ready:"Plan ready for you", plan_failed:"Planning stopped", running:"Working",
+  finishing:"Checking and combining", done:"Finished", stopped:"Paused"};
+const STEP = {todo:"Not started", running:"Working…", waiting:"Waiting for you", done:"Done", failed:"Didn't work"};
+
+// Everything goes in as text, never as HTML, so an AI's answer can't run code here.
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (k === "style" || k.startsWith("aria-") || k === "for") node.setAttribute(k, v);
+    else if (v !== undefined) node[k] = v;
+  }
+  node.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+  return node;
+}
+const btn = (text, onclick, main, disabled) => el("button", {className: "btn" + (main ? " main" : ""), type: "button", onclick, disabled: !!disabled}, text);
+const account = id => state.accounts.find(a => a.id === id);
+const badge = id => el("span", {className: "ai", style: `--c:var(--${id})`}, account(id)?.name || id);
+function toast(text) { const t = document.getElementById("toast"); t.textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.textContent = "", 7000); }
+
+async function api(path, body) {
+  let reply, data;
+  try {
+    reply = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-Manager-Token": TOKEN}, body: body && JSON.stringify(body)});
+    data = await reply.json();
+  } catch { throw new Error("AI Manager isn't running. Open Start AI Manager again, then refresh this page."); }
+  if (!reply.ok) throw new Error(data.error);
+  return data;
+}
+async function act(path, body, after) {
+  try { const r = await api(path, body); if (after) after(r.value); } catch (e) { toast(e.message); }
+  await refresh();
+}
+async function refresh() {
+  try { state = await api("/api/state"); draw(); } catch (e) { toast(e.message); }
+}
+function go(to) { view = to; draw(true); scrollTo(0, 0); }
+
+// Text boxes remember what you typed even when the page updates around them.
+function draftBox(key, props = {}, tag = "textarea") {
+  return el(tag, {...props, id: key, value: drafts[key] ?? props.value ?? "", oninput: e => drafts[key] = e.target.value});
+}
+function fold(key, title, ...kids) {
+  return el("details", {open: opened.has(key), ontoggle: e => e.target.open ? opened.add(key) : opened.delete(key)}, el("summary", {}, title), ...kids);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copied."); } catch { toast("Couldn't copy. Select the text and copy it yourself."); }
+}
+
+function inline(text) {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map(p => p.startsWith("**") && p.length > 4 ? el("strong", {}, p.slice(2, -2))
+    : p.startsWith("`") && p.length > 2 ? el("code", {}, p.slice(1, -1)) : p);
+}
+function markdown(text) {
+  const box = el("div", {className: "md"}), lines = text.split("\n");
+  let list = null, para = [];
+  const flush = () => { if (para.length) box.append(el("p", {className: "pre"}, inline(para.join("\n")))); para = []; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], fence = line.match(/^\s*(`{3,}|~{3,})/);
+    const item = line.match(/^\s*(?:[-*]|(\d+)[.)])\s+(.*)/), head = line.match(/^#{1,6}\s+(.*)/);
+    if (fence) {
+      flush(); list = null; const code = [];
+      while (++i < lines.length && !lines[i].trim().startsWith(fence[1])) code.push(lines[i]);
+      box.append(el("pre", {}, code.join("\n")));
+    } else if (head) { flush(); list = null; box.append(el("h3", {}, inline(head[1]))); }
+    else if (item) {
+      flush(); const tag = item[1] ? "OL" : "UL";
+      if (!list || list.tagName !== tag) { list = el(tag, item[1] ? {start: +item[1]} : {}); box.append(list); }
+      list.append(el("li", {}, inline(item[2])));
+    } else if (!line.trim()) flush();
+    else { list = null; para.push(line); }
+  }
+  flush(); return box;
+}
+
+function draw(force) {
+  if (!state) return;
+  const job = state.jobs.find(j => j.id === view);
+  if (!job && view !== "new" && view !== "accounts") view = "new";
+  const now = JSON.stringify([view, state]);
+  if (!force && now === drawn) return;
+  drawn = now;
+  const active = document.activeElement, id = active?.id, start = active?.selectionStart, end = active?.selectionEnd;
+  const link = (to, title, sub) => el("button", {type: "button", onclick: () => go(to), "aria-current": String(view === to)}, el("span", {}, title), sub ? el("small", {}, sub) : null);
+  const ready = state.accounts.filter(a => a.usable).length;
+  document.getElementById("nav").replaceChildren(el("b", {}, "AI Manager"), link("new", "New job"),
+    link("accounts", "AI accounts", `${ready} of ${state.accounts.length} ready`), el("hr"),
+    ...state.jobs.map(j => link(j.id, j.goal, STATUS[j.status])));
+  document.getElementById("main").replaceChildren(...(view === "accounts" ? accountsView() : job ? jobView(job) : newView()).flat().filter(Boolean));
+  if (id) { const again = document.getElementById(id); if (again) { again.focus({preventScroll: true}); try { again.setSelectionRange(start, end); } catch {} } }
+}
+
+function newView() {
+  const boss = account(state.manager);
+  return [el("h1", {}, "What do you need done?"),
+    el("p", {className: "soft"}, "The manager splits it up and picks an AI for each part. Nothing goes to the team until you approve the plan."),
+    draftBox("goal", {rows: 7, "aria-label": "Job", placeholder: "Example: Come up with a new Zone 2 boss for my game. I want a concept, three attacks and a list of the art I need to make."}),
+    el("div", {className: "row"},
+      btn("Make a plan", () => act("/api/job", {goal: drafts.goal || ""}, id => { delete drafts.goal; view = id; }), true, !boss),
+      boss ? el("span", {className: "soft"}, `${boss.name} is the manager.`) : btn("Connect your AI accounts first", () => go("accounts"))),
+    state.project ? el("p", {className: "soft"}, "Project folder the AIs can read: " + state.project) : null];
+}
+
+function accountsView() {
+  const auto = state.accounts.filter(a => a.usable && a.mode === "auto");
+  return [el("h1", {}, "AI accounts"),
+    el("p", {className: "soft"}, "Each AI connects through its own company's tool, using your plan. You sign in with them directly, so this program never sees a password."),
+    ...state.accounts.map(a => {
+      const busy = a.message === "Testing…";
+      return el("section", {className: "card"},
+        el("div", {className: "head"}, el("strong", {}, badge(a.id)),
+          el("span", {className: "state"}, a.mode === "manual" ? "Copy and paste" : a.usable ? "Ready" : busy ? "Testing…" : a.installed ? "Not connected" : "Tool not installed")),
+        el("p", {className: "soft"}, a.plan),
+        a.message && !busy ? el("p", {className: "pre " + (a.usable ? "soft" : "bad")}, a.message) : null,
+        !a.installed ? [el("p", {}, "To install it, open PowerShell from the Start menu, paste this line and press Enter:"),
+          el("div", {className: "row"}, el("code", {}, a.install), btn("Copy", () => copy(a.install)))] : null,
+        el("div", {className: "row"},
+          a.installed ? [btn("1. Sign in", () => act("/api/login", {ai: a.id}, () => toast("A window opened. Follow its steps, then come back and test."))),
+            btn("2. Test connection", () => act("/api/test", {ai: a.id}), !a.usable, busy)] : null,
+          a.mode === "off" ? btn("Use copy and paste instead", () => act("/api/settings", {ai: a.id, mode: "manual"}))
+            : btn("Turn off", () => act("/api/settings", {ai: a.id, mode: "off"}))),
+        fold("notes" + a.id, "What the manager should use it for",
+          draftBox("notes-" + a.id, {value: a.notes, rows: 3, "aria-label": a.name + " notes"}),
+          btn("Save", () => act("/api/settings", {ai: a.id, notes: drafts["notes-" + a.id] ?? a.notes}, () => { delete drafts["notes-" + a.id]; toast("Saved."); }))));
+    }),
+    el("h2", {}, "Manager"),
+    el("p", {className: "soft"}, "This AI makes the plans, then checks and combines the results."),
+    auto.length ? el("select", {"aria-label": "Manager", onchange: e => act("/api/settings", {manager: e.target.value})},
+      auto.map(a => el("option", {value: a.id, selected: a.id === state.manager}, a.name))) : el("p", {}, "Connect an AI above first. Copy and paste can't be used for the manager."),
+    el("h2", {}, "Project folder (optional)"),
+    el("p", {className: "soft"}, "Claude, ChatGPT and Grok can read this folder while they work, and its contents may be sent to those companies. They can't change it. Gemini and Hermes don't get access. Applies to new jobs."),
+    draftBox("project", {value: state.project, placeholder: "C:\\Users\\you\\game-builder\\zone1", "aria-label": "Project folder"}, "input"),
+    el("div", {className: "row"}, btn("Save folder", () => act("/api/settings", {project: drafts.project ?? state.project}, () => { delete drafts.project; toast("Saved."); })))];
+}
+
+function jobView(job) {
+  const boss = account(job.manager)?.name, parts = [el("p", {className: "state"}, STATUS[job.status]), el("h1", {}, job.summary || "Your job"),
+    fold("goal" + job.id, "What you asked for", el("p", {className: "goal"}, job.goal), job.changes.map(c => el("p", {className: "soft goal"}, "Change: " + c)))];
+  if (job.error) parts.push(el("p", {className: "bad pre", style: "margin-top:16px"}, job.error));
+  if (job.status === "planning") return [...parts, el("p", {style: "margin-top:16px"}, `${boss} is deciding who should do what.`), btn("Stop", () => act("/api/stop", {job: job.id}))];
+  if (job.status === "plan_ready") return [...parts, ...planView(job, boss)];
+  if (job.status === "plan_failed") return [...parts, el("div", {className: "row"}, btn("Try again", () => act("/api/replan", {job: job.id}), true))];
+  if (job.status === "running" || job.status === "finishing") parts.push(el("div", {className: "row"},
+    job.status === "finishing" ? el("span", {}, `${boss} is checking the work and putting it together.`) : null, btn("Stop", () => act("/api/stop", {job: job.id}))));
+  if (job.status === "stopped") parts.push(el("div", {className: "row"}, btn("Continue", () => act("/api/resume", {job: job.id}), true)));
+  if (job.status === "done") parts.push(el("h2", {}, "Result"), el("div", {className: "card"}, markdown(job.result)),
+    el("div", {className: "row"}, btn("Copy result", () => copy(job.result), true)), el("p", {className: "soft pre"}, `Also saved in ${state.folder}, in the folder ${job.id}`));
+  parts.push(el("h2", {}, "Who did what"), ...job.steps.map(s => stepCard(job, s)));
+  return parts;
+}
+
+function stepCard(job, s) {
+  const key = job.id + s.id;
+  return el("section", {className: "card"},
+    el("div", {className: "head"}, el("strong", {}, s.title), badge(s.ai), el("span", {className: "state " + (s.status === "failed" ? "bad" : s.status === "waiting" ? "warn" : "")}, STEP[s.status])),
+    s.error ? el("p", {className: "bad pre"}, s.error) : null,
+    s.status === "waiting" ? [el("p", {style: "margin-top:10px"}, `Copy the message, send it to ${account(s.ai).name}, then paste the answer here.`),
+      el("div", {className: "row"}, btn("Copy message", () => copy(s.prompt), true)),
+      draftBox("paste-" + key, {placeholder: "Paste the answer", "aria-label": "Answer for " + s.title}),
+      el("div", {className: "row"}, btn("Use this answer", () => act("/api/paste", {job: job.id, step: s.id, text: drafts["paste-" + key] || ""}, () => delete drafts["paste-" + key])))] : null,
+    job.status === "stopped" && s.status !== "done" ? el("div", {className: "row"}, el("label", {for: "re-" + key, style: "margin:0"}, "Give to"),
+      picker("re-" + key, s.ai, ai => act("/api/reassign", {job: job.id, step: s.id, ai}))) : null,
+    fold("ins" + key, "Instructions", el("p", {className: "pre"}, s.instructions)),
+    s.output ? fold("out" + key, "Answer", markdown(s.output), btn("Copy answer", () => copy(s.output))) : null);
+}
+
+function picker(id, current, onpick) {
+  const choices = state.accounts.filter(a => a.usable);
+  return el("select", {id, onchange: e => onpick(e.target.value)},
+    choices.some(a => a.id === current) ? null : el("option", {value: current, selected: true}, (account(current)?.name || current) + " (not connected)"),
+    choices.map(a => el("option", {value: a.id, selected: a.id === current}, a.name)));
+}
+
+function planView(job, boss) {
+  const key = job.id + ":" + job.run;  // a new plan gets a fresh, unedited copy
+  const steps = plans[key] ??= JSON.parse(JSON.stringify(job.steps));
+  const name = id => steps.find(s => s.id === id)?.title;
+  return [
+    job.questions.length ? el("div", {className: "card", style: "margin-top:16px"}, el("strong", {}, "The manager wasn't sure about"), el("ul", {}, job.questions.map(q => el("li", {}, q))), el("p", {className: "soft"}, "Answer below to update the plan, or approve it to go with the manager's best guess.")) : null,
+    el("h2", {}, "The plan"),
+    ...steps.map((s, i) => el("section", {className: "card"},
+      el("div", {className: "head"}, el("strong", {}, `${i + 1}. ${s.title}`), badge(s.ai), picker(`ai-${key}-${s.id}`, s.ai, ai => { s.ai = ai; s.why = "You chose this AI."; draw(true); }),
+        steps.length > 1 ? btn("Remove", () => { steps.splice(i, 1); steps.forEach(o => o.needs = o.needs.filter(n => n !== s.id)); draw(true); }) : null),
+      el("p", {className: "soft"}, s.why),
+      s.needs.length ? el("p", {className: "soft"}, "Starts after: " + s.needs.map(name).join(", ")) : null,
+      fold("edit" + key + s.id, "Read or edit instructions", el("textarea", {id: `ins-${key}-${s.id}`, rows: 7, value: s.instructions, "aria-label": "Instructions for " + s.title, oninput: e => s.instructions = e.target.value})))),
+    steps.length > 1 ? el("p", {className: "soft"}, `At the end, ${boss} checks everything and combines it into one result.`) : null,
+    el("div", {className: "row"}, btn("Approve and start", () => act("/api/approve", {job: job.id, steps}), true)),
+    el("h2", {}, "Want something different?"),
+    draftBox("change-" + job.id, {placeholder: "Example: Let Grok do the first step, and keep it shorter.", "aria-label": "Changes to the plan"}),
+    el("p", {className: "soft", style: "margin-top:6px"}, "This makes a new plan and replaces any edits above."),
+    el("div", {className: "row"}, btn("Update the plan", () => {
+      const change = (drafts["change-" + job.id] || "").trim();
+      if (!change) return toast("Say what you'd like changed first.");
+      act("/api/replan", {job: job.id, change}, () => delete drafts["change-" + job.id]);
+    }))];
+}
+refresh(); setInterval(refresh, 1500);
+</script>
+</body>
+</html>

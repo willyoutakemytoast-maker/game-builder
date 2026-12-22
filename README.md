@@ -31,3 +31,7 @@ Details are in `zone1/README.txt`.
 ## Earlier slice
 
 The first accepted slice is still at the repository root. Open this folder in Godot and press F5 to play `scenes/street.tscn`. That slice is a placeholder Enter2Credits who walks the lane and throws the yo-yo once.
+
+## AI Manager
+
+`ai-manager/` is a separate program that hands work to Claude, ChatGPT, Grok, Gemini and Hermes. See `ai-manager/README.md`.
