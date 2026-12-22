@@ -3990,7 +3990,8 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 	var rosa_fx: Node = e.get_meta("fire") if e.has_meta("fire") else null
 	if is_instance_valid(rosa_fx):
 		rosa_fx.visible = false
-	burns.append({"enemy": e, "node": b, "rosa_fx": rosa_fx})
+	burns.append({"enemy": e, "node": b, "rosa_fx": rosa_fx,
+		"dir": 1 if push_dir >= 0 else -1, "start_x": e.position.x})
 
 
 func step_burns(dt: float) -> void:
@@ -4001,8 +4002,28 @@ func step_burns(dt: float) -> void:
 			burns.erase(r)
 			continue
 		b._process(dt)
+		_burn_push(r, float(b.age))
 		if float(b.age) >= BURN_TIME:
 			_end_burn(r)
+
+
+# Fire knocks the body back 1.5 character widths, timed to the burn art: the
+# slide runs while the body is airborne (frames 0-20) and stops on the landing
+# frame. Fast off the hit, easing into the landing. Walls stop it.
+const BURN_PUSH := 112.0              # 1.5 x the standard thug's 75 px body width
+const BURN_AIR_TIME := 20.0 / 12.0    # burn art lands on frame 20 at 12 fps
+
+
+func _burn_push(r: Dictionary, age: float) -> void:
+	var e: Sprite2D = r["enemy"]
+	var u := clampf(age / BURN_AIR_TIME, 0.0, 1.0)
+	var ease := 1.0 - pow(1.0 - u, 1.6)
+	var dist := BURN_PUSH * absf(e.scale.y) * ease
+	var x: float = float(r["start_x"]) + float(r["dir"]) * dist
+	if e.get_meta("entered", false):
+		var bounds := wave_bounds()
+		x = clampf(x, bounds.x, bounds.y)
+	e.position.x = x
 
 
 func _end_burn(r: Dictionary) -> void:

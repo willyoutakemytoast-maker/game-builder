@@ -45,6 +45,40 @@ func _run() -> void:
 		demo.enemies.erase(e)
 		e.queue_free()
 
+	# Push-back: 1.5 body widths, moving with the airborne frames, still after landing.
+	for d in [1, -1]:
+		var p: Sprite2D = demo.spawn_thug(Vector2(700, 447), 1, 6, false, "right", "standard")
+		p.set_meta("entered", true)
+		var x0: float = p.position.x
+		var full: float = demo.BURN_PUSH * absf(p.scale.y)
+		demo.fire_strike(p, 0, d, false)
+		for i in int(0.5 / DT):
+			demo.step_burns(DT)
+		var mid: float = (p.position.x - x0) * d
+		expect(mid > full * 0.4 and mid < full, "push %d: travelling with the lift (%.1f of %.1f)" % [d, mid, full])
+		for i in int((demo.BURN_AIR_TIME - 0.5) / DT) + 2:
+			demo.step_burns(DT)
+		var landed: float = (p.position.x - x0) * d
+		expect(absf(landed - full) < 1.0, "push %d: 1.5 bodies by the landing (%.1f of %.1f)" % [d, landed, full])
+		for i in int(0.3 / DT):
+			demo.step_burns(DT)
+		expect(absf((p.position.x - x0) * d - landed) < 0.01, "push %d: no slide after landing" % d)
+		demo.clear_burns()
+		demo.enemies.erase(p)
+		p.queue_free()
+	# A wall stops the push.
+	var w: Sprite2D = demo.spawn_thug(Vector2(700, 447), 1, 6, false, "right", "standard")
+	w.set_meta("entered", true)
+	var wb: Vector2 = demo.wave_bounds()
+	w.position.x = wb.y - 20.0
+	demo.fire_strike(w, 0, 1, false)
+	for i in int(2.0 / DT):
+		demo.step_burns(DT)
+	expect(w.position.x <= wb.y + 0.01, "the wall stops the push")
+	demo.clear_burns()
+	demo.enemies.erase(w)
+	w.queue_free()
+
 	# Rosa's fire is green.
 	var g: Sprite2D = demo.spawn_thug(Vector2(500, 447), 1, 6, false, "right", "standard")
 	g.set_meta("entered", true)
