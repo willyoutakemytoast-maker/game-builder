@@ -42,6 +42,7 @@ func test_air_mags_both_directions() -> void:
 		_clear_stage()
 		game.select_character(Characters.MAGS_NOCTIS_ID)
 		game.mags_sprite.strike_knockback = [0.0, 0.0, 0.0]
+		game.mags_flame_burn = false   # this test covers the plain launch physics
 		var lane_y: float = game.lane_y(500.0, 1)
 		game.feet = Vector2(500.0, lane_y)
 		game.hero.flip_h = side < 0

@@ -1925,6 +1925,10 @@ func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector
 		var targets := targets_in_forward_box(origin, dir, mags_sprite.sword_reach, mags_sprite.lane_tolerance)
 		var mode := "launch" if strike_number == 3 else "lean"
 		for e in targets:
+			if strike_number == 3 and _mags_flame_burns(e):
+				fire_strike(e, strike_dmg, dir, false, aid)
+				struck.append(e)
+				continue
 			if apply_reaction_strike(e, mode, dir, strike_dmg, {
 				"attack_id": aid,
 				"wall": wall,
@@ -2766,6 +2770,9 @@ func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
 	var targets := mags_sprite.targets_in_reach(enemies)
 	var mode := "launch" if strike_number == 3 else "lean"
 	for e in targets:
+		if strike_number == 3 and _mags_flame_burns(e):
+			fire_strike(e, strike_dmg, facing, false, aid)
+			continue
 		apply_reaction_strike(e, mode, facing, strike_dmg, {
 			"attack_id": aid,
 			"wall": wall,
@@ -4015,3 +4022,16 @@ func clear_burns() -> void:
 	for r in burns.duplicate():
 		_end_burn(r)
 	burns.clear()
+
+
+# Mags' flame sword: the finishing slash (strike 3) sets regular enemies alight
+# with the burn reaction in place of the plain launch. The burn's own lift plays
+# the launch. Strikes 1-2 stay normal sword hits; bosses keep the launch rules.
+var mags_flame_burn := true   # tests of the plain launch physics switch this off
+
+
+func _mags_flame_burns(e: Sprite2D) -> bool:
+	if not mags_flame_burn or not is_instance_valid(e):
+		return false
+	var rank := str(e.get_meta("rank", "normal"))
+	return rank != "boss" and rank != "miniboss" and not e.has_method("is_boss_body")

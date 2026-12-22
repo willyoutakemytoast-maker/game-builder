@@ -60,6 +60,22 @@ func _run() -> void:
 	demo.fire_strike(mb, 2, 1, false)
 	expect(not demo.is_burning(mb) and int(mb.get_meta("life")) == 16, "mini-boss: damage without the burn")
 
+	# Mags' flame sword: the finishing slash burns (orange); slashes 1-2 don't.
+	demo.select_character("mags_noctis")
+	var m: Sprite2D = demo.spawn_thug(Vector2(260, 447), 1, 8, false, "right", "standard")
+	m.set_meta("entered", true)
+	demo.feet = Vector2(220, 447)
+	demo.hero.flip_h = false
+	demo.refresh()
+	m.position = Vector2(demo.feet.x + 40.0, demo.feet.y)
+	demo.mags_hit(1)
+	expect(not demo.is_burning(m), "Mags slash 1 doesn't burn")
+	m.reaction.reset() if m.reaction.has_method("reset") else null
+	demo.mags_hit(3)
+	expect(demo.is_burning(m) and not m.get_meta("burn_node").green, "Mags' finishing slash burns in orange")
+	demo.clear_burns()
+	demo.select_character("enter2credits")
+
 	# Rosa in play: ignition gives every regular enemy the green burn.
 	demo.reset_wave()
 	demo.start_wave()
