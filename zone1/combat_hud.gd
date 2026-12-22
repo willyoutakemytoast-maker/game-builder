@@ -50,7 +50,7 @@ func _draw() -> void:
 		slash(x, 5, 2, 32, EDGE)
 	_draw_health()
 	_draw_bonk()
-	_draw_stage()
+	_draw_support_slot()
 	_draw_keys()
 	if not (game.has_method("is_reaper_blackout_active") and game.is_reaper_blackout_active()):
 		for enemy in game.enemies:
@@ -127,24 +127,27 @@ func _draw_bonk() -> void:
 		var tint := Color.WHITE if i < game.bonk_charges else SPENT_TINT
 		draw_texture(BONK_EMBLEM, Vector2(390 + 43 * i, 2), tint)
 
-func _draw_stage() -> void:
-	var znum: int = int(game.current_zone) if "current_zone" in game else 1
-	heading(552, "ZONE %02d" % znum, CORAL if znum == 3 else (GOLD if znum == 2 else PAPER))
-	if game.wave_active:
-		if znum == 3 and game.wave_index == game.waves.size() - 1:
-			label(644, 18, "BOSS", CORAL)
-		elif znum == 2 and game.wave_index == game.waves.size() - 1:
-			label(644, 18, "MINI-BOSS", CORAL)
-		else:
-			label(644, 18, "WAVE %d/%d" % [game.wave_index + 1, game.waves.size()], GOLD)
-		label(550, 36, "%02d THUGS LEFT" % game.enemies.size(), DIM)
-	elif game.wave_index >= game.waves.size():
-		var next_lbl := "CLEAR   /   GATE OF TARTARUS  >>" if znum == 2 else "CLEAR   /   ZONE 02  >>"
-		if znum == 3:
-			next_lbl = "CLUB TARTARUS IS OPEN" if str(game.gate_state) != "closed" else "CLEAR"
-		label(550, 36, next_lbl, MINT)
-	else:
-		label(550, 36, "GO  >>   (F12: ZONE %02d)" % (znum % 3 + 1), GOLD)
+# Support slot: replaces the old zone / wave readout. Icon (the support's own
+# portrait node, moved here), name in the support's colour, charges and the key.
+func _draw_support_slot() -> void:
+	if game.has_method("refresh_support_hud"):
+		game.refresh_support_hud()
+	var who = game.hud_support() if game.has_method("hud_support") else null
+	if who == null:
+		heading(534, "SUPPORT", Color(DIM, 0.55))
+		label(534, 36, "NONE", Color(DIM, 0.45))
+		return
+	var name_txt: String = game.support_name(who)
+	var col: Color = game.support_color(who)
+	var size := 16
+	while size > 11 and title.get_string_size(name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > 146.0:
+		size -= 1
+	draw_string(title, Vector2(570, 20), name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.BLACK)
+	draw_string(title, Vector2(570, 18), name_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	var n: int = game.support_charge_count(who)
+	var ready: bool = who.has_method("can_activate") and who.can_activate() and not game.is_support_tossing()
+	label(570, 36, "x%d" % n, PAPER)
+	label(600, 36, "E / RT", GOLD if ready else DIM)   # lit when it can be used now
 
 const GO_SIGN := preload("res://hud/go_sign.png")   # 8x6 sheet, 160x64 frames
 const GO_FRAME := Vector2(160, 64)
