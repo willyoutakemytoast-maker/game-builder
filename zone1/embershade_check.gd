@@ -70,7 +70,7 @@ func _run() -> void:
 	var hp_before: int = demo.hp
 	var t := 0.0
 	var min_hp: int = demo.hp
-	while ember.is_active() and t < 8.0:
+	while ember.is_active() and t < 12.0:
 		a.position = ember.skill.to_global(ember.skill.points[0]) if int(a.get_meta("life", 0)) > 0 else a.position
 		demo._process(1.0 / 60.0)
 		t += 1.0 / 60.0
@@ -103,7 +103,7 @@ func _run() -> void:
 		for i in ember.skill.points.size():
 			ember.skill.points[i] = ember.skill.to_local(boss.global_position)
 		t = 0.0
-		while ember.is_active() and t < 8.0:
+		while ember.is_active() and t < 12.0:
 			boss.position = ember.skill.to_global(ember.skill.points[0])
 			demo._process(1.0 / 60.0)
 			t += 1.0 / 60.0

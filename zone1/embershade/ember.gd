@@ -91,4 +91,7 @@ func _draw():
 			stamp(5,(base+Vector2(52,-102)).lerp(p-Vector2(0,9),u)-Vector2(0,600*u*(1-u)))
 		else:
 			var j=clampi(int((age-1.25)*20),0,11)
-			draw_texture_rect_region(burst,Rect2(p-Vector2(96,142),Vector2(192,192)),Rect2(Vector2(j%4,floori(j/4.0))*192,Vector2(192,192)))
+			var bs=radius.x/86.0  # explosion grows with the blast radius (1.0 at the kit default)
+			draw_set_transform(p,0,Vector2(bs,bs))
+			draw_texture_rect_region(burst,Rect2(-Vector2(96,142),Vector2(192,192)),Rect2(Vector2(j%4,floori(j/4.0))*192,Vector2(192,192)))
+			draw_set_transform(Vector2.ZERO)

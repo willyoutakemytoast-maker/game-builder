@@ -13,7 +13,10 @@ const CAPS := {"miniboss": 0.15, "boss": 0.05}
 const BASE_Y := 438.0  # Ember's feet, middle-back lane like the other summons
 @export var enemy_damage: int = 2     # kit default 35 of 100 HP -> thugs have 3-6 HP here
 @export var friendly_damage: int = 1  # kit default 12 of 100 HP -> player has 6 HP
-@export var throws: int = 6
+# Tuned up from the kit's 6 throws / 86 x 35 blast: at kit values a volley hit 1.6 of 6 enemies.
+# 8 throws at 1.75x blast puts Ember mid-pack (about 21 damage, 5 of 6 enemies hit, 3.5 kills).
+@export var throws: int = 8
+@export var blast_radius := Vector2(150.0, 61.0)  # kit default 86 x 35
 
 var host
 var pickup := Sprite2D.new()
@@ -154,6 +157,7 @@ func begin_cast(_caster_origin: Variant = null, _caster_facing: int = 0) -> bool
 	skill.base = Vector2(clampf(x0 - cam_left + 85.0, 85.0, 300.0), BASE_Y)
 	skill.figure_scale = host.depth_scale(BASE_Y) if host.has_method("depth_scale") else 1.0
 	skill.throws = throws
+	skill.radius = blast_radius
 	skill.enemy_damage = enemy_damage
 	skill.friendly_damage = friendly_damage
 	var players: Array = []
