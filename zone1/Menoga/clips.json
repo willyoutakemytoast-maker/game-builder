@@ -1,0 +1,263 @@
+{
+  "guard": {
+    "sheet": "Movement",
+    "fps": 5,
+    "loop": true,
+    "frames": [
+      8,
+      9,
+      8,
+      11
+    ],
+    "events": {}
+  },
+  "walk": {
+    "sheet": "Movement",
+    "fps": 10,
+    "loop": true,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "events": {}
+  },
+  "savage_combo": {
+    "sheet": "Combat",
+    "fps": 10,
+    "loop": false,
+    "frames": [
+      0,
+      0,
+      1,
+      2,
+      3,
+      2,
+      4,
+      5,
+      5,
+      6,
+      7,
+      7,
+      6,
+      0
+    ],
+    "events": {
+      "2": "jab",
+      "4": "cross",
+      "10": "hammer"
+    }
+  },
+  "earthbreaker": {
+    "sheet": "Combat",
+    "fps": 10,
+    "loop": false,
+    "frames": [
+      0,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      7,
+      7,
+      7,
+      6,
+      0
+    ],
+    "events": {
+      "7": "start_rings"
+    }
+  },
+  "backhand": {
+    "sheet": "Combat",
+    "fps": 12,
+    "loop": false,
+    "frames": [
+      0,
+      8,
+      8,
+      9,
+      10,
+      11,
+      11,
+      0
+    ],
+    "events": {
+      "4": "sweep"
+    }
+  },
+  "rush_start": {
+    "sheet": "Rush",
+    "fps": 10,
+    "loop": false,
+    "frames": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3
+    ],
+    "events": {}
+  },
+  "charge": {
+    "sheet": "Rush",
+    "fps": 14,
+    "loop": true,
+    "frames": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "events": {}
+  },
+  "turn": {
+    "sheet": "Rush",
+    "fps": 12,
+    "loop": false,
+    "frames": [
+      3,
+      2,
+      1,
+      2,
+      3
+    ],
+    "events": {
+      "2": "reverse"
+    }
+  },
+  "wall_crash": {
+    "sheet": "Rush",
+    "fps": 10,
+    "loop": false,
+    "frames": [
+      8,
+      9,
+      10
+    ],
+    "events": {
+      "0": "start_stun"
+    }
+  },
+  "dizzy": {
+    "sheet": "Rush",
+    "fps": 5,
+    "loop": true,
+    "frames": [
+      10,
+      11
+    ],
+    "events": {}
+  },
+  "recover": {
+    "sheet": "Rush",
+    "fps": 9,
+    "loop": false,
+    "frames": [
+      11,
+      1,
+      0
+    ],
+    "events": {}
+  },
+  "orc_toss": {
+    "sheet": "TossCry",
+    "fps": 10,
+    "loop": false,
+    "frames": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      4,
+      5,
+      5,
+      6,
+      7,
+      7,
+      2
+    ],
+    "events": {
+      "1": "grab",
+      "8": "release"
+    }
+  },
+  "war_cry": {
+    "sheet": "TossCry",
+    "fps": 8,
+    "loop": false,
+    "frames": [
+      8,
+      9,
+      10,
+      11,
+      11,
+      10,
+      9
+    ],
+    "events": {
+      "3": "summon"
+    }
+  },
+  "lean": {
+    "sheet": "Reactions",
+    "fps": 12,
+    "loop": false,
+    "frames": [
+      0,
+      3
+    ],
+    "events": {}
+  },
+  "stagger": {
+    "sheet": "Reactions",
+    "fps": 8,
+    "loop": false,
+    "frames": [
+      0,
+      1,
+      2,
+      1,
+      3
+    ],
+    "events": {}
+  },
+  "berserk": {
+    "sheet": "Reactions",
+    "fps": 8,
+    "loop": false,
+    "frames": [
+      4,
+      4,
+      5,
+      5,
+      6,
+      7
+    ],
+    "events": {
+      "2": "enrage"
+    }
+  },
+  "defeat": {
+    "sheet": "Reactions",
+    "fps": 6,
+    "loop": false,
+    "frames": [
+      8,
+      9,
+      10,
+      11
+    ],
+    "events": {}
+  }
+}

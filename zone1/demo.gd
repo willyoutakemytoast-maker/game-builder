@@ -92,6 +92,42 @@ var zone2_props: Array = []
 var zone1_waves: Array = []
 var _prop_hit_cd := 0.0
 
+const Zone3StreetScript := preload("res://zone3/street.gd")
+const MenogaScript := preload("res://Menoga/menoga_boss.gd")
+var zone3_street: Node2D = null
+# Level 1 — Zone 3 (Road to the Gate of Tartarus): 5 waves, then the boss,
+# MENOGA, Gate Guardian. Beat her, the gate opens, walk inside: Level 1 complete.
+const ZONE3_WAVES := [
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 0, "standard"], [2, false, "left", 2, "speed"], [6, true, "right", 1, "heavy"], [2, false, "bottom", 1, "speed"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[3, false, "right", 2, "standard"], [3, false, "left", 0, "standard"], [2, false, "bottom", 1, "speed"], [6, true, "right", 1, "heavy"], [2, false, "left", 2, "speed"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[6, true, "right", 0, "heavy"], [6, true, "left", 2, "heavy"], [2, false, "bottom", 1, "speed"], [3, false, "right", 1, "standard"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[2, false, "right", 0, "speed"], [2, false, "left", 1, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 1, "heavy"], [3, false, "left", 2, "standard"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[6, true, "right", 1, "heavy"], [6, true, "left", 0, "heavy"], [2, false, "bottom", 2, "speed"], [2, false, "right", 2, "speed"], [3, false, "bottom", 0, "standard"]]},
+	{"trigger": 1900.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [], "boss": "menoga"},
+]
+var menoga: Sprite2D = null
+const HeroReactorScript := preload("res://Reactions/hero_reactor.gd")
+var hero_react: AnimatedSprite2D = null
+var _toss_dmg := 0
+var boss_holding := false          # Menoga has the player in an Orc Toss
+var boss_hold_lift := 0.0
+var menoga_intro_seen := false
+var boss_fleeing: Array = []       # adds running away after she falls
+# Gate: "closed" -> "opening" -> "open" -> "entering" -> "complete"
+var gate_state := "closed"
+var gate_t := 0.0
+var level_time := 0.0
+var level_kos := 0
+var level_falls := 0
+const GATE_OPEN_TIME := 2.6
+const GATE_ENTER_HALF_W := 150.0
+
 # Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss ("IRON JAW").
 const ZONE2_WAVES := [
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
@@ -140,6 +176,10 @@ func _ready() -> void:
 	zone2_street.z_index = -10
 	zone2_street.visible = false
 	add_child(zone2_street)
+	zone3_street = Zone3StreetScript.new()
+	zone3_street.z_index = -10
+	zone3_street.visible = false
+	add_child(zone3_street)
 	silver.contact.connect(silver_hit)
 	add_child(support)
 	add_child(lilreaper)
@@ -165,6 +205,9 @@ func _ready() -> void:
 	shadow.color = Color(0.025,0.02,0.08,0.58)
 	actor.add_child(shadow)
 	player_shadow = shadow
+	hero_react = HeroReactorScript.new()
+	actor.add_child(hero_react)
+	hero_react.setup(self)
 	# One centered cell contains the fighter, cord and disc, all mirrored together.
 	var vscales: Dictionary = IdleAnimFx.CHARACTER_VISUAL_SCALES
 	var hero_scaler := Node2D.new()
@@ -275,6 +318,8 @@ func configure_multiplayer_inputs(player_count: int = 2) -> Array:
 func select_character(next_id: String) -> bool:
 	if not Characters.is_registered(next_id):
 		return false
+	if is_instance_valid(hero_react):
+		hero_react.cancel()
 	cancel_support_toss()
 	if is_instance_valid(support) and support.has_method("cancel"):
 		support.cancel()
@@ -604,7 +649,7 @@ const ZONE2_STREET_MAX_X := 2506.0
 
 # Right edge of the walkable street for the current zone (Zone 2 is 2560 px wide).
 func street_max_x() -> float:
-	return ZONE2_STREET_MAX_X if current_zone == 2 else STREET_MAX_X
+	return ZONE2_STREET_MAX_X if current_zone >= 2 else STREET_MAX_X
 
 var support_drop_pool: Array = []
 var support_drops: Array[Sprite2D] = []
@@ -924,7 +969,7 @@ func _input(event: InputEvent) -> void:
 			refresh_support_hud()
 		return
 	if event is InputEventKey and event.keycode == KEY_F12:
-		load_zone(2 if current_zone == 1 else 1)
+		load_zone(current_zone % 3 + 1)
 		return
 	if debug_keys and event is InputEventKey and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
 		var quick_map := {KEY_1: nachtnova, KEY_2: mango, KEY_3: bones, KEY_4: tulcavaryar, KEY_5: sylas, KEY_6: ember_shade}
@@ -988,6 +1033,25 @@ func _process(delta: float) -> void:
 	var yo: bool = p1.is_attack_pressed()
 	var bonk: bool = p1.is_special_pressed()
 	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
+	if gate_state != "complete":
+		level_time += delta
+	if is_instance_valid(hero_react) and hero_react.active():
+		hero_react.step(delta)
+		if hero_react.locks_input():
+			move = Vector2.ZERO
+			yo = false
+			bonk = false
+			support_pressed = false
+			yo_taps = 0
+			bonk_tapped = false
+	if current_zone == 3:
+		if step_zone3_story(delta, yo):
+			move = Vector2.ZERO
+			yo = false
+			bonk = false
+			support_pressed = false
+			yo_taps = 0
+			bonk_tapped = false
 	if move.length() > 0.001 or yo or bonk or support_pressed or yo_taps > 0 or bonk_tapped:
 		player_engaged = true
 	support_tapped = false
@@ -1015,22 +1079,32 @@ func _process(delta: float) -> void:
 	refresh()
 	step_support(delta, support_pressed)
 	step_support_drops(delta)
-	if current_zone == 2:
-		if is_instance_valid(zone2_street):
+	if current_zone >= 2:
+		if current_zone == 2 and is_instance_valid(zone2_street):
 			zone2_street.step_fx(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
 
 func load_zone(zone_num: int) -> void:
-	current_zone = 2 if zone_num == 2 else 1
-	waves = ZONE2_WAVES.duplicate(true) if current_zone == 2 else zone1_waves.duplicate(true)
+	current_zone = clampi(zone_num, 1, 3)
+	if current_zone == 3:
+		waves = ZONE3_WAVES.duplicate(true)
+	elif current_zone == 2:
+		waves = ZONE2_WAVES.duplicate(true)
+	else:
+		waves = zone1_waves.duplicate(true)
+		level_time = 0.0
+		level_kos = 0
+		level_falls = 0
 	if has_node("Street"):
 		$Street.visible = (current_zone == 1)
 	if is_instance_valid(zone2_street):
 		zone2_street.visible = (current_zone == 2)
+	if is_instance_valid(zone3_street):
+		zone3_street.visible = (current_zone == 3)
 	reset_wave()
-	feet = Vector2(152, 430) if current_zone == 2 else Vector2(152, 397)
+	feet = Vector2(152, 430) if current_zone >= 2 else Vector2(152, 397)
 	hero.flip_h = false
 	mags_sprite.flip_h = false
 	comet_sprite.flip_h = false
@@ -1048,6 +1122,16 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if current_zone == 3:
+		# Crates and barrels only (health); the last crate sits right before the gate arena.
+		for spec3 in [["crate", Vector2(560.0, 404.0)], ["barrel", Vector2(1160.0, 398.0)],
+				["crate", Vector2(1500.0, 412.0)]]:
+			var p3: Node2D = Zone2PropScript.new()
+			p3.setup(str(spec3[0]), Vector2(spec3[1]))
+			p3.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p3)
+			zone2_props.append(p3)
+		return
 	if current_zone != 2:
 		return
 	var specs := [
@@ -1129,7 +1213,7 @@ func refresh() -> void:
 		var wave: Dictionary = waves[wave_index]
 		feet.x = clampf(feet.x, wave.min_x, wave.max_x)
 	var max_street_x: float = street_max_x()
-	var max_cam_left: float = 1600.0 if current_zone == 2 else 1280.0
+	var max_cam_left: float = 1600.0 if current_zone >= 2 else 1280.0
 	feet.x = clampf(feet.x, 54.0, max_street_x)
 	feet.y = clampf(feet.y, 373.0, 520.0)
 	actor.position = feet.round()
@@ -1145,6 +1229,8 @@ func refresh() -> void:
 	$Camera.position.x = left + 480.0
 	if current_zone == 2 and is_instance_valid(zone2_street):
 		zone2_street.set_view(left)
+	elif current_zone == 3 and is_instance_valid(zone3_street):
+		zone3_street.set_view(left)
 	else:
 		$Street.set_view(left)
 	if current_zone == 1 and wave_index >= waves.size() and feet.x >= 2180.0 and not reached:
@@ -1152,8 +1238,15 @@ func refresh() -> void:
 		zone_two_requested.emit()
 		if DisplayServer.get_name() != "headless":
 			call_deferred("load_zone", 2)
+	if current_zone == 2 and wave_index >= waves.size() and feet.x >= 2440.0 and not reached:
+		reached = true
+		zone_three_requested.emit()
+		if DisplayServer.get_name() != "headless":
+			call_deferred("load_zone", 3)
 
 signal zone_two_requested
+signal zone_three_requested
+signal level_completed
 const Thug := preload("res://thug.gd")
 var enemies: Array[Thug] = []
 var corpses: Array[Thug] = []
@@ -1299,6 +1392,20 @@ func reset_wave() -> void:
 	clear_daggers()
 	clear_support_drops()
 	_spawn_zone2_props()
+	menoga = null
+	if is_instance_valid(hero_react):
+		hero_react.cancel()
+	boss_holding = false
+	boss_hold_lift = 0.0
+	for f in boss_fleeing:
+		if is_instance_valid(f):
+			f.queue_free()
+	boss_fleeing.clear()
+	gate_state = "closed"
+	gate_t = 0.0
+	actor.modulate.a = 1.0
+	if is_instance_valid(zone3_street):
+		zone3_street.set_open(0.0)
 	wave_index = 0
 	wave_active = false
 	wave_kills = 0
@@ -1337,10 +1444,17 @@ func reset_wave() -> void:
 
 func defeat() -> void:
 	# Preserve the fight and held input: require a fresh press after respawn.
+	level_falls += 1
 	start_life(1.25)
 
 func start_life(recovery: float) -> void:
 	hp = MAX_HP
+	if is_instance_valid(hero_react):
+		hero_react.cancel()
+	if boss_holding:
+		boss_release_player()
+		if is_instance_valid(menoga):
+			menoga.holding_player = false
 	bonk_charges = MAX_BONKS
 	hurt = recovery
 	player_launch_time = 0.0
@@ -1499,6 +1613,8 @@ func start_wave() -> void:
 	wave_active = true
 	wave_kills = 0
 	var wave: Dictionary = waves[wave_index]
+	if str(wave.get("boss", "")) == "menoga":
+		spawn_menoga()
 	var slots := {"left": 0, "right": 0, "bottom": 0}
 	for spec in wave.thugs:
 		var entry: String = spec[2]
@@ -1515,6 +1631,7 @@ func start_wave() -> void:
 
 func note_kill(_tough: bool) -> void:
 	wave_kills += 1
+	level_kos += 1
 
 func wave_bounds() -> Vector2:
 	if wave_active and wave_index < waves.size():
@@ -1583,6 +1700,14 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		e.clear_all_legion_grabs()
 	var drop_at := e.position
 	enemies.erase(e)
+	if e.has_method("is_boss_body"):
+		if e.has_method("clear_all_rift_holds"):
+			e.clear_all_rift_holds()
+		e.begin_knockdown()
+		corpses.append(e)
+		note_kill(true)
+		on_boss_defeated(e)
+		return true
 	if null_rift_try_swallow(e):
 		note_kill(e.get_meta("tough", false))
 		roll_support_drop(drop_at)
@@ -2793,9 +2918,9 @@ func apply_raelin_friendly_fire(center: Vector2, dmg: int) -> void:
 
 func _apply_player_launch_visual() -> void:
 	if player_launch_time <= 0.0:
-		actor.position = feet.round()
+		actor.position = feet.round() - Vector2(0.0, roundf(boss_hold_lift))
 		if is_instance_valid(player_shadow):
-			player_shadow.position = Vector2.ZERO
+			player_shadow.position = Vector2(0.0, boss_hold_lift / maxf(0.2, actor.scale.y))
 		return
 	var u := clampf(1.0 - player_launch_time / PLAYER_LAUNCH_DURATION, 0.0, 1.0)
 	var lift := 4.0 * PLAYER_LAUNCH_PEAK * u * (1.0 - u)
@@ -2813,6 +2938,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var bounds := wave_bounds()
 		feet.x = clampf(feet.x + player_launch_dir * PLAYER_LAUNCH_SPEED * dt, bounds.x, bounds.y)
 		_apply_player_launch_visual()
+		step_toss_sweep()
 		attack = false
 		special_press = false
 		yo_taps = 0
@@ -2962,6 +3088,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		if is_instance_valid(ctrl):
 			ctrl.step(dt)
 	step_daggers(dt)
+	_step_boss_fleeing(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
 		if not is_instance_valid(e):
@@ -2975,6 +3102,10 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		apply_depth_scale(e, e.position.y)
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		if e.has_method("is_boss_body"):
+			e.boss_step(dt, feet, active_bounds)
+			apply_depth_scale(e, e.position.y)
 			continue
 		if is_instance_valid(sylas) and sylas.is_enemy_charmed(e):
 			var foe: Node2D = sylas.get_charmed_target(e)
@@ -3171,3 +3302,336 @@ func approach_spot(e: Thug, side: int) -> Vector2:
 	if rank > 0:
 		y += 30.0 if rank % 2 == 1 else -30.0
 	return Vector2(feet.x + side * (54 + 52 * rank), clampf(y, 373, 520))
+
+
+# ===================================================================
+# Zone 3 — MENOGA boss fight, gate and Level 1 ending
+# ===================================================================
+
+func spawn_menoga() -> void:
+	var cam: float = waves[wave_index].camera
+	var m: Sprite2D = MenogaScript.new()
+	var players := maxi(1, get_tree().get_nodes_in_group(&"players").size())
+	m.setup(self, players)
+	var life: int = int(m.get_meta("base_life")) + enemy_hp_bonus
+	m.set_meta("life", life)
+	m.set_meta("max_life", life)
+	m.set_meta("max_hp", life)
+	m.set_meta("lane", 1)
+	m.set_meta("entry", "right")
+	m.set_meta("entered", true)
+	m.set_meta("flank_side", 0)
+	m.position = Vector2(cam + 960.0 + 90.0, lane_y(0.0, 1))
+	m.add_to_group(&"enemies")
+	$Actors.add_child(m)
+	enemies.append(m)
+	apply_depth_scale(m, m.position.y)
+	menoga = m
+	# Two thugs left over from the last wave, about to run for it.
+	var extras: Array = []
+	for i in 2:
+		var x := Thug.new()
+		x.position = Vector2(cam + 600.0 + 100.0 * i, lane_y(0.0, 0 if i == 0 else 2))
+		x.flip_h = false
+		$Actors.add_child(x)
+		apply_depth_scale(x, x.position.y)
+		extras.append(x)
+	m.start_intro(extras)
+
+
+func boss_intro_active() -> bool:
+	return current_zone == 3 and is_instance_valid(menoga) and menoga.intro_active()
+
+
+func boss_intro_card_alpha() -> float:
+	return menoga.intro_card_alpha() if boss_intro_active() else 0.0
+
+
+# Called every frame in Zone 3 before input is used. Returns true while the
+# story (intro, being carried, walking into the gate, results) owns the controls.
+func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
+	if is_instance_valid(zone3_street):
+		zone3_street.step_fx(dt)
+	if boss_intro_active():
+		if menoga_intro_seen and attack_pressed:
+			menoga.skip_intro()
+		return true
+	if is_instance_valid(menoga) and not menoga.is_dead and menoga.state != "intro":
+		menoga_intro_seen = true
+	if boss_holding:
+		return true
+	match gate_state:
+		"opening":
+			gate_t += dt
+			zone3_street.set_open(gate_t / GATE_OPEN_TIME)
+			if fmod(gate_t, 0.5) < dt:
+				boss_shake(0.2, 3.0)
+			if gate_t >= GATE_OPEN_TIME:
+				gate_state = "open"
+				gate_t = 0.0
+		"open":
+			if absf(feet.x - zone3_street.GATE_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0:
+				gate_state = "entering"
+				gate_t = 0.0
+		"entering":
+			gate_t += dt
+			feet = feet.move_toward(Vector2(zone3_street.GATE_X, STREET_TOP_Y), 120.0 * dt)
+			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
+			if gate_t >= 1.5:
+				gate_state = "complete"
+				gate_t = 0.0
+				level_completed.emit()
+			return true
+		"complete":
+			gate_t += dt
+			if gate_t > 1.0 and attack_pressed:
+				load_zone(1)
+			return true
+	return false
+
+
+func gate_prompt_visible() -> bool:
+	return current_zone == 3 and gate_state == "open"
+
+
+func on_boss_defeated(_boss: Sprite2D) -> void:
+	boss_holding = false
+	boss_hold_lift = 0.0
+	actor.rotation = 0.0
+	boss_shake(0.5, 8.0)
+	# The rest of her crew runs for it.
+	for e in enemies.duplicate():
+		if not is_instance_valid(e):
+			continue
+		enemies.erase(e)
+		if e.is_in_group(&"enemies"):
+			e.remove_from_group(&"enemies")
+		boss_fleeing.append(e)
+	if current_zone == 3:
+		gate_state = "opening"
+		gate_t = -1.2   # a beat after she hits the floor
+
+
+func _step_boss_fleeing(dt: float) -> void:
+	for f in boss_fleeing.duplicate():
+		if not is_instance_valid(f):
+			boss_fleeing.erase(f)
+			continue
+		var away := 1.0 if f.position.x >= feet.x else -1.0
+		f.flip_h = away > 0.0
+		f.walk_speed = 200.0
+		f.walk_to(Vector2(f.position.x + away * 300.0, f.position.y), dt)
+		apply_depth_scale(f, f.position.y)
+		var cam_left: float = $Camera.position.x - 480.0
+		if f.position.x < cam_left - 120.0 or f.position.x > cam_left + 1080.0:
+			boss_fleeing.erase(f)
+			f.queue_free()
+
+
+func boss_player_hittable() -> bool:
+	if hurt > 0.0 or boss_holding or player_launch_time > 0.0:
+		return false
+	if is_instance_valid(hero_react) and hero_react.carried_or_flying():
+		return false
+	if is_support_summon_protected():
+		return false
+	if is_comet() and is_comet_beast_active():
+		return false
+	if is_mags() and is_mags_bonk_rain_active() and mags_bonk_rain.rain.lift() > 8.0:
+		return false
+	return gate_state == "closed"
+
+
+func _cancel_player_actions() -> void:
+	if is_support_tossing():
+		cancel_support_toss()
+		refresh_support_hud()
+	silver.cancel()
+	mags_sprite.cancel_combo()
+	comet_sprite.cancel_combo()
+	bowman_sprite.cancel_combo()
+	eva_sprite.cancel_combo()
+	kyubi_sprite.cancel_combo()
+	if idle_anim != null:
+		idle_anim.cancel()
+
+
+# One confirmed hit from Menoga. kind = the hero reaction: jab, cross, hammer,
+# backhand, bull_rush or earthbreaker. Jab and cross leave the hero hittable
+# again quickly so the combo can chain; knockdowns keep wake-up protection.
+func boss_hit_player(dmg: int, from_x: float, kind: Variant) -> bool:
+	if not boss_player_hittable():
+		return false
+	var k := str(kind) if kind is String else ("hammer" if bool(kind) else "jab")
+	hp -= maxi(1, dmg)
+	_cancel_player_actions()
+	camera_shake_time = maxf(camera_shake_time, 0.14)
+	camera_shake_amp = maxf(camera_shake_amp, 5.0)
+	if hp <= 0:
+		hurt = 0.88
+		defeat()
+		refresh()
+		return true
+	var reacted: bool = is_instance_valid(hero_react) and hero_react.play_hit(k, from_x)
+	var knockdown := k not in ["jab", "cross"]
+	if reacted:
+		var tl: Dictionary = hero_react.TIMELINES[k]
+		var dur := 0.0
+		for e in tl["tiles"]:
+			dur += float(e[1])
+		hurt = (dur + hero_react.DOWN_HOLD + 0.35 + 0.5) if knockdown else 0.15
+	else:
+		hurt = 0.88
+		if knockdown:
+			player_launch_dir = -1.0 if feet.x < from_x else 1.0
+			player_launch_time = PLAYER_LAUNCH_DURATION
+			_apply_player_launch_visual()
+	return true
+
+
+func boss_try_grab(boss: Sprite2D) -> bool:
+	if not boss_player_hittable():
+		return false
+	boss_holding = true
+	_cancel_player_actions()
+	if is_instance_valid(hero_react):
+		hero_react.begin_hold(boss)
+	return true
+
+
+# Orc Toss playback frames 1..7: follow her hands.
+func boss_hold_frame(boss: Sprite2D, playback_frame: int, attach: Vector2) -> void:
+	if not boss_holding:
+		return
+	hurt = maxf(hurt, 0.2)
+	if is_instance_valid(hero_react) and hero_react.mode == "held":
+		hero_react.hold_step(playback_frame)
+	else:
+		boss_hold_player(boss.position, attach, boss.facing())
+
+
+# attach = held torso centre relative to her feet (already mirrored for facing).
+func boss_hold_player(boss_pos: Vector2, attach: Vector2, boss_facing: int) -> void:
+	if not boss_holding:
+		return
+	feet = Vector2(boss_pos.x + attach.x, boss_pos.y)
+	boss_hold_lift = maxf(0.0, -attach.y - 28.0) * depth_scale(boss_pos.y)
+	actor.rotation = (PI * 0.5) * float(-boss_facing) if attach.y < -90.0 else 0.0
+	hurt = maxf(hurt, 0.2)
+	refresh()
+
+
+func boss_release_player() -> void:
+	boss_holding = false
+	boss_hold_lift = 0.0
+	actor.rotation = 0.0
+	hurt = maxf(hurt, 0.5)
+	if is_instance_valid(hero_react):
+		hero_react.cancel_hold()
+
+
+var _toss_sweep_from := Vector2.INF
+var _toss_swept: Array = []
+var _toss_dir := 1
+
+
+func boss_throw_player(boss_facing: int, dmg: int) -> void:
+	if is_instance_valid(hero_react) and hero_react.mode == "held":
+		boss_holding = false
+		_toss_dmg = dmg
+		_toss_dir = boss_facing
+		_toss_swept.clear()
+		hurt = 2.4
+		hero_react.begin_throw()
+		return
+	boss_release_player()
+	hp -= maxi(1, dmg)
+	hurt = 0.88
+	camera_shake_time = maxf(camera_shake_time, 0.2)
+	camera_shake_amp = maxf(camera_shake_amp, 7.0)
+	if hp <= 0:
+		defeat()
+		refresh()
+		return
+	player_launch_dir = float(boss_facing)
+	player_launch_time = PLAYER_LAUNCH_DURATION
+	_toss_dir = boss_facing
+	_toss_sweep_from = feet
+	_toss_swept.clear()
+	_apply_player_launch_visual()
+
+
+# While the thrown hero flies, knock down every thug the body passes (once each).
+func step_toss_sweep() -> void:
+	if player_launch_time <= 0.0 or _toss_sweep_from == Vector2.INF:
+		_toss_sweep_from = Vector2.INF
+		return
+	if not is_instance_valid(menoga):
+		return
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or e == menoga or _toss_swept.has(e):
+			continue
+		if menoga.rules.toss_sweeps(_toss_sweep_from, feet, e.position):
+			_toss_swept.append(e)
+			apply_reaction_strike(e, "knockdown", _toss_dir, 1, {"attack_id": next_attack_id("orc_toss")})
+	_toss_sweep_from = feet
+
+
+func boss_add_count() -> int:
+	var n := 0
+	for e in enemies:
+		if is_instance_valid(e) and e != menoga:
+			n += 1
+	return n
+
+
+func boss_summon_adds(count: int) -> void:
+	for i in count:
+		var from_left := i % 2 == 0
+		var x := offscreen_x(from_left, 0)
+		var lane := 0 if i % 2 == 0 else 2
+		spawn_thug(Vector2(x, lane_y(x, lane)), lane, 2, false, "left" if from_left else "right", "speed")
+
+
+func boss_shake(t: float, amp: float) -> void:
+	camera_shake_time = maxf(camera_shake_time, t)
+	camera_shake_amp = maxf(camera_shake_amp, amp)
+
+
+func boss_roar_push(origin: Vector2) -> void:
+	# The roar shoves a close player back a step (no damage).
+	if absf(feet.x - origin.x) < 120.0 and absf(feet.y - origin.y) < 40.0 and not boss_holding:
+		var bounds := wave_bounds()
+		feet.x = clampf(feet.x + signf(feet.x - origin.x + 0.01) * 46.0, bounds.x, bounds.y)
+
+
+func boss_dust(_at: Vector2, _dir: int) -> void:
+	pass
+
+
+func boss_crash_fx(_at: Vector2, _dir: int) -> void:
+	pass
+
+
+# Thrown hero's ground path this frame: knock down each thug it crosses, once.
+func boss_toss_swept(prev: Vector2, cur: Vector2) -> void:
+	if not is_instance_valid(menoga):
+		return
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or e == menoga or _toss_swept.has(e):
+			continue
+		if menoga.rules.toss_sweeps(prev, cur, e.position):
+			_toss_swept.append(e)
+			apply_reaction_strike(e, "knockdown", _toss_dir, 1, {"attack_id": next_attack_id("orc_toss")})
+
+
+# Floor contact after the throw: the shared player damage, once.
+func boss_toss_landed() -> void:
+	hp -= maxi(1, _toss_dmg)
+	_toss_dmg = 0
+	camera_shake_time = maxf(camera_shake_time, 0.2)
+	camera_shake_amp = maxf(camera_shake_amp, 7.0)
+	hurt = maxf(hurt, hero_react.DOWN_HOLD + 0.35 + 0.5)
+	if hp <= 0:
+		defeat()
+		refresh()

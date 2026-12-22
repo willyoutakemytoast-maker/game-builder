@@ -57,6 +57,7 @@ func _draw() -> void:
 			_draw_enemy(enemy)
 		_draw_miniboss_bar()
 		_draw_go_prompt()
+		_draw_zone3_story()
 	if tuning:
 		_draw_tuner()
 	elif selecting_character:
@@ -74,6 +75,8 @@ func enemy_bar(enemy: Sprite2D) -> Rect2:
 	return Rect2(roundf(top.x - width * 0.5), roundf(top.y) - 11, width, 5)
 
 func _draw_enemy(enemy: Sprite2D) -> void:
+	if str(enemy.get_meta("rank", "")) == "boss":
+		return   # the big bar at the bottom covers her
 	var bar := enemy_bar(enemy)
 	if not bar.grow(2).intersects(Rect2(Vector2.ZERO, size)):
 		return
@@ -126,18 +129,22 @@ func _draw_bonk() -> void:
 
 func _draw_stage() -> void:
 	var znum: int = int(game.current_zone) if "current_zone" in game else 1
-	heading(552, "ZONE %02d" % znum, GOLD if znum == 2 else PAPER)
+	heading(552, "ZONE %02d" % znum, CORAL if znum == 3 else (GOLD if znum == 2 else PAPER))
 	if game.wave_active:
-		if znum == 2 and game.wave_index == game.waves.size() - 1:
+		if znum == 3 and game.wave_index == game.waves.size() - 1:
+			label(644, 18, "BOSS", CORAL)
+		elif znum == 2 and game.wave_index == game.waves.size() - 1:
 			label(644, 18, "MINI-BOSS", CORAL)
 		else:
 			label(644, 18, "WAVE %d/%d" % [game.wave_index + 1, game.waves.size()], GOLD)
 		label(550, 36, "%02d THUGS LEFT" % game.enemies.size(), DIM)
 	elif game.wave_index >= game.waves.size():
 		var next_lbl := "CLEAR   /   GATE OF TARTARUS  >>" if znum == 2 else "CLEAR   /   ZONE 02  >>"
+		if znum == 3:
+			next_lbl = "THE GATE IS OPEN" if str(game.gate_state) != "closed" else "CLEAR"
 		label(550, 36, next_lbl, MINT)
 	else:
-		label(550, 36, "GO  >>   (F12: ZONE %02d)" % (1 if znum == 2 else 2), GOLD)
+		label(550, 36, "GO  >>   (F12: ZONE %02d)" % (znum % 3 + 1), GOLD)
 
 func _draw_go_prompt() -> void:
 	if game.wave_active or game.wave_index <= 0 or game.wave_index >= game.waves.size():
@@ -154,7 +161,8 @@ func _draw_go_prompt() -> void:
 
 func _draw_miniboss_bar() -> void:
 	for e in game.enemies:
-		if not is_instance_valid(e) or str(e.get_meta("rank", "normal")) != "miniboss":
+		var e_rank := str(e.get_meta("rank", "normal")) if is_instance_valid(e) else ""
+		if e_rank != "miniboss" and e_rank != "boss":
 			continue
 		var life: int = maxi(0, int(e.get_meta("life", 0)))
 		var max_l: int = maxi(1, int(e.get_meta("max_life", 1)))
@@ -164,12 +172,24 @@ func _draw_miniboss_bar() -> void:
 		var by := 502.0
 		draw_rect(Rect2(bx - 6, by - 20, bar_w + 12, 34), Color(0.06, 0.04, 0.12, 0.86))
 		draw_rect(Rect2(bx - 6, by - 20, bar_w + 12, 34), CORAL, false, 2.0)
-		draw_string(title, Vector2(bx, by - 4), "MINI-BOSS  •  %s" % bname, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD)
+		if e_rank == "boss":
+			bar_w = 420.0
+			bx = 480.0 - bar_w * 0.5
+			draw_rect(Rect2(bx - 6, by - 20, bar_w + 12, 34), Color(0.06, 0.04, 0.12, 0.86))
+			draw_rect(Rect2(bx - 6, by - 20, bar_w + 12, 34), Color(1.0, 0.25, 0.2), false, 2.0)
+			var ph: int = int(e.phase) if "phase" in e else 1
+			draw_string(title, Vector2(bx, by - 4), "BOSS  •  %s%s" % [bname, "   BERSERK" if ph >= 3 else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CORAL if ph >= 3 else GOLD)
+		else:
+			draw_string(title, Vector2(bx, by - 4), "MINI-BOSS  •  %s" % bname, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD)
 		label(bx + bar_w - 52, by - 4, "%d/%d" % [life, max_l], PAPER, 12)
 		draw_rect(Rect2(bx, by + 2, bar_w, 8), EMPTY)
 		var fill_w := bar_w * (float(life) / float(max_l))
 		draw_rect(Rect2(bx, by + 2, fill_w, 8), CORAL)
 		draw_rect(Rect2(bx, by + 2, fill_w, 2), Color(1.0, 0.78, 0.72))
+		if e_rank == "boss":
+			# phase marks at 70% and 35%
+			for mark in [0.70, 0.35]:
+				draw_rect(Rect2(bx + bar_w * mark - 1, by, 2, 12), PAPER)
 		break
 
 func _draw_keys() -> void:
@@ -389,3 +409,39 @@ func _draw_character_select() -> void:
 			label(644, y + 25, "ACTIVE", MINT, 13)
 	label(254, panel_y + panel_h - 44, "Up / Down / 1-%d   Choose        Enter / Space   Confirm" % roster.size(), PAPER, 13)
 	label(254, panel_y + panel_h - 22, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)
+
+
+# Zone 3: boss name card during her intro, gate prompt, Level 1 results.
+func _draw_zone3_story() -> void:
+	if not ("current_zone" in game) or int(game.current_zone) != 3:
+		return
+	var a: float = game.boss_intro_card_alpha()
+	if a > 0.0:
+		var y := 120.0
+		draw_rect(Rect2(0, y, 960, 74), Color(0.04, 0.02, 0.06, 0.78 * a))
+		draw_rect(Rect2(0, y, 960, 2), Color(1.0, 0.25, 0.2, a))
+		draw_rect(Rect2(0, y + 72, 960, 2), Color(1.0, 0.25, 0.2, a))
+		draw_string(title, Vector2(0, y + 40), "MENOGA", HORIZONTAL_ALIGNMENT_CENTER, 960, 34, Color(1.0, 0.86, 0.5, a))
+		draw_string(title, Vector2(0, y + 62), "GATE GUARDIAN OF TARTARUS", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1.0, 0.45, 0.35, a))
+		if game.menoga_intro_seen:
+			draw_string(body_font, Vector2(0, 520), "J  skip", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * a))
+	if game.gate_prompt_visible() and sin(Time.get_ticks_msec() * 0.008) > -0.2:
+		var cam_left: float = game.get_node("Camera").position.x - 480.0
+		var gx: float = 2080.0 - cam_left
+		draw_rect(Rect2(gx - 92, 70, 184, 30), Color(0.06, 0.04, 0.12, 0.8))
+		draw_rect(Rect2(gx - 92, 70, 184, 30), MINT, false, 2.0)
+		draw_string(title, Vector2(gx - 92, 92), "ENTER THE GATE  ^", HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
+	if str(game.gate_state) == "complete":
+		var k: float = clampf(float(game.gate_t) / 0.8, 0.0, 1.0)
+		draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
+		var c := Color(1, 1, 1, k)
+		draw_string(title, Vector2(0, 190), "LEVEL 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
+		draw_string(title, Vector2(0, 226), "You made it inside the Gate of Tartarus", HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
+		var secs := int(game.level_time)
+		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]
+		for i in rows.size():
+			var y2 := 290.0 + i * 34.0
+			draw_string(body_font, Vector2(330, y2), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.9, k))
+			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
+		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
+			draw_string(body_font, Vector2(0, 440), "Press J to play again", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))

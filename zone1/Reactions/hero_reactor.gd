@@ -1,0 +1,284 @@
+extends AnimatedSprite2D
+# Plays the six heroes' reactions to Menoga's attacks (Menoga-Six kit).
+#
+# Lives under the player's foot root (the actor). While a reaction plays, the
+# normal hero sprite, weapon and effects are hidden; they come back after
+# get_up, cancel, death or a stage change. Frames are set by hand from the
+# timelines below so the game's manual stepping stays deterministic.
+#
+# Knockdown reactions move the feet away from Menoga along the ground; the
+# Orc Toss carries the hero at Reactions.carry() and throws along
+# Reactions.fall(). This script never writes HP: the game applies damage.
+
+const R := preload("res://Reactions/reaction.gd")
+const HERO_KEYS := {
+	"enter2credits": "Enter2Credits",
+	"mags_noctis": "Mags",
+	"comet_eclipse": "Comet-Eclipse",
+	"bowman": "Bowman",
+	"e_va": "E-Va",
+	"dark_kyubi": "Kyubi",
+}
+# clip -> [[tile, seconds], ...] then the push away from Menoga (px) and arc height (px).
+const TIMELINES := {
+	"jab": {"tiles": [[0, 0.22]], "push": 10.0, "arc": 0.0, "down": false},
+	"cross": {"tiles": [[1, 0.24]], "push": 14.0, "arc": 0.0, "down": false},
+	"hammer": {"tiles": [[1, 0.10], [8, 0.14]], "push": 28.0, "arc": 0.0, "down": true},
+	"backhand": {"tiles": [[2, 0.12], [3, 0.11], [8, 0.16]], "push": 98.0, "arc": 0.0, "down": true},
+	"bull_rush": {"tiles": [[3, 0.08], [7, 0.19], [8, 0.21]], "push": 250.0, "arc": 60.0, "down": true},
+	"earthbreaker": {"tiles": [[3, 0.10], [8, 0.19]], "push": 38.0, "arc": 0.0, "down": true},
+}
+const DOWN_HOLD := 0.45
+const GET_UP := [[10, 0.17], [11, 0.18]]
+const FLIGHT := 0.62
+const TOSS_TRAVEL := 275.0
+
+var game: Node = null
+var hero_key := ""
+var _frames_cache := {}
+var mode := ""            # "", "hit", "down", "get_up", "held", "flight"
+var clip := ""
+var t := 0.0
+var dir := 1.0            # push direction along x
+var _start_x := 0.0
+var _hidden := {}         # actor child -> visible before the reaction
+var _release_foot := Vector2.ZERO
+var _mirror := false
+var _prev_ground := Vector2.ZERO
+var _boss: Sprite2D = null
+var _held_frame := -1
+
+
+func setup(host: Node) -> void:
+	game = host
+	visible = false
+	centered = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func active() -> bool:
+	return mode != ""
+
+
+# True while the hero must not move or attack.
+func locks_input() -> bool:
+	return mode in ["hit", "down", "get_up", "held", "flight"]
+
+
+func carried_or_flying() -> bool:
+	return mode == "held" or mode == "flight"
+
+
+func _key() -> String:
+	return str(HERO_KEYS.get(str(game.character_id), ""))
+
+
+func _ensure_frames() -> bool:
+	var k := _key()
+	if k.is_empty():
+		return false
+	if not _frames_cache.has(k):
+		_frames_cache[k] = R.build(k)
+	if hero_key != k:
+		hero_key = k
+		sprite_frames = _frames_cache[k]
+	var vs: Dictionary = game.IdleAnimFx.CHARACTER_VISUAL_SCALES
+	var sc := float(vs.get(str(game.character_id), 1.0))
+	scale = Vector2(sc, sc)
+	return true
+
+
+# Show one source tile (0..11) using whichever generated clip contains it.
+func _tile(tile: int) -> void:
+	for c in R.CLIPS:
+		var cells: Array = R.CLIPS[c]
+		var i := cells.find(tile)
+		if i >= 0:
+			animation = c
+			frame = i
+			return
+
+
+func _hide_hero() -> void:
+	if not _hidden.is_empty():
+		return
+	for c in game.actor.get_children():
+		if c == self or c == game.player_shadow or not (c is CanvasItem):
+			continue
+		_hidden[c] = c.visible
+		c.visible = false
+
+
+func _show_hero() -> void:
+	for c in _hidden:
+		if is_instance_valid(c):
+			c.visible = _hidden[c]
+	_hidden.clear()
+
+
+# Faces the hit source: the art faces right toward a left-facing Menoga.
+func _face(from_x: float) -> void:
+	flip_h = game.feet.x > from_x
+	dir = 1.0 if game.feet.x >= from_x else -1.0
+
+
+# --------------------------------------------------------- confirmed hits
+
+func play_hit(c: String, from_x: float) -> bool:
+	if not TIMELINES.has(c) or not _ensure_frames():
+		return false
+	if carried_or_flying():
+		return false
+	# A new contact may interrupt a preceding recoil.
+	clip = c
+	mode = "hit"
+	t = 0.0
+	_face(from_x)
+	_start_x = game.feet.x
+	_hide_hero()
+	visible = true
+	position = Vector2(0, -64)
+	rotation = 0.0
+	_tile(int(TIMELINES[c]["tiles"][0][0]))
+	return true
+
+
+# --------------------------------------------------------- Orc Toss
+
+func begin_hold(boss: Sprite2D) -> bool:
+	if not _ensure_frames():
+		return false
+	_boss = boss
+	mode = "held"
+	t = 0.0
+	_mirror = boss.flip_h
+	flip_h = boss.flip_h
+	_hide_hero()
+	visible = true
+	return true
+
+
+# playback_frame: Menoga's Orc Toss playback frame 1..7.
+func hold_step(playback_frame: int) -> void:
+	if mode != "held" or not is_instance_valid(_boss):
+		return
+	_held_frame = playback_frame
+	var foot: Vector2 = _boss.position
+	var sc: float = _boss.scale.y
+	var off: Vector2 = R.carry(clampi(playback_frame, 0, 7), _mirror) * sc
+	# Feet (shadow, lane) stay on the ground just behind her; drawn behind her hands.
+	game.feet = Vector2(foot.x + off.x, foot.y - 1.0)
+	game.refresh()
+	global_position = foot + off
+	_tile(R.grabbed_pose(playback_frame))
+
+
+func begin_throw() -> void:
+	if mode != "held" or not is_instance_valid(_boss):
+		return
+	mode = "flight"
+	t = 0.0
+	z_index = 2               # the flying hero draws in front
+	_release_foot = _boss.position
+	_prev_ground = game.feet
+	_tile(7)
+
+
+func cancel_hold() -> void:
+	if mode == "held":
+		_finish()
+
+
+# --------------------------------------------------------- stepping
+
+func step(dt: float) -> void:
+	if mode == "":
+		return
+	t += dt
+	match mode:
+		"hit":
+			_step_hit()
+		"down":
+			_tile(9)
+			position = Vector2(0, -64)
+			if t >= DOWN_HOLD:
+				mode = "get_up"
+				t = 0.0
+		"get_up":
+			position = Vector2(0, -64)
+			if t < GET_UP[0][1]:
+				_tile(GET_UP[0][0])
+			elif t < GET_UP[0][1] + GET_UP[1][1]:
+				_tile(GET_UP[1][0])
+			else:
+				_finish()
+		"flight":
+			_step_flight()
+
+
+func _step_hit() -> void:
+	var tl: Dictionary = TIMELINES[clip]
+	var tiles: Array = tl["tiles"]
+	var total := 0.0
+	for e in tiles:
+		total += float(e[1])
+	var acc := 0.0
+	var shown := int(tiles[tiles.size() - 1][0])
+	for e in tiles:
+		acc += float(e[1])
+		if t < acc:
+			shown = int(e[0])
+			break
+	_tile(shown)
+	var u := clampf(t / total, 0.0, 1.0)
+	var bounds: Vector2 = game.wave_bounds()
+	game.feet.x = clampf(_start_x + dir * float(tl["push"]) * u, bounds.x, bounds.y)
+	var lift := 4.0 * float(tl["arc"]) * u * (1.0 - u)
+	position = Vector2(0, -64 - lift / maxf(0.2, get_parent().scale.y if get_parent() else 1.0))
+	if t >= total:
+		if bool(tl["down"]):
+			mode = "down"
+			t = 0.0
+		else:
+			_finish()
+
+
+func _step_flight() -> void:
+	var u := clampf(t / FLIGHT, 0.0, 1.0)
+	var sc: float = game.depth_scale(_release_foot.y)
+	var off: Vector2 = R.fall(u, TOSS_TRAVEL)
+	if _mirror:
+		off.x = -off.x
+	var bounds: Vector2 = game.wave_bounds()
+	var ground_x := clampf(_release_foot.x + off.x * sc, bounds.x, bounds.y)
+	game.feet = Vector2(ground_x, _release_foot.y)
+	game.refresh()
+	var center := Vector2(ground_x, _release_foot.y + off.y * sc)
+	global_position = center
+	_tile(7 if u < 0.56 else 8)
+	game.boss_toss_swept(_prev_ground, game.feet)
+	_prev_ground = game.feet
+	if u >= 1.0:
+		mode = "down"
+		t = 0.0
+		z_index = 0
+		position = Vector2(0, -64)
+		_tile(9)
+		game.boss_toss_landed()     # may defeat the hero, which cancels this reaction
+
+
+func _finish() -> void:
+	mode = ""
+	z_index = 0
+	clip = ""
+	t = 0.0
+	visible = false
+	position = Vector2(0, -64)
+	_boss = null
+	_show_hero()
+
+
+# Death, restart, stage change or hero switch: drop everything at once.
+func cancel() -> void:
+	if mode != "" or not _hidden.is_empty():
+		_finish()

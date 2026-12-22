@@ -1,0 +1,84 @@
+extends Node2D
+# Level 1 — Zone 3: the road to the Gate of Tartarus.
+#
+# Art (Tartarus-Zone3 kit): backdrop.png 2560 x 496 at world (0,44); road from
+# image y 330. gate_doors.png is the closed 408 x 211 composite, top-left at
+# world (1876,163), split at local x 204; each half slides 204 px outward and is
+# clipped so the torchlit passage painted in the backdrop shows through.
+# pillar / chain / brazier draw above actors, no collision, none in the arena.
+
+const WIDTH := 2560
+const LIMIT := WIDTH - 960
+const BACKDROP_TEX := preload("res://zone3/backdrop.png")
+const DOORS_TEX := preload("res://zone3/gate_doors.png")
+const PROPS := [
+	[preload("res://zone3/pillar.png"), Vector2(26, 345)],
+	[preload("res://zone3/chain.png"), Vector2(693, 430)],
+	[preload("res://zone3/brazier.png"), Vector2(1460, 375)],
+]
+const GATE_X := 2080.0
+const DOORS_TOP_LEFT := Vector2(1876, 163)
+const HALF := 204
+
+var backdrop: Sprite2D
+var door_l: Sprite2D
+var door_r: Sprite2D
+var fg_layer: Node2D
+var open_amount := 0.0          # 0 closed .. 1 fully open
+var _view_left := 0.0
+
+
+func _ready() -> void:
+	backdrop = _sprite(BACKDROP_TEX, Vector2(0, 44))
+	add_child(backdrop)
+	door_l = _sprite(DOORS_TEX, DOORS_TOP_LEFT)
+	door_l.region_enabled = true
+	add_child(door_l)
+	door_r = _sprite(DOORS_TEX, DOORS_TOP_LEFT + Vector2(HALF, 0))
+	door_r.region_enabled = true
+	add_child(door_r)
+	fg_layer = Node2D.new()
+	fg_layer.z_as_relative = false
+	fg_layer.z_index = 12
+	add_child(fg_layer)
+	for p in PROPS:
+		fg_layer.add_child(_sprite(p[0], p[1]))
+	set_open(0.0)
+
+
+func _sprite(tex: Texture2D, at: Vector2) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.position = at
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return s
+
+
+func set_open(amount: float) -> void:
+	open_amount = clampf(amount, 0.0, 1.0)
+	var shift := roundi(float(HALF) * open_amount)
+	var w := HALF - shift
+	var h := DOORS_TEX.get_height()
+	door_l.visible = w > 0
+	door_r.visible = w > 0
+	if w <= 0:
+		return
+	# Left half slides left: its visible slice is the right part of the leaf, pinned at x 1876.
+	door_l.region_rect = Rect2(shift, 0, w, h)
+	door_l.position = DOORS_TOP_LEFT
+	# Right half slides right: its visible slice is the left part of the leaf.
+	door_r.region_rect = Rect2(HALF, 0, w, h)
+	door_r.position = DOORS_TOP_LEFT + Vector2(HALF + shift, 0)
+
+
+func is_open() -> bool:
+	return open_amount >= 1.0
+
+
+func set_view(left: float) -> void:
+	_view_left = clampf(left, 0.0, float(LIMIT))
+
+
+func step_fx(_dt: float) -> void:
+	pass
