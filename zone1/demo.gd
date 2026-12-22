@@ -679,6 +679,19 @@ func support_drop_bounds() -> Rect2:
 		max_x = minf(max_x, waves[wave_index].max_x)
 	return Rect2(min_x, STREET_TOP_Y, max_x - min_x, STREET_BOTTOM_Y - STREET_TOP_Y)
 
+# A support from a broken object appears right where the object stood, just in
+# front of it (so it draws over the debris), already on the ground: no fall-in.
+const PROP_DROP_FRONT := 8.0
+
+
+func spawn_prop_support_drop(prop_pos: Vector2, who) -> Sprite2D:
+	var d := spawn_support_drop(Vector2(prop_pos.x, prop_pos.y + PROP_DROP_FRONT), who)
+	d.set_meta("age", SUPPORT_DROP_FALL)
+	d.set_meta("from_prop", true)
+	place_support_drop(d)
+	return d
+
+
 func clamp_support_drop(at: Vector2) -> Vector2:
 	var bounds := support_drop_bounds()
 	return Vector2(clampf(at.x, bounds.position.x, bounds.end.x), clampf(at.y, bounds.position.y, bounds.end.y))
@@ -1322,12 +1335,12 @@ func hero_reaches_prop(p: Node2D) -> bool:
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
 	if kind == "newspaper_box" or kind == "gold_urn":
 		if not support_drop_pool.is_empty():
-			spawn_support_drop(world_pos, gacha_pick())
+			spawn_prop_support_drop(world_pos, gacha_pick())
 	elif kind == "lucky_crate":
 		camera_shake_time = maxf(camera_shake_time, 0.12)
 		camera_shake_amp = maxf(camera_shake_amp, 3.0)
 		if not support_drop_pool.is_empty():
-			spawn_support_drop(world_pos, gacha_pick(SupportGachaScript.EPIC))
+			spawn_prop_support_drop(world_pos, gacha_pick(SupportGachaScript.EPIC))
 	elif kind == "trash_can" or kind == "ice_bucket":
 		hp = mini(MAX_HP, hp + 2)
 	elif kind == "brazier":
@@ -1337,7 +1350,7 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 		if hp < MAX_HP:
 			hp = mini(MAX_HP, hp + 2)
 		elif not support_drop_pool.is_empty():
-			spawn_support_drop(world_pos, gacha_pick())
+			spawn_prop_support_drop(world_pos, gacha_pick())
 	elif kind == "hydrant":
 		camera_shake_time = maxf(camera_shake_time, 0.16)
 		camera_shake_amp = maxf(camera_shake_amp, 5.0)
@@ -1888,7 +1901,12 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 		note_kill(e.get_meta("tough", false))
 		roll_support_drop(drop_at, SupportGachaScript.EPIC if str(e.get_meta("rank", "normal")) == "miniboss" else 0)
 		return true
-	if auto_knockdown and e.has_method("begin_knockdown"):
+	if is_burning(e) and "reaction" in e and e.reaction != null:
+		# Killed while burning: keep the burn's own fall and landing (the
+		# enemy's knockdown would cut it off); it then lies face up and fades.
+		e.down = true
+		e.reaction.defeated = true
+	elif auto_knockdown and e.has_method("begin_knockdown"):
 		e.begin_knockdown()
 	elif "down" in e:
 		e.down = true
@@ -3338,6 +3356,15 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			corpses.erase(e)
 			continue
 		var clamp_corpse: bool = e.get_meta("entered", false)
+		# Killed by fire: the burn plays out (hit, flung back through the air,
+		# landing face up) before the defeat fade starts.
+		if is_burning(e) and float(e.get_meta("burn_node").age) < BURN_TIME:
+			apply_depth_scale(e, e.position.y)
+			continue
+		# Killed while already burning: once the burn has landed, switch the
+		# knockdown to the proper lying defeat so it fades instead of rising.
+		if is_burning(e) and "reaction" in e and e.reaction != null and e.reaction.state != e.reaction.State.DEFEATED and e.has_method("begin_knockdown"):
+			e.begin_knockdown(true)
 		if e.advance_knockdown(dt, active_bounds, clamp_corpse):
 			corpses.erase(e)
 			e.queue_free()
@@ -4129,11 +4156,14 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 
 func step_burns(dt: float) -> void:
 	for r in burns.duplicate():
-		var e: Sprite2D = r["enemy"]
-		var b: Node2D = r["node"]
-		if not is_instance_valid(e) or not is_instance_valid(b):
+		# Untyped first: a freed enemy can't be assigned to a typed variable.
+		var e_any = r["enemy"]
+		var b_any = r["node"]
+		if not is_instance_valid(e_any) or not is_instance_valid(b_any):
 			burns.erase(r)
 			continue
+		var e: Sprite2D = e_any
+		var b: Node2D = b_any
 		b._process(dt)
 		_burn_push(r, float(b.age))
 		var lying := _burn_still_lying(e)

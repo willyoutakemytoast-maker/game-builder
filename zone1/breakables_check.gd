@@ -94,6 +94,10 @@ func _run() -> void:
 	demo.clear_support_drops()
 	_break(demo, "newspaper_box", Vector2(1010, 392))
 	expect(demo.support_drops.size() == 1, "newspaper box gives a support")
+	var nd: Sprite2D = demo.support_drops[0]
+	var spot: Vector2 = nd.get_meta("ground")
+	expect(absf(spot.x - 1010.0) < 0.5 and spot.y > 392.0 and spot.y - 392.0 <= 12.0, "the support appears right in front of the broken box (%s)" % str(spot))
+	expect(float(nd.get_meta("age")) >= demo.SUPPORT_DROP_FALL and absf(nd.position.y - (spot.y - 24.0)) <= 4.0, "it is already down at the box, not falling in from above")
 	for i in 15:
 		demo.clear_support_drops()
 		_break(demo, "lucky_crate", Vector2(1010, 392))

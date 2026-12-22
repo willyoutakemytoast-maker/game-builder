@@ -75,6 +75,28 @@ func _run() -> void:
 	demo.enemies.erase(k)
 	k.queue_free()
 
+	# Killed by fire (first hit, or while already burning): the burn still
+	# plays out - flung back through the air, landing face up - before the fade.
+	for lethal_second in [false, true]:
+		var kk: Sprite2D = demo.spawn_thug(Vector2(500, 447), 1, 3 if lethal_second else 2, false, "right", "standard")
+		kk.set_meta("entered", true)
+		var kx0: float = kk.position.x
+		var kfull: float = demo.BURN_PUSH * absf(kk.scale.y)
+		demo.fire_strike(kk, 1 if lethal_second else 2, 1, false)
+		var tt := 0.0
+		var seen_at_landing := false
+		while tt < 4.0 and is_instance_valid(kk):
+			if lethal_second and tt < 0.41 and tt + DT >= 0.41:
+				demo.fire_strike(kk, 2, 1, false)
+			demo.fight(DT, false)
+			tt += DT
+			if absf(tt - 1.9) < DT * 0.5:
+				seen_at_landing = is_instance_valid(kk) and demo.is_burning(kk) and kk.modulate.a > 0.99 and absf((kk.position.x - kx0) - kfull) < 1.5
+			await process_frame
+		var tag := "killed while burning" if lethal_second else "killed by the first fire hit"
+		expect(seen_at_landing, tag + ": still there at 1.9 s, flung the full push, not faded")
+		expect(not is_instance_valid(kk) or not demo.corpses.has(kk), tag + ": fades out after landing (gone by %.2f s)" % tt)
+
 	# Push-back: 1.5 body widths, moving with the airborne frames, still after landing.
 	for d in [1, -1]:
 		var p: Sprite2D = demo.spawn_thug(Vector2(700, 447), 1, 6, false, "right", "standard")
