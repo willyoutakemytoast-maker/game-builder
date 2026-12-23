@@ -18,8 +18,15 @@ const GEM_END := 0.45
 const MATERIALIZE_END := 0.78
 const LANE_SWEEP_DUR := 0.72
 const TURN_DUR := 0.17
-const SWEEP_END := MATERIALIZE_END + LANE_SWEEP_DUR * 3.0 + TURN_DUR * 2.0 # 3.28s
-const TOTAL_DURATION := SWEEP_END + 0.50 # 3.78s
+const EXIT_DUR := 0.50
+# She sweeps the three lanes, then keeps sweeping the lane of anyone still
+# standing until the screen is clean, up to MAX_PASSES sweeps in all.
+const MAX_PASSES := 9
+const PASS_DUR := LANE_SWEEP_DUR + TURN_DUR
+var SWEEP_END := INF          # set when she decides the screen is clean
+var TOTAL_DURATION := INF
+var lane_list: Array = []     # y of each sweep so far
+var next_lane_fn: Callable    # support: y of an enemy she missed, or NAN when clean
 
 const BUCKET_TRAIL_DIST := 64.0
 const AFTERIMAGE_LIFE := 0.30
@@ -154,6 +161,9 @@ func start(cam_left: float, dir: int) -> bool:
 		return false
 	active = true
 	clock = 0.0
+	SWEEP_END = INF
+	TOTAL_DURATION = INF
+	lane_list = [float(LANE_YS[0])]
 	left_x = cam_left + 44.0
 	right_x = cam_left + 916.0
 	start_dir = -1 if dir < 0 else 1
@@ -280,43 +290,52 @@ func step(dt: float) -> void:
 		sweep_step.emit(current_pos, current_dir)
 
 
-func _eval_sweep_state(st: float) -> Dictionary:
-	# Segments:
-	#   0: Lane 0 straight [0 .. LANE_SWEEP_DUR]
-	#   1: Turn 0->1       [LANE_SWEEP_DUR .. LANE_SWEEP_DUR + TURN_DUR]
-	#   2: Lane 1 straight
-	#   3: Turn 1->2
-	#   4: Lane 2 straight
-	var t0_end := LANE_SWEEP_DUR
-	var turn0_end := t0_end + TURN_DUR
-	var t1_end := turn0_end + LANE_SWEEP_DUR
-	var turn1_end := t1_end + TURN_DUR
+func _pass_dir(k: int) -> int:
+	return start_dir if k % 2 == 0 else -start_dir
 
-	var d0 := start_dir
-	var d1 := -start_dir
-	var d2 := start_dir
-	var x0_start := left_x if d0 > 0 else right_x
-	var x0_end := right_x if d0 > 0 else left_x
 
-	if st < t0_end:
-		var u := clampf(st / LANE_SWEEP_DUR, 0.0, 1.0)
-		return {"pos": Vector2(lerpf(x0_start, x0_end, u), float(LANE_YS[0])), "dir": d0, "turning": false}
-	elif st < turn0_end:
-		var u := clampf((st - t0_end) / TURN_DUR, 0.0, 1.0)
-		var arc_x := x0_end + float(d0) * sin(u * PI) * 26.0
-		var y := lerpf(float(LANE_YS[0]), float(LANE_YS[1]), u)
-		return {"pos": Vector2(arc_x, y), "dir": d0 if u < 0.45 else d1, "turning": true}
-	elif st < t1_end:
-		var u := clampf((st - turn0_end) / LANE_SWEEP_DUR, 0.0, 1.0)
-		return {"pos": Vector2(lerpf(x0_end, x0_start, u), float(LANE_YS[1])), "dir": d1, "turning": false}
-	elif st < turn1_end:
-		var u := clampf((st - t1_end) / TURN_DUR, 0.0, 1.0)
-		var arc_x := x0_start + float(d1) * sin(u * PI) * 26.0
-		var y := lerpf(float(LANE_YS[1]), float(LANE_YS[2]), u)
-		return {"pos": Vector2(arc_x, y), "dir": d1 if u < 0.45 else d2, "turning": true}
+func _pass_x(k: int, u: float) -> float:
+	var d := _pass_dir(k)
+	var x_from := left_x if d > 0 else right_x
+	var x_to := right_x if d > 0 else left_x
+	return lerpf(x_from, x_to, u)
+
+
+# Decide what comes after sweep k: the next of the three lanes, or the lane of
+# an enemy she missed, or nothing (the screen is clean: she leaves).
+func _plan_after(k: int) -> void:
+	if lane_list.size() > k + 1 or SWEEP_END < INF:
+		return
+	var y := NAN
+	if k + 1 < LANE_YS.size():
+		y = float(LANE_YS[k + 1])
+	elif k + 1 < MAX_PASSES and next_lane_fn.is_valid():
+		y = float(next_lane_fn.call(lane_list[k]))
+	if is_nan(y):
+		SWEEP_END = MATERIALIZE_END + float(k) * PASS_DUR + LANE_SWEEP_DUR
+		TOTAL_DURATION = SWEEP_END + EXIT_DUR
 	else:
-		var u := clampf((st - turn1_end) / LANE_SWEEP_DUR, 0.0, 1.0)
-		return {"pos": Vector2(lerpf(x0_start, x0_end, u), float(LANE_YS[2])), "dir": d2, "turning": false}
+		lane_list.append(clampf(y, float(LANE_YS[0]) - 6.0, float(LANE_YS[2]) + 4.0))
+
+
+func _eval_sweep_state(st: float) -> Dictionary:
+	# Sweep k runs [k*PASS_DUR, k*PASS_DUR + LANE_SWEEP_DUR], then a turn into
+	# the next lane. Directions alternate.
+	var k := clampi(int(floor(st / PASS_DUR)), 0, MAX_PASSES - 1)
+	while k >= lane_list.size():
+		k -= 1
+	var local := st - float(k) * PASS_DUR
+	if local < LANE_SWEEP_DUR or (lane_list.size() <= k + 1 and SWEEP_END < INF):
+		var u := clampf(local / LANE_SWEEP_DUR, 0.0, 1.0)
+		return {"pos": Vector2(_pass_x(k, u), float(lane_list[k])), "dir": _pass_dir(k), "turning": false}
+	_plan_after(k)
+	if lane_list.size() <= k + 1:
+		return {"pos": Vector2(_pass_x(k, 1.0), float(lane_list[k])), "dir": _pass_dir(k), "turning": false}
+	var u := clampf((local - LANE_SWEEP_DUR) / TURN_DUR, 0.0, 1.0)
+	var end_x := _pass_x(k, 1.0)
+	var arc_x := end_x + float(_pass_dir(k)) * sin(u * PI) * 26.0
+	var y := lerpf(float(lane_list[k]), float(lane_list[k + 1]), u)
+	return {"pos": Vector2(arc_x, y), "dir": _pass_dir(k) if u < 0.45 else _pass_dir(k + 1), "turning": true}
 
 
 func _sync_visuals(dt: float) -> void:

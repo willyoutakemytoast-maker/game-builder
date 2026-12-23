@@ -157,9 +157,43 @@ func _run() -> void:
 	expect(int(miniboss.get_meta("life")) == 85, "miniboss capped at 15%% (100 -> 85), got %d" % int(miniboss.get_meta("life")))
 	expect(int(boss.get_meta("life")) == 95, "boss capped at 5%% (100 -> 95), got %d" % int(boss.get_meta("life")))
 
+	# She cleans the screen: a thug who steps into the top lane after she has
+	# swept it gets another sweep; with no one left she leaves.
+	game.reset_wave()
+	game.feet = Vector2(320, 447)
+	game.refresh()
+	game.set_tuner_support(5)
+	expect(ex.begin_cast(Vector2(320, 447), 1), "direct cast starts for the clean-up check")
+	var late: Sprite2D = null
+	var late_hit := false
+	for _i in 900:
+		game.step_support(DT, false)
+		var fx = ex.mop_fx
+		if late == null and fx.lane_list.size() >= 3:
+			late = game.spawn_thug(Vector2(fx.left_x + 430.0, fx.LANE_YS[0]), 0, 20, false, "right")
+			late.set_meta("entered", true)
+			late.next_attack = 99.0
+		if late != null:
+			late.position = Vector2(fx.left_x + 430.0, fx.LANE_YS[0])   # stands still in the top lane
+			if ex._hit_enemy_ids.has(late.get_instance_id()):
+				late_hit = true
+		if not ex.is_active():
+			break
+	expect(late_hit, "Exa makes an extra sweep for a thug she missed")
+	expect(ex.mop_fx.lane_list.size() >= 4 and ex.mop_fx.lane_list.size() <= ex.mop_fx.MAX_PASSES, "more than three sweeps, within the cap (%d)" % ex.mop_fx.lane_list.size())
+	expect(not ex.is_active(), "she leaves once the screen is clean")
+	game.reset_wave()
+	game.set_tuner_support(5)
+	expect(ex.begin_cast(Vector2(320, 447), 1), "direct cast on an empty screen")
+	for _i in 900:
+		game.step_support(DT, false)
+		if not ex.is_active():
+			break
+	expect(ex.mop_fx.lane_list.size() == 3 and not ex.is_active(), "empty screen: just the three lanes (%d)" % ex.mop_fx.lane_list.size())
+
 	if failures > 0:
 		print("EXA_FAIL (%d failures)" % failures)
 		quit(1)
 		return
-	print("EXA_CHECK PASSED: red gemstone materialize, 3-lane mop sweep (all 9 positions hit once), trailing bucket, fading turn afterimages with zero damage multiply, knockdown, summon immunity, and boss caps verified.")
+	print("EXA_CHECK PASSED: red gemstone materialize, 3-lane mop sweep (all 9 positions hit once), extra sweeps until the screen is clean, trailing bucket, fading turn afterimages with zero damage multiply, knockdown, summon immunity, and boss caps verified.")
 	quit(0)

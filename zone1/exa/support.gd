@@ -6,7 +6,9 @@ const EXA_CIRCLE := preload("res://exa/Circle.png")
 # Sequence:
 #   1. Player tosses the silver summon coin (with summon enemy-damage immunity).
 #   2. A glowing red gemstone appears before Exa materializes.
-#   3. Exa pushes her mop across all three lanes while her bucket follows behind her.
+#   3. Exa pushes her mop across all three lanes while her bucket follows behind her,
+#      then keeps sweeping the lane of anyone she missed until the screen is clean
+#      (up to 9 sweeps).
 #   4. Purely-visual afterimages fade as she sprints and changes direction (never multiply damage).
 #   5. Enemies are knocked down on contact (hit once per summon; respects boss/miniboss caps).
 
@@ -56,6 +58,7 @@ func _ready() -> void:
 	else:
 		mop_fx.setup(self, depth_cb)
 	mop_fx.sweep_step.connect(_on_sweep_step)
+	mop_fx.next_lane_fn = Callable(self, "_next_lane")
 	mop_fx.finished.connect(_on_sweep_finished)
 	reset()
 
@@ -157,6 +160,26 @@ func reset() -> void:
 	stored = false
 	charges = 0
 	_enemies_hit_count = 0
+
+
+# After her three lanes, Exa keeps sweeping until the screen is clean: the y of
+# the closest enemy on screen she hasn't hit yet, or NAN when there is none.
+func _next_lane(from_y: float) -> float:
+	if host == null:
+		return NAN
+	var best := NAN
+	for e in host.enemies:
+		if not is_instance_valid(e) or _hit_enemy_ids.has(e.get_instance_id()):
+			continue
+		if ("down" in e and bool(e.down)) or not e.get_meta("entered", true) or not e.is_visible_in_tree():
+			continue
+		if e.position.x < mop_fx.left_x - 20.0 or e.position.x > mop_fx.right_x + 20.0:
+			continue
+		if int(e.get_meta("life", 1)) <= 0:
+			continue
+		if is_nan(best) or absf(e.position.y - from_y) < absf(best - from_y):
+			best = e.position.y
+	return best
 
 
 func _on_sweep_step(exa_pos: Vector2, sweep_dir: int) -> void:
