@@ -102,15 +102,15 @@ var zone3_street: Node2D = null
 # MENOGA, Gate Guardian. Beat her, the gate opens, walk inside: Level 1 complete.
 const ZONE3_WAVES := [
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 0, "standard"], [2, false, "left", 2, "speed"], [6, true, "right", 1, "heavy"], [2, false, "bottom", 1, "speed"]]},
+		"thugs": [[3, false, "right", 0, "standard"], [2, false, "left", 2, "speed"], [5, true, "right", 1, "charger"], [2, false, "bottom", 1, "speed"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
-		"thugs": [[3, false, "right", 2, "standard"], [3, false, "left", 0, "standard"], [2, false, "bottom", 1, "speed"], [6, true, "right", 1, "heavy"], [2, false, "left", 2, "speed"]]},
+		"thugs": [[3, false, "right", 2, "knife"], [3, false, "left", 0, "standard"], [2, false, "bottom", 1, "speed"], [5, true, "right", 1, "charger"], [2, false, "left", 2, "speed"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[6, true, "right", 0, "heavy"], [6, true, "left", 2, "heavy"], [2, false, "bottom", 1, "speed"], [3, false, "right", 1, "standard"]]},
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [2, false, "bottom", 1, "speed"], [3, false, "right", 1, "bottle"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[2, false, "right", 0, "speed"], [2, false, "left", 1, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 1, "heavy"], [3, false, "left", 2, "standard"]]},
+		"thugs": [[2, false, "right", 0, "speed"], [5, true, "left", 1, "blocker"], [2, false, "bottom", 2, "speed"], [5, true, "right", 1, "charger"], [3, false, "left", 2, "standard"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[6, true, "right", 1, "heavy"], [6, true, "left", 0, "heavy"], [2, false, "bottom", 2, "speed"], [2, false, "right", 2, "speed"], [3, false, "bottom", 0, "standard"]]},
+		"thugs": [[5, true, "right", 1, "charger"], [6, true, "left", 0, "heavy"], [3, false, "bottom", 2, "knife"], [3, false, "right", 2, "acrobat"], [3, false, "bottom", 0, "bottle"]]},
 	{"trigger": 1900.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
 		"thugs": [], "boss": "menoga"},
 ]
@@ -134,15 +134,15 @@ const GATE_ENTER_HALF_W := 150.0
 # Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss (AXEL GRAVES, "Breaker").
 const ZONE2_WAVES := [
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 0, "standard"], [2, false, "right", 2, "speed"], [3, false, "left", 1, "standard"], [2, false, "bottom", 1, "speed"]]},
+		"thugs": [[3, false, "right", 0, "standard"], [2, false, "right", 2, "speed"], [3, false, "left", 1, "bottle"], [2, false, "bottom", 1, "speed"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
-		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 2, "standard"], [6, true, "right", 1, "heavy"], [2, false, "bottom", 0, "speed"]]},
+		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 2, "acrobat"], [6, true, "right", 1, "heavy"], [2, false, "bottom", 0, "speed"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[2, false, "right", 0, "speed"], [2, false, "left", 1, "speed"], [6, true, "right", 2, "heavy"], [3, false, "bottom", 1, "standard"]]},
+		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 1, "knife"], [6, true, "right", 2, "heavy"], [3, false, "bottom", 1, "bottle"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[6, true, "right", 0, "heavy"], [2, false, "left", 2, "speed"], [6, true, "bottom", 1, "heavy"], [2, false, "right", 1, "speed"]]},
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [5, true, "bottom", 1, "blocker"], [2, false, "right", 1, "speed"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[6, true, "right", 1, "heavy"], [2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 0, "bottle"], [3, false, "bottom", 2, "acrobat"], [6, true, "right", 2, "heavy"]]},
 	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
 		"thugs": [[2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
 ]
@@ -158,13 +158,13 @@ var waves := [
 	{"trigger": 940.0, "camera": 256.0, "min_x": 310.0, "max_x": 1156.0,
 		"thugs": [[3, false, "right", 2, "standard"], [2, false, "bottom", 0, "speed"], [3, false, "left", 1, "standard"], [2, false, "right", 0, "speed"]]},
 	{"trigger": 1196.0, "camera": 512.0, "min_x": 566.0, "max_x": 1412.0,
-		"thugs": [[3, false, "left", 0, "standard"], [2, false, "right", 1, "speed"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
+		"thugs": [[3, false, "left", 0, "standard"], [3, false, "right", 1, "knife"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
 	{"trigger": 1452.0, "camera": 768.0, "min_x": 822.0, "max_x": 1668.0,
-		"thugs": [[3, false, "right", 0, "standard"], [6, true, "left", 1, "heavy"], [2, false, "bottom", 2, "speed"], [2, false, "left", 2, "speed"]]},
+		"thugs": [[3, false, "right", 0, "standard"], [5, true, "left", 1, "blocker"], [2, false, "bottom", 2, "speed"], [2, false, "left", 2, "speed"]]},
 	{"trigger": 1708.0, "camera": 1024.0, "min_x": 1078.0, "max_x": 1924.0,
-		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "bottom", 0, "standard"], [2, false, "left", 2, "speed"], [6, true, "bottom", 1, "heavy"]]},
+		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "bottom", 0, "knife"], [2, false, "left", 2, "speed"], [6, true, "bottom", 1, "heavy"]]},
 	{"trigger": 1964.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2186.0,
-		"thugs": [[6, true, "left", 0, "heavy"], [2, false, "right", 2, "speed"], [6, true, "bottom", 1, "heavy"], [3, false, "bottom", 2, "standard"]]},
+		"thugs": [[6, true, "left", 0, "heavy"], [3, false, "right", 2, "knife"], [6, true, "bottom", 1, "heavy"], [5, true, "bottom", 2, "blocker"]]},
 ]
 var wave_kills := 0
 var wave_index := 0
@@ -1753,8 +1753,18 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 	spawn_thug(Vector2(x, lane_y(x, lane)), lane, life, tough, entry)
 
 func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
-	var e := Thug.new()
 	var arch := archetype if not archetype.is_empty() else "standard"
+	var is_rival := EnemyArchetypesRef.is_rival(arch)
+	var e: Thug = RivalScript.new() if is_rival else Thug.new()
+	if is_rival:
+		var slot := 0
+		for other in enemies:
+			if is_instance_valid(other) and other.has_method("rival_is_active"):
+				slot += 1
+		e.configure_rival(arch, slot)
+		e.host = self
+		if arch == "acrobat":
+			e.set_meta("head_shift", -8)      # afterburn: her head flame sits off-centre
 	if arch != "standard":
 		e.configure_archetype(arch, WALK_PACE)
 	else:
@@ -1794,6 +1804,65 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, a
 	enemies.append(e)
 	apply_depth_scale(e, e.position.y)
 	return e
+
+# --- Rivals: attack turns -----------------------------------------------------
+# Only so many rival attacks run at once (1 in Zone 1, 2 later), and starts
+# are at least RIVAL_GATE apart. Warnings, throws and fire patches count.
+const RivalScript := preload("res://enemies/rival.gd")
+const EnemyArchetypesRef := preload("res://enemy_archetypes.gd")
+const RIVAL_GATE := 0.65
+var rival_gate := 0.0
+
+
+func rival_turn_limit() -> int:
+	return 1 if current_zone == 1 else 2
+
+
+# Fair turns: the next attack goes to the rival who has waited longest (lowest
+# cooldown among those ready), so one rival can't hog the turns.
+func rival_priority() -> Node:
+	var best: Node = null
+	for e in enemies:
+		if not is_instance_valid(e) or not e.has_method("rival_is_active"):
+			continue
+		if e.r_mode != "wait" or e.r_cd > 0.0 or not e.get_meta("entered", false) or e._status_busy():
+			continue
+		if best == null or e.r_cd < best.r_cd:
+			best = e
+	return best
+
+
+func rival_can_start(who: Node) -> bool:
+	if rival_gate > 0.0:
+		return false
+	if who != rival_priority():
+		return false
+	var busy := 0
+	for e in enemies:
+		if is_instance_valid(e) and e != who and e.has_method("rival_is_active") and e.rival_is_active():
+			busy += 1
+	return busy < rival_turn_limit()
+
+
+func rival_started(_who: Node) -> void:
+	rival_gate = RIVAL_GATE
+
+
+# The Blocker's guard stops hero attacks from the front (blue flash, no
+# damage). Grabs/throws, specials, supports and fire get through, and so does
+# anything from behind or while he is swinging, knocked about or down.
+var _hero_strike := 0
+
+
+func rival_blocks(e: Node) -> bool:
+	if _hero_strike <= 0 or not is_instance_valid(e) or not e.has_method("guard_up") or not e.guard_up():
+		return false
+	var hero_side := 1 if feet.x >= e.position.x else -1
+	if hero_side != e.facing_dir():
+		return false
+	e.show_block()
+	return true
+
 
 func start_wave() -> void:
 	wave_active = true
@@ -1872,6 +1941,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	# Already defeated (corpse, rift-swallowed or freed): never credit a second kill or drop.
 	if not is_instance_valid(e):
 		return false
+	if enemies.has(e) and rival_blocks(e):
+		return false
 	# any() rather than has(): enemies is Array[Thug] and callers may pass other Sprite2D enemies.
 	if int(e.get_meta("life", 0)) <= 0 and not enemies.any(func(x): return x == e):
 		return false
@@ -1882,6 +1953,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	e.set_meta("life", 0)
 	if e.is_in_group(&"enemies"):
 		e.remove_from_group(&"enemies")
+	if e.has_method("clear_hazards"):
+		e.clear_hazards()
 	if e.has_method("clear_all_freezes"):
 		e.clear_all_freezes()
 	if e.has_method("clear_all_legion_grabs"):
@@ -1919,6 +1992,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 # enemy Sprite2D that owns an EnemyReaction child named/bound as `reaction`.
 func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opts: Dictionary = {}) -> bool:
 	if not is_instance_valid(e) or not enemies.has(e):
+		return false
+	if rival_blocks(e):
 		return false
 	# A burning enemy plays the burn through (flung back, landing, face-up
 	# get-up). Other hits only do damage: a new knockdown or launch here would
@@ -2050,6 +2125,13 @@ func kyubi_reaches(origin: Vector2, radius_local: float, target: Node2D, half: f
 # Co-op / multiplayer strike resolver so independent player characters can combine
 # attacks (e.g., Player 1 Mags launch -> settle -> Player 2 Comet stomp).
 func resolve_coop_strike(attacker_id: String, strike_number: int, origin: Vector2, facing: int, attack_id: Variant = null) -> Array[Sprite2D]:
+	_hero_strike += 1
+	var out := _resolve_coop_strike_impl(attacker_id, strike_number, origin, facing, attack_id)
+	_hero_strike -= 1
+	return out
+
+
+func _resolve_coop_strike_impl(attacker_id: String, strike_number: int, origin: Vector2, facing: int, attack_id: Variant = null) -> Array[Sprite2D]:
 	var dir := -1 if facing < 0 else 1
 	var wall: float = STREET_MIN_X if dir < 0 else street_max_x()
 	if wave_active:
@@ -2868,6 +2950,12 @@ const PUSH := [14.0, 18.0, 52.0]
 const STAGGER := [0.23, 0.27, 0.38]
 
 func silver_hit(stage: int) -> void:
+	_hero_strike += 1
+	_silver_hit_impl(stage)
+	_hero_strike -= 1
+
+
+func _silver_hit_impl(stage: int) -> void:
 	var facing := -1 if hero.flip_h else 1
 	var reach: float = REACH[stage] * depth_scale(feet.y)
 	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
@@ -2891,6 +2979,12 @@ func silver_hit(stage: int) -> void:
 		e.stagger(STAGGER[stage], breaks_armor)
 
 func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
+	_hero_strike += 1
+	_mags_hit_impl(strike_number, attack_id)
+	_hero_strike -= 1
+
+
+func _mags_hit_impl(strike_number: int, attack_id: Variant = null) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	_apply_player_launch_visual()
@@ -2918,6 +3012,12 @@ func mags_hit(strike_number: int, attack_id: Variant = null) -> void:
 		})
 
 func comet_hit(strike_number: int, attack_id: Variant = null) -> void:
+	_hero_strike += 1
+	_comet_hit_impl(strike_number, attack_id)
+	_hero_strike -= 1
+
+
+func _comet_hit_impl(strike_number: int, attack_id: Variant = null) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	_apply_player_launch_visual()
@@ -2942,6 +3042,12 @@ func comet_hit(strike_number: int, attack_id: Variant = null) -> void:
 		})
 
 func eva_hit(strike_number: int) -> void:
+	_hero_strike += 1
+	_eva_hit_impl(strike_number)
+	_hero_strike -= 1
+
+
+func _eva_hit_impl(strike_number: int) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	_apply_player_launch_visual()
@@ -2971,6 +3077,12 @@ func eva_hit(strike_number: int) -> void:
 		e.stagger(stagger_time, breaks_armor)
 
 func kyubi_strike(stage_number: int, reach: float) -> void:
+	_hero_strike += 1
+	_kyubi_strike_impl(stage_number, reach)
+	_hero_strike -= 1
+
+
+func _kyubi_strike_impl(stage_number: int, reach: float) -> void:
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	_apply_player_launch_visual()
@@ -3046,6 +3158,12 @@ func bowman_fire(strike_number: int) -> void:
 		})
 
 func step_daggers(dt: float) -> void:
+	_hero_strike += 1
+	_step_daggers_impl(dt)
+	_hero_strike -= 1
+
+
+func _step_daggers_impl(dt: float) -> void:
 	if daggers.is_empty():
 		return
 	var bounds := wave_bounds()
@@ -3352,6 +3470,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var ctrl = coop_kyubi_legions[slot]
 		if is_instance_valid(ctrl):
 			ctrl.step(dt)
+	rival_gate = maxf(0.0, rival_gate - dt)
 	step_daggers(dt)
 	step_burns(dt)
 	_step_boss_fleeing(dt)
@@ -4106,11 +4225,21 @@ func is_burning(e: Node) -> bool:
 
 func _burn_kind(e: Node) -> StringName:
 	var arch := str(e.get("archetype_id")) if "archetype_id" in e else "standard"
-	if arch == "speed":
-		return &"Speed"
-	if arch == "heavy":
-		return &"Heavy"
+	match arch:
+		"speed": return &"Speed"
+		"heavy": return &"Heavy"
+		"knife": return &"Knife"
+		"blocker": return &"Blocker"
+		"acrobat": return &"Acrobat"
+		"charger": return &"Charger"
+		"bottle": return &"Bottle"
 	return &"Standard"
+
+
+# How long this enemy's face-up get-up takes after the burn (7-frame rival
+# get-ups use their own recovery time; classic thugs 0.64 s).
+func burn_getup_time(e: Node) -> float:
+	return BurnScript.getup_total(_burn_kind(e))
 
 
 # One fire hit: damage plus the burn reaction. Returns true if it KO'd.
@@ -4129,7 +4258,7 @@ func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, atta
 	var ko: bool = apply_reaction_strike(e, "knockdown", push_dir, dmg, {
 		"attack_id": aid,
 		"wall": bounds.y if push_dir > 0 else bounds.x,
-		"duration": BURN_TIME + BURN_GETUP_TIME,
+		"duration": BURN_TIME + burn_getup_time(e),
 		"fall_duration": 0.14,
 		"allow_grounded": true,
 		"breaks_armor": true,
@@ -4182,7 +4311,7 @@ func step_burns(dt: float) -> void:
 		if not lying and not rx_on and enemies.has(e) and age < BURN_TIME:
 			_end_burn(r)
 			continue
-		if not lying and (age >= BURN_TIME + BURN_GETUP_TIME or (age >= BURN_TIME and not rx_on)):
+		if not lying and (age >= BURN_TIME + burn_getup_time(e) or (age >= BURN_TIME and not rx_on)):
 			# The burn played the get-up, so the enemy is standing now: end its
 			# knockdown too, or its own face-down lie and kneel would replay.
 			if rx_on and not e.reaction.defeated:

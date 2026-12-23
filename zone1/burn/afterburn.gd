@@ -129,6 +129,8 @@ func anchors(im: Image) -> Array:
 				count += 1
 	if count == 0: return []
 	center = center / count + 2.0
+	# Rivals kit: the Acrobat's ponytail sits off-centre; shift the head flame.
+	if source and source.has_meta("head_shift"): center += float(source.get_meta("head_shift"))
 	var result := []
 	for dx in [-6,1,9,19,27]:
 		var x := clampi(roundi(center+dx*scale_px),0,im.get_width()-1)

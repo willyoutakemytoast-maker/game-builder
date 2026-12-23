@@ -4,14 +4,16 @@ enum Kind { STANDARD, SPEED, HEAVY }
 @export var kind:Kind=Kind.STANDARD
 @export var reduced_flash=false
 @export var body:CanvasItem
+# Host addition: an enemy type with its own one-row shock strip (rivals kit).
+var custom_sheet:Texture2D
 signal finished
 var elapsed=-1.0
 var restore=false
 var arcs=Sprite2D.new()
 func _ready():
-	texture=load(get_script().resource_path.get_base_dir().path_join("Thug-Shock-WBW.png"))
+	texture=custom_sheet if custom_sheet else load(get_script().resource_path.get_base_dir().path_join("Thug-Shock-WBW.png"))
 	hframes=4
-	vframes=3
+	vframes=1 if custom_sheet else 3
 	offset=Vector2(0,-54)
 	arcs.texture=load(get_script().resource_path.get_base_dir().path_join("Gold-Arcs.png"))
 	arcs.hframes=4
@@ -41,7 +43,7 @@ func _process(delta):
 	var white=reduced_flash or elapsed<0.17 or elapsed>=0.36
 	arcs.visible=not reduced_flash
 	arcs.frame=mini(7,int(elapsed*15))
-	frame=int(kind)*4+(1 if white else 2)
+	frame=(0 if custom_sheet else int(kind)*4)+(1 if white else 2)
 func cancel():
 	if elapsed<0:return
 	hide()

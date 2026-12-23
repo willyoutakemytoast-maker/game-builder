@@ -16,6 +16,13 @@ var kick_sheet: Texture2D = null
 var hurt_sheet: Texture2D = HURT
 var panic_sheet: Texture2D = PANIC_SHEET
 var walk_speed := 94.0
+# Sheet layout (grid + foot offset) per archetype; classic thug values by default.
+var lay_walk: Array = [4, 2, Vector2(0, -50)]
+var lay_punch: Array = [4, 2, Vector2(0, -50)]
+var lay_hurt: Array = [4, 1, Vector2(0, -50)]
+var punch_frames := 8
+var impact_frame := 4
+var shock_sheet: Texture2D = null
 const STRIDE := 13.0
 const PUNCH_FRAME := 0.075
 var punch_frame_time := PUNCH_FRAME
@@ -110,6 +117,14 @@ func configure_archetype(next_id: String, pace_mult: float = 1.0) -> void:
 	kick_sheet = sheets.get("kick", null)
 	hurt_sheet = sheets["hurt"]
 	panic_sheet = sheets["rift_reach"]
+	var lay: Dictionary = EnemyArchetypesScript.layout(archetype_id)
+	lay_walk = lay["walk"]
+	lay_punch = lay["punch"]
+	lay_hurt = lay["hurt"]
+	punch_frames = int(lay["punch_frames"])
+	impact_frame = int(lay["impact"])
+	var shock_path := "res://enemies/%s/shock.png" % archetype_id
+	shock_sheet = load(shock_path) if ResourceLoader.exists(shock_path) else null
 	walk_speed = float(spec["walk_speed"]) * pace_mult
 	punch_frame_time = float(spec["punch_frame"])
 	attack_period = float(spec["attack_period"])
@@ -161,21 +176,22 @@ func _on_reaction_recovered() -> void:
 	recovery_delay = reaction.profile.recovery_pause if reaction != null and reaction.profile != null else 0.12
 	guard()
 
+func _use_layout(l: Array) -> void:
+	hframes = int(l[0])
+	vframes = int(l[1])
+	offset = l[2]
+
 func guard() -> void:
 	texture = punch_sheet
-	hframes = 4
-	vframes = 2
+	_use_layout(lay_punch)
 	frame = 0
-	offset = Vector2(0, -50)
 	rotation = 0.0
 	travel = 0.0
 	_sync_archetype_material()
 
 func show_hurt(index: int) -> void:
 	texture = hurt_sheet
-	hframes = 4
-	vframes = 1
-	offset = Vector2(0, -50)
+	_use_layout(lay_hurt)
 	rotation = 0.0
 	frame = clampi(index, 0, 3)
 	_sync_archetype_material()
@@ -188,11 +204,10 @@ func walk_to(goal: Vector2, dt: float) -> void:
 		guard()
 		return
 	texture = walk_sheet
-	hframes = 4
-	vframes = 2
-	offset = Vector2(0, -50)
+	_use_layout(lay_walk)
 	rotation = 0.0
-	travel = fmod(travel + distance, STRIDE * 8.0)
+	var walk_count: int = int(lay_walk[0]) * int(lay_walk[1])
+	travel = fmod(travel + distance, STRIDE * float(walk_count))
 	frame = floori(travel / STRIDE)
 	_sync_archetype_material()
 
@@ -263,6 +278,7 @@ func _ensure_shock_fx() -> ThugShock:
 	shock_fx = ThugShockScript.new()
 	shock_fx.body = self
 	shock_fx.kind = _shock_kind()
+	shock_fx.custom_sheet = shock_sheet
 	shock_fx.finished.connect(_on_shock_finished)
 	parent.add_child(shock_fx)
 	# Keep deterministic 1x stepping driven by advance() / advance_knockdown()
@@ -619,11 +635,9 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 		var active_sheet: Texture2D = kick_sheet if (using_kick and kick_sheet != null) else punch_sheet
 		if texture != active_sheet:
 			texture = active_sheet
-			hframes = 4
-			vframes = 2
-			offset = Vector2(0, -50)
+			_use_layout(lay_punch)
 			_sync_archetype_material()
-		frame = mini(floori(punch_time / punch_frame_time), 7)
+		frame = mini(floori(punch_time / punch_frame_time), punch_frames - 1)
 		if using_kick and not _lunge_applied and frame >= 3:
 			_lunge_applied = true
 			var lunge_dir := 1.0 if flip_h else -1.0
@@ -631,19 +645,19 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 			if clamp_x:
 				position.x = clampf(position.x, wall_bounds.x, wall_bounds.y)
 			gap = player - position
-		if heavy_windup_flash and frame >= 1 and frame < IMPACT:
+		if heavy_windup_flash and frame >= 1 and frame < impact_frame:
 			if armor_flash_timer > 0.0:
 				modulate = Color(1.45, 1.32, 0.95, base_tint.a)
 			else:
 				modulate = base_tint.lerp(Color("ffb830"), 0.45)
-		var contact := previous < IMPACT and frame >= IMPACT
+		var contact := previous < impact_frame and frame >= impact_frame
 		var active_reach := kick_reach if using_kick else attack_reach
 		var forward := gap.x if flip_h else -gap.x
 		var landed := contact and forward >= 0 and forward < active_reach and absf(gap.y) < DEPTH_TOLERANCE
 		if landed:
 			last_hit_push = kick_push_player if using_kick else punch_push_player
 			last_hit_shake = 0.0 if using_kick else punch_shake
-		if punch_time >= 8 * punch_frame_time:
+		if punch_time >= punch_frames * punch_frame_time:
 			punch_time = -1.0
 			using_kick = false
 			_lunge_applied = false
@@ -666,17 +680,15 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 				using_kick = false
 				texture = punch_sheet
 				_sync_archetype_material()
-				punch_time = IMPACT * punch_frame_time
-				frame = IMPACT
+				punch_time = impact_frame * punch_frame_time
+				frame = impact_frame
 				last_hit_push = punch_push_player
 				last_hit_shake = punch_shake
 				return true
 			if using_kick and kick_sheet != null:
 				texture = kick_sheet
-				hframes = 4
-				vframes = 2
+				_use_layout(lay_punch)
 				frame = 0
-				offset = Vector2(0, -50)
 				_sync_archetype_material()
 	else:
 		walk_to(goal, dt)

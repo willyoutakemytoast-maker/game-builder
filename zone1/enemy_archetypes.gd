@@ -33,6 +33,20 @@ const STD_LAUNCH := preload("res://reactions/Thug-Launch.png")
 const STD_REACTIONS := preload("res://reactions/Thug-Reactions.png")
 const STD_RIFT_REACH := preload("res://reactions/Thug-Rift-Reach.png")
 
+# Sheet layouts. Classic thugs: 112x104 walk/punch cells (feet at y=102).
+# Rivals (Rivals-Reactions kit): 160x128 walk (4x2) and attack (4x1) cells,
+# foot pivot (80,125); hurt reuses their reactions strip (recoil, doubled
+# over), foot pivot (80,118). Lean / launch / reactions / rift reach match.
+const CLASSIC_LAYOUT := {
+	"walk": [4, 2, Vector2(0, -50)], "punch": [4, 2, Vector2(0, -50)], "punch_frames": 8, "impact": 4,
+	"hurt": [4, 1, Vector2(0, -50)], "base_offset": Vector2(0, -50),
+}
+const RIVAL_LAYOUT := {
+	"walk": [4, 2, Vector2(0, -61)], "punch": [4, 1, Vector2(0, -61)], "punch_frames": 4, "impact": 2,
+	"hurt": [4, 1, Vector2(0, -54)], "base_offset": Vector2(0, -61),
+}
+const RIVAL_IDS := ["knife", "blocker", "acrobat", "charger", "bottle"]
+
 const SPECS := {
 	STANDARD_ID: {
 		"id": STANDARD_ID,
@@ -121,6 +135,161 @@ const SPECS := {
 		"lean_duration": 0.22,
 		"shadow_radius": Vector2(36.0, 6.5),
 	},
+	"knife": {
+		"id": "knife",
+		"display_name": "Knife Thrower",
+		"rival": "knife",
+		"base_hp": 3,
+		"walk_speed": 104.0,
+		"punch_frame": 0.075,
+		"attack_period": 0.90,
+		"reach": 66.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 1.05,
+		"visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": false,
+		"palette_mode": 0,
+		"launch_peak": 90.0,
+		"launch_distance": 110.0,
+		"launch_duration": 0.68,
+		"lean_duration": 0.3,
+		"shadow_radius": Vector2(26.0, 5.0),
+		"layout": RIVAL_LAYOUT,
+	},
+	"blocker": {
+		"id": "blocker",
+		"display_name": "Blocker",
+		"rival": "blocker",
+		"base_hp": 5,
+		"walk_speed": 88.0,
+		"punch_frame": 0.075,
+		"attack_period": 0.90,
+		"reach": 66.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 0.7,
+		"visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": true,
+		"palette_mode": 0,
+		"launch_peak": 70.0,
+		"launch_distance": 80.0,
+		"launch_duration": 0.68,
+		"lean_duration": 0.24,
+		"shadow_radius": Vector2(32.0, 6.0),
+		"layout": RIVAL_LAYOUT,
+	},
+	"acrobat": {
+		"id": "acrobat",
+		"display_name": "Acrobat",
+		"rival": "acrobat",
+		"base_hp": 3,
+		"walk_speed": 112.0,
+		"punch_frame": 0.075,
+		"attack_period": 0.90,
+		"reach": 66.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 1.15,
+		"visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": false,
+		"palette_mode": 0,
+		"launch_peak": 98.0,
+		"launch_distance": 124.0,
+		"launch_duration": 0.68,
+		"lean_duration": 0.28,
+		"shadow_radius": Vector2(24.0, 4.5),
+		"layout": RIVAL_LAYOUT,
+	},
+	"charger": {
+		"id": "charger",
+		"display_name": "Charger",
+		"rival": "charger",
+		"base_hp": 5,
+		"walk_speed": 98.0,
+		"punch_frame": 0.075,
+		"attack_period": 0.90,
+		"reach": 66.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 0.8,
+		"visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": true,
+		"palette_mode": 0,
+		"launch_peak": 72.0,
+		"launch_distance": 86.0,
+		"launch_duration": 0.68,
+		"lean_duration": 0.26,
+		"shadow_radius": Vector2(30.0, 5.5),
+		"layout": RIVAL_LAYOUT,
+	},
+	"bottle": {
+		"id": "bottle",
+		"display_name": "Bottle Thrower",
+		"rival": "bottle",
+		"base_hp": 3,
+		"walk_speed": 96.0,
+		"punch_frame": 0.075,
+		"attack_period": 0.90,
+		"reach": 66.0,
+		"engage_dist": 58.0,
+		"damage_bonus": 0,
+		"knockback_mult": 1.0,
+		"visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false,
+		"heavy_windup_flash": false,
+		"heavy_armor_windup": false,
+		"kick_reach": 0.0,
+		"kick_engage_dist": 0.0,
+		"kick_lunge": 0.0,
+		"kick_push_player": 0.0,
+		"punch_push_player": 0.0,
+		"punch_shake": 0.0,
+		"is_tough": false,
+		"palette_mode": 0,
+		"launch_peak": 88.0,
+		"launch_distance": 104.0,
+		"launch_duration": 0.68,
+		"lean_duration": 0.3,
+		"shadow_radius": Vector2(26.0, 5.0),
+		"layout": RIVAL_LAYOUT,
+	},
 }
 
 const SHEET_KEYS := ["walk", "punch", "hurt", "lean", "launch", "reactions", "rift_reach"]
@@ -128,6 +297,14 @@ const SHEET_KEYS := ["walk", "punch", "hurt", "lean", "launch", "reactions", "ri
 
 static func ids() -> Array[String]:
 	return [SPEED_ID, STANDARD_ID, HEAVY_ID]
+
+
+static func is_rival(archetype_id: String) -> bool:
+	return RIVAL_IDS.has(archetype_id.strip_edges().to_lower())
+
+
+static func layout(archetype_id: String) -> Dictionary:
+	return get_spec(archetype_id).get("layout", CLASSIC_LAYOUT)
 
 
 static func normalize_id(archetype_id: String) -> String:
@@ -199,6 +376,7 @@ static func build_reaction_profile(archetype_id: String, sheets: Dictionary = {}
 	p.lean_default_duration = float(spec["lean_duration"])
 	p.recovery_pause = 0.06
 	p.shadow_radius = spec["shadow_radius"]
+	p.base_offset = layout(id)["base_offset"]
 	return p
 
 

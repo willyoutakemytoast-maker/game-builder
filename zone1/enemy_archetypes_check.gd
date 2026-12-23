@@ -121,7 +121,7 @@ func _run() -> void:
 	var w3_archs := {}
 	for e in game.enemies:
 		w3_archs[e.archetype_id] = int(w3_archs.get(e.archetype_id, 0)) + 1
-	_assert_cond(int(w3_archs.get("standard", 0)) == 1 and int(w3_archs.get("speed", 0)) == 2 and int(w3_archs.get("heavy", 0)) == 1, "Wave 3 expected 1 std + 2 spd + 1 hvy, got %s" % str(w3_archs))
+	_assert_cond(int(w3_archs.get("standard", 0)) == 1 and int(w3_archs.get("speed", 0)) == 1 and int(w3_archs.get("knife", 0)) == 1 and int(w3_archs.get("heavy", 0)) == 1, "Wave 3 expected 1 std + 1 spd + 1 knife + 1 hvy, got %s" % str(w3_archs))
 
 	# 7. Verify MULTIPLE enemies in range attack SIMULTANEOUSLY (never limited to 1 at a time!)
 	game.reset_wave()

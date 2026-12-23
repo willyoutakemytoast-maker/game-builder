@@ -4,22 +4,53 @@ signal completed
 const SETS = {
  &"Speed":[preload("res://burn/SpeedFire.png"),preload("res://burn/SpeedBody.png")],
  &"Standard":[preload("res://burn/StandardFire.png"),preload("res://burn/StandardBody.png")],
- &"Heavy":[preload("res://burn/HeavyFire.png"),preload("res://burn/HeavyBody.png")]
+ &"Heavy":[preload("res://burn/HeavyFire.png"),preload("res://burn/HeavyBody.png")],
+ &"Knife":[preload("res://burn/KnifeFire.png"),preload("res://burn/KnifeBody.png")],
+ &"Blocker":[preload("res://burn/BlockerFire.png"),preload("res://burn/BlockerBody.png")],
+ &"Acrobat":[preload("res://burn/AcrobatFire.png"),preload("res://burn/AcrobatBody.png")],
+ &"Charger":[preload("res://burn/ChargerFire.png"),preload("res://burn/ChargerBody.png")],
+ &"Bottle":[preload("res://burn/BottleFire.png"),preload("res://burn/BottleBody.png")]
 }
 # Host addition: Rosa's green fire (hue-shifted copies of the fire sheets).
 const GREEN_FIRE = {
  &"Speed":preload("res://burn/SpeedFireGreen.png"),
  &"Standard":preload("res://burn/StandardFireGreen.png"),
- &"Heavy":preload("res://burn/HeavyFireGreen.png")
+ &"Heavy":preload("res://burn/HeavyFireGreen.png"),
+ &"Knife":preload("res://burn/KnifeFireGreen.png"),
+ &"Blocker":preload("res://burn/BlockerFireGreen.png"),
+ &"Acrobat":preload("res://burn/AcrobatFireGreen.png"),
+ &"Charger":preload("res://burn/ChargerFireGreen.png"),
+ &"Bottle":preload("res://burn/BottleFireGreen.png")
 }
 # Host addition: face-up get-up after the landing (lie, sit, crouch, rise,
 # stance), from the burn's own facing. Off for a KO, which keeps lying.
 const GETUP = {
  &"Speed":preload("res://burn/SpeedGetUp.png"),
  &"Standard":preload("res://burn/StandardGetUp.png"),
- &"Heavy":preload("res://burn/HeavyGetUp.png")
+ &"Heavy":preload("res://burn/HeavyGetUp.png"),
+ &"Knife":preload("res://burn/KnifeGetUp.png"),
+ &"Blocker":preload("res://burn/BlockerGetUp.png"),
+ &"Acrobat":preload("res://burn/AcrobatGetUp.png"),
+ &"Charger":preload("res://burn/ChargerGetUp.png"),
+ &"Bottle":preload("res://burn/BottleGetUp.png")
 }
 const GETUP_TIMES = [0.12, 0.14, 0.14, 0.12, 0.12]   # 0.64 s in all
+# Rivals kit: 7-frame get-ups, spread over each rival's recovery time.
+const RIVAL_GETUP_SECONDS = {&"Knife":0.75,&"Blocker":1.20,&"Acrobat":0.60,&"Charger":0.95,&"Bottle":0.75}
+static func getup_times(k) -> Array:
+ if RIVAL_GETUP_SECONDS.has(k):
+  var n=7
+  var each=float(RIVAL_GETUP_SECONDS[k])/n
+  var out=[]
+  for i in n:
+   out.append(each)
+  return out
+ return GETUP_TIMES
+static func getup_total(k) -> float:
+ var t=0.0
+ for x in getup_times(k):
+  t+=x
+ return t
 var getup:=true
 var kind:=&"Standard"
 var green:=false
@@ -40,11 +71,12 @@ func getup_frame():
  if not getup or age<2.0:
   return -1
  var t=age-2.0
- for i in GETUP_TIMES.size():
-  t-=GETUP_TIMES[i]
+ var times=getup_times(kind)
+ for i in times.size():
+  t-=times[i]
   if t<0.0:
    return i
- return GETUP_TIMES.size()-1
+ return times.size()-1
 func _draw():
  var g=getup_frame()
  if g>=0:

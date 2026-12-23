@@ -19,6 +19,12 @@ func aim(demo) -> void:
 			best = d
 			target = e
 	demo.feet.y = target.position.y
+	# Rivals keep their distance (knife, bottle, charger): close in on them.
+	# A guarding Blocker is beaten from behind: step round to his back.
+	if target.has_method("guard_up") and target.guard_up():
+		demo.feet.x = move_toward(demo.feet.x, target.position.x - target.facing_dir() * 60.0, 6.0)
+	elif absf(target.position.x - demo.feet.x) > 110.0:
+		demo.feet.x = move_toward(demo.feet.x, target.position.x, 4.0)
 	demo.hero.flip_h = target.position.x < demo.feet.x
 	demo.hp = 6
 
