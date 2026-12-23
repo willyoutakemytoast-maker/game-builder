@@ -12,6 +12,6 @@ textures/canvas_textures/default_texture_filter=0
 
 [input]
 support_summon={
-"deadzone": 0.55,
-"events": [Object(InputEventKey,"physical_keycode":69),Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0)]
+"deadzone": 0.4,
+"events": [Object(InputEventKey,"physical_keycode":69),Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0),Object(InputEventJoypadButton,"device":-1,"button_index":10,"pressure":0.0,"pressed":true)]
 }

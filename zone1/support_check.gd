@@ -57,7 +57,7 @@ func verify() -> void:
 
 	# 1. Input bindings
 	var bindings = InputMap.action_get_events("support_summon")
-	expect(bindings.size() == 2 and bindings[0].physical_keycode == KEY_E and bindings[1].axis == JOY_AXIS_TRIGGER_RIGHT, "support_summon bound to E and RT")
+	expect(bindings.size() == 3 and bindings[0].physical_keycode == KEY_E and bindings[1].axis == JOY_AXIS_TRIGGER_RIGHT and bindings[2].button_index == JOY_BUTTON_RIGHT_SHOULDER, "support_summon bound to E, RT and RB")
 
 	# 2. Pickup, HUD button, click activation and exact apex frame
 	d.reset_wave()

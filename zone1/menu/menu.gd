@@ -304,7 +304,7 @@ func _draw_controls() -> void:
 		["Move", "WASD / Arrows", "Stick / D-pad"],
 		["Attack (combo)", "J / Space", "A / X"],
 		["Special", "K", "Y"],
-		["Support", "E", "Right trigger"],
+		["Support", "E", "RT / RB"],
 		["Debug tools", "F2", ""],
 		["Retry", "R", ""],
 	]
