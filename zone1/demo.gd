@@ -1636,6 +1636,7 @@ func defeat() -> void:
 
 func start_life(recovery: float) -> void:
 	hp = MAX_HP
+	hit_flinch = 0.0
 	if is_instance_valid(hero_react):
 		hero_react.cancel()
 	if boss_holding:
@@ -1946,6 +1947,10 @@ func rival_blocks(e: Node) -> bool:
 	if hero_side != e.facing_dir():
 		return false
 	e.show_block()
+	if e.has_method("register_block") and e.register_block():
+		# Third blocked hit in a row: the guard shatters.
+		camera_shake_time = maxf(camera_shake_time, 0.12)
+		camera_shake_amp = maxf(camera_shake_amp, 4.0)
 	return true
 
 
@@ -3417,6 +3422,10 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	if attack or special_press or step.length() > 0.001:
 		player_engaged = true
 	hurt -= dt
+	if hit_flinch > 0.0:
+		hit_flinch -= dt
+		attack = false
+		yo_taps = 0
 	if player_launch_time > 0.0:
 		player_launch_time = maxf(0.0, player_launch_time - dt)
 		var bounds := wave_bounds()
@@ -3640,7 +3649,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		var gap: Vector2 = e.position-feet
 		var side := 1 if gap.x >= 0 else -1
 		var speed_flank: bool = ("flank_aggression" in e and e.flank_aggression and absf(gap.x) > 84.0)
-		var goal := flank_spot(e) if (player_attacking() or speed_flank) and e.get_meta("entered") else approach_spot(e, side)
+		var goal := flank_spot(e) if (player_attacking() or hit_flinch > 0.0 or speed_flank) and e.get_meta("entered") else approach_spot(e, side)
 		var contact: bool = e.advance(dt, feet, goal, active_bounds, e.get_meta("entered", false))
 		contain_thug(e)
 		apply_depth_scale(e, e.position.y)
@@ -3665,6 +3674,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			var enemy_dmg: int = damage.enemy + (int(e.damage_bonus) if "damage_bonus" in e else 0)
 			hp -= 0 if god_mode else enemy_dmg
 			hurt = 0.88
+			break_player_combo()
 			var push_dist: float = float(e.last_hit_push) if "last_hit_push" in e else 0.0
 			if push_dist > 0.0:
 				var push_dir := -1.0 if side >= 0 else 1.0
@@ -3959,6 +3969,23 @@ func boss_player_hittable() -> bool:
 	return gate_state == "closed"
 
 
+# An enemy hit knocks the hero out of their combo: the chain resets and they
+# can't swing again for a short flinch.
+const HIT_FLINCH := 0.28
+var hit_flinch := 0.0
+func break_player_combo() -> void:
+	silver.cancel()
+	mags_sprite.cancel_combo()
+	comet_sprite.cancel_combo()
+	bowman_sprite.cancel_combo()
+	eva_sprite.cancel_combo()
+	kyubi_sprite.cancel_combo()
+	if idle_anim != null:
+		idle_anim.cancel()
+	yo_taps = 0
+	hit_flinch = HIT_FLINCH
+
+
 func _cancel_player_actions() -> void:
 	if is_support_tossing():
 		cancel_support_toss()
@@ -3982,6 +4009,7 @@ func boss_hit_player(dmg: int, from_x: float, kind: Variant) -> bool:
 	var k := str(kind) if kind is String else ("hammer" if bool(kind) else "jab")
 	hp -= 0 if god_mode else maxi(1, dmg)
 	_cancel_player_actions()
+	hit_flinch = HIT_FLINCH
 	camera_shake_time = maxf(camera_shake_time, 0.14)
 	camera_shake_amp = maxf(camera_shake_amp, 5.0)
 	if hp <= 0:

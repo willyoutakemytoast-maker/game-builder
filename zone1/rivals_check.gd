@@ -106,6 +106,36 @@ func _run() -> void:
 	demo.fire_strike(b, 2, 1, false)
 	expect(int(b.get_meta("life")) == 17, "blocker: fire and supports get through the guard")
 
+	# Guard break: three blocked hits in a row open his guard; the next hit lands.
+	_clear()
+	var g := _rival("blocker", Vector2(600, 447))
+	g.flip_h = false
+	demo.feet = Vector2(540, 447)
+	demo.refresh()
+	var landed := 0
+	for i in 4:
+		g.r_cd = 99.0          # hold his punch: only the guard is tested here
+		_run_for(g, demo.feet, 0.2)
+		demo._hero_strike += 1
+		if demo.apply_reaction_strike(g, "lean", 1, 1, {"attack_id": demo.next_attack_id("t")}):
+			landed += 1
+		demo._hero_strike -= 1
+		if i == 1:
+			expect(g.guard_up(), "blocker: guard still up after two blocks")
+		if i == 2:
+			expect(not g.guard_up() and g.guard_broken > 0.0, "blocker: the third blocked hit breaks his guard")
+	expect(landed == 1 and int(g.get_meta("life")) == 19, "blocker: the hit after a guard break lands (%d landed)" % landed)
+	_clear()
+	var g2 := _rival("blocker", Vector2(600, 447))
+	g2.flip_h = false
+	for i in 3:
+		g2.r_cd = 99.0
+		_run_for(g2, demo.feet, 1.5)   # too slow: the chain resets between blocks
+		demo._hero_strike += 1
+		demo.apply_reaction_strike(g2, "lean", 1, 1, {"attack_id": demo.next_attack_id("t")})
+		demo._hero_strike -= 1
+	expect(g2.guard_up() and int(g2.get_meta("life")) == 20, "blocker: spaced-out pokes don't break the guard")
+
 	# Acrobat: marks the spot, leaps onto it and hits.
 	_clear()
 	var a := _rival("acrobat", Vector2(560, 447))

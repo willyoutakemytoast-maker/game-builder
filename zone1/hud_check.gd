@@ -56,6 +56,9 @@ func slot_check() -> void:
 	expect(hud.slot_text == "3/3", "zone restart starts full")
 
 func through_first_hit() -> void:
+	game.hit_flinch = 0.0
+	for e in game.enemies:
+		e.next_attack = 99.0   # pose test: no hit back to break the combo
 	game.fight(DT, true)
 	for _i in 19:
 		game.fight(DT, false)

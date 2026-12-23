@@ -93,7 +93,38 @@ func rival_is_active() -> bool:
 
 # The Blocker's guard is up while he is on his feet and not mid-swing.
 func guard_up() -> bool:
-	return rival == "blocker" and (r_mode == "wait" or r_mode == "warn") and not _status_busy()
+	return rival == "blocker" and guard_broken <= 0.0 and (r_mode == "wait" or r_mode == "warn") and not _status_busy()
+
+
+# Guard break: three blocked hits in a row (each within GUARD_CHAIN of the last)
+# knock the Blocker's guard open. He reels, and stays open for GUARD_BREAK.
+const GUARD_HITS := 3
+const GUARD_CHAIN := 1.2
+const GUARD_BREAK := 1.3
+var guard_broken := 0.0
+var guard_break_flash := 0.0
+var _blocks := 0
+var _last_block := -99.0
+
+
+# Called by demo when this hit was blocked. Returns true if it broke the guard.
+func register_block() -> bool:
+	if r_clock - _last_block < 0.08:
+		return false   # same swing reported twice
+	if r_clock - _last_block > GUARD_CHAIN:
+		_blocks = 0
+	_last_block = r_clock
+	_blocks += 1
+	if _blocks < GUARD_HITS:
+		return false
+	_blocks = 0
+	guard_broken = GUARD_BREAK
+	guard_break_flash = 0.3
+	r_cd = maxf(r_cd, GUARD_BREAK)
+	if r_mode == "warn":
+		_recover()
+	stagger(0.5, true)
+	return true
 
 
 func facing_dir() -> int:
@@ -128,6 +159,8 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 	r_clock += dt
 	r_cd -= dt
 	block_flash = maxf(0.0, block_flash - dt)
+	guard_broken = maxf(0.0, guard_broken - dt)
+	guard_break_flash = maxf(0.0, guard_break_flash - dt)
 	var hazard_hit := _step_hazards(dt, player, wall_bounds)
 	if _status_busy():
 		# Hit, knocked down, frozen, shocked or grabbed: the body attack stops
@@ -138,7 +171,7 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 		var landed_base: bool = super.advance(dt, player, goal, wall_bounds, clamp_x)
 		_fx.queue_redraw()
 		return landed_base or hazard_hit
-	modulate = Color("70caff") if block_flash > 0.0 else base_tint
+	modulate = Color("ffb347") if guard_break_flash > 0.0 else (Color("70caff") if block_flash > 0.0 else base_tint)
 	if not get_meta("entered", true):
 		# Walk in to a point inside the walls (an approach spot beside a player
 		# at the wall can sit outside them, and a rival only fights once in).

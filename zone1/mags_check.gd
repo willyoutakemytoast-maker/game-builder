@@ -248,6 +248,7 @@ func check_reach_behind_and_multi_enemy() -> void:
 			for _i in 62:
 				for e in pins:
 					e.position = pins[e]
+					e.next_attack = 99.0   # reach test: thugs don't hit back (that would break the combo)
 				game.fight(dt, true)
 				if not game.mags_sprite.is_attacking() and _i > 10:
 					break
