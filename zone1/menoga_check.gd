@@ -52,6 +52,13 @@ func _arrange(demo: Node, m: Sprite2D, boss_pos: Vector2, player_pos: Vector2) -
 	m._enter("idle")
 	m.play("guard")
 	m.cooldown = 99.0
+	demo.finish_soul_return()   # an earlier knockout's Soul Return would block her hits
+	demo.respawn_guard = 0.0
+	if demo.hero_react.active():
+		demo.hero_react.cancel()
+	for other in demo.enemies:
+		if other != m and "next_attack" in other:
+			other.next_attack = 99.0   # boss test: side thugs don't punch (heavy hits now knock down)
 	demo.feet = player_pos
 	demo.hp = demo.MAX_HP
 	demo.hurt = 0.0
@@ -288,7 +295,9 @@ func _run() -> void:
 	demo.boss_hit_player(1, 2000.0, "jab")
 	demo.hurt = 0.0
 	demo.boss_hit_player(2, 2000.0, "hammer")
-	expect(not demo.hero_react.active() and demo.hero.get_parent().visible, "defeat cancels the reaction and shows the hero")
+	expect(not demo.hero_react.active() and demo.soul_returning(), "defeat cancels the reaction and plays the Soul Return")
+	demo.finish_soul_return()
+	expect(demo.hero.get_parent().visible and not demo.soul.visible, "the hero is back after the Soul Return")
 
 	# --- support cap: 5% of max per cast still applies
 	expect(demo.BOSS_BONK_CAPS["boss"] == 0.05, "boss support cap is 5%")

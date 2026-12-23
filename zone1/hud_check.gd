@@ -45,10 +45,12 @@ func slot_check() -> void:
 	expect(hud.slot_text == "0/3", "fourth press stays empty")
 	game.lives = 9   # respawn test: keep the fail screen out of it
 	game.defeat()
+	game.finish_soul_return()   # skip the Soul Return animation
 	expect(hud.slot_text == "3/3", "all three slots restored on defeat")
 	game.fight(DT, false)
 	game.fight(DT, false, true)
 	game.defeat()
+	game.finish_soul_return()   # skip the Soul Return animation
 	expect(hud.slot_text == "3/3" and game.bonk_ready, "no unfinished BONK carried into a new life")
 	game.fight(DT, false)
 	game.fight(DT, false, true)

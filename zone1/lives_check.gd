@@ -29,11 +29,14 @@ func _run() -> void:
 	expect(game.lives == 3, "a level starts with 3 lives")
 
 	game.defeat()
+	game.finish_soul_return()   # skip the Soul Return animation
 	expect(game.lives == 2 and not game.game_over and game.hp == game.MAX_HP, "first fall: 2 lives left, back in the fight")
 	game.defeat()
+	game.finish_soul_return()   # skip the Soul Return animation
 	expect(game.lives == 1 and not game.game_over, "second fall: 1 life left")
 	hud.queue_redraw()
 	game.defeat()
+	game.finish_soul_return()   # skip the Soul Return animation
 	expect(game.lives == 0 and game.game_over, "third fall: fail screen")
 	expect(game.current_zone == 2, "the fail screen waits in the zone you fell in")
 

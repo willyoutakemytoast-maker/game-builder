@@ -120,6 +120,9 @@ const ZONE3_WAVES := [
 var menoga: Sprite2D = null
 const HeroReactorScript := preload("res://hero_reactions/hero_reactor.gd")
 var hero_react: AnimatedSprite2D = null
+# Soul Return: plays on the hit that costs a life (Revive, or Last on the final life).
+const SoulReturnScript := preload("res://soul_return/soul_return.gd")
+var soul: Sprite2D = null
 var _toss_dmg := 0
 var boss_holding := false          # Menoga has the player in an Orc Toss
 var boss_hold_lift := 0.0
@@ -230,6 +233,9 @@ func _ready() -> void:
 	hero_react = HeroReactorScript.new()
 	actor.add_child(hero_react)
 	hero_react.setup(self)
+	soul = SoulReturnScript.new()
+	actor.add_child(soul)
+	soul.setup(self)
 	# One centered cell contains the fighter, cord and disc, all mirrored together.
 	var vscales: Dictionary = IdleAnimFx.CHARACTER_VISUAL_SCALES
 	var hero_scaler := Node2D.new()
@@ -1176,6 +1182,19 @@ func _process(delta: float) -> void:
 	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
 	if gate_state != "complete":
 		level_time += delta
+	if soul_returning():
+		soul.step(delta)
+		hurt = maxf(hurt, 0.5)      # untouchable while the soul plays
+		move = Vector2.ZERO
+		yo = false
+		bonk = false
+		support_pressed = false
+		yo_taps = 0
+		bonk_tapped = false
+		if soul.revive_done() or soul.last_done():
+			_end_soul_return()
+			if game_over:
+				return
 	if is_instance_valid(hero_react) and hero_react.active():
 		hero_react.step(delta)
 		if hero_react.locks_input():
@@ -1671,16 +1690,49 @@ func reset_wave() -> void:
 			ctrl.cancel(true, MAX_BONKS)
 	start_life(0.0)
 
-func defeat() -> void:
+func defeat(from_x: float = NAN) -> void:
 	# Preserve the fight and held input: require a fresh press after respawn.
+	if is_instance_valid(soul) and soul.playing():
+		return
 	level_falls += 1
 	lives -= 1
-	if lives <= 0:
+	var last_life := lives <= 0
+	if last_life:
 		lives = 0
+	if is_nan(from_x):
+		from_x = feet.x + float(player_facing()) * 60.0
+	# Clear holds, supports and combos, then play the Soul Return. The hero
+	# can't be hit while it plays; control comes back when the revive is on
+	# guard, or the fail screen opens once the last soul has left.
+	start_life(1.25)
+	hurt = 99.0
+	if last_life:
+		hp = 0
+	if not (is_instance_valid(soul) and soul.start(last_life, from_x)):
+		_end_soul_return()
+
+
+# The Soul Return is over: back in the fight, or the fail screen.
+func _end_soul_return() -> void:
+	var was_last: bool = is_instance_valid(soul) and soul.last
+	if lives <= 0 or was_last:
 		enter_game_over()
 		return
+	if is_instance_valid(soul):
+		soul.stop()
 	start_life(1.25)
+	hurt = 0.0                     # the blinking respawn shield protects, not the hit tint
 	respawn_guard = RESPAWN_GUARD
+
+
+# Skip straight to the end of a playing Soul Return (used by checks).
+func finish_soul_return() -> void:
+	if is_instance_valid(soul) and soul.playing():
+		_end_soul_return()
+
+
+func soul_returning() -> bool:
+	return is_instance_valid(soul) and soul.playing()
 
 
 func enter_game_over() -> void:
@@ -1723,6 +1775,8 @@ func step_game_over(delta: float, p1) -> void:
 func start_life(recovery: float) -> void:
 	hp = MAX_HP
 	hit_flinch = 0.0
+	if is_instance_valid(soul) and soul.playing():
+		soul.stop()
 	if is_instance_valid(hero_react):
 		hero_react.cancel()
 	if boss_holding:
@@ -3773,6 +3827,23 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			hp -= 0 if god_mode else enemy_dmg
 			hurt = 0.88
 			break_player_combo()
+			if hp <= 0:
+				defeat(e.position.x)
+				refresh()
+				refresh_bonk_rain_homing()
+				return
+			# Hit reaction: light hits recoil, heavy ones knock the hero down.
+			# (Bosses play their own reactions through boss_hit_player.)
+			var react := "" if e.has_method("is_boss_body") else enemy_hit_reaction(e)
+			var reacted: bool = react != "" and is_instance_valid(hero_react) and hero_react.play_hit(react, e.position.x)
+			if reacted and bool(hero_react.TIMELINES[react]["down"]):
+				var dur := 0.0
+				for tile in hero_react.TIMELINES[react]["tiles"]:
+					dur += float(tile[1])
+				hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5   # can't be hit again while down
+				camera_shake_time = maxf(camera_shake_time, 0.14)
+				camera_shake_amp = maxf(camera_shake_amp, 5.0)
+				continue
 			var push_dist: float = float(e.last_hit_push) if "last_hit_push" in e else 0.0
 			if push_dist > 0.0:
 				var push_dir := -1.0 if side >= 0 else 1.0
@@ -4077,6 +4148,28 @@ var _attack_needs_release := false
 const RESPAWN_GUARD := 2.5
 var respawn_guard := 0.0
 var _respawn_blinking := false
+# Which reaction a normal enemy's hit plays on the hero (hero_reactor clips).
+# Light: jab / cross recoil. Heavy: knockdown with a get-up.
+func enemy_hit_reaction(e) -> String:
+	var hit: String = str(e.get("last_contact")) if "last_contact" in e else "punch"
+	match hit:
+		"knife":
+			return "cross"
+		"fire":
+			return "earthbreaker"
+		"blocker", "acrobat", "kick":
+			return "hammer"
+		"charger":
+			return "backhand"
+	if str(e.get("archetype_id")) == "heavy":
+		return "backhand"
+	_light_hit_flip = not _light_hit_flip
+	return "jab" if _light_hit_flip else "cross"
+
+
+var _light_hit_flip := false
+
+
 func break_player_combo() -> void:
 	silver.cancel()
 	mags_sprite.cancel_combo()

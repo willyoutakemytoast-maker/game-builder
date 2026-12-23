@@ -260,6 +260,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if not r_hit and absf(gap.y) < 22.0 and fwd >= 0.0 and fwd < BLOCKER_REACH:
 				r_hit = true
 				hit = true
+				last_contact = "blocker"
 			if r_time > BLOCKER_ACTIVE:
 				_recover()
 		"acrobat":
@@ -270,6 +271,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if not r_hit and f > 0.56 and position.distance_to(player) < LEAP_HIT:
 				r_hit = true
 				hit = true
+				last_contact = "acrobat"
 			if f >= 1.0:
 				r_lift = 0.0
 				_recover()
@@ -280,6 +282,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if not r_hit and absf(gap.y) < RUSH_HIT.y and absf(gap.x) < RUSH_HIT.x:
 				r_hit = true
 				hit = true
+				last_contact = "charger"
 			if position.x <= bounds.x or position.x >= bounds.y:
 				position.x = clampf(position.x, bounds.x, bounds.y)
 				r_mode = "winded"          # stands winded: punish window
@@ -301,6 +304,7 @@ func _step_hazards(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		knife_pos.x += knife_dir * KNIFE_SPEED * dt
 		if absf(knife_pos.x - player.x) < KNIFE_HIT.x + dt * 275.0 and absf(knife_pos.y - player.y) < KNIFE_HIT.y:
 			hit = true
+			last_contact = "knife"
 			knife_on = false
 		elif knife_pos.x < bounds.x - 480.0 or knife_pos.x > bounds.y + 480.0:
 			knife_on = false
@@ -316,6 +320,7 @@ func _step_hazards(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		fire_t -= dt
 		if absf(player.x - fire_at.x) < FIRE_HALF.x and absf(player.y - fire_at.y) < FIRE_HALF.y:
 			hit = true             # the host's hurt grace spaces the damage out
+			last_contact = "fire"
 		if fire_t <= 0.0:
 			fire_on = false
 	return hit

@@ -102,6 +102,7 @@ func _run() -> void:
 		g.bonk_charges = 0
 		g.hp = 1
 		g.defeat()
+		g.finish_soul_return()   # skip the Soul Return animation
 		expect(g.hp == g.MAX_HP, "%s: health refilled after losing a life" % hero)
 		expect(g.bonk_charges == g.MAX_BONKS, "%s: special refilled after losing a life" % hero)
 		expect(g.respawn_guard > 0.0, "%s: respawn shield is up" % hero)

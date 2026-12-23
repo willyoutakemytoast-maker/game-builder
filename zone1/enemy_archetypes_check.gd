@@ -165,6 +165,10 @@ func _run() -> void:
 	_assert_cond(saw_kick, "Speed Thug at 66 px must trigger Snap Side-Kick using kick_sheet")
 	_assert_cond(saw_lunge, "Speed Thug Snap Side-Kick must lunge forward toward player")
 	_assert_cond(game.hp == game.MAX_HP - game.damage.enemy, "Speed Thug Snap Side-Kick should land damage (hp=%d)" % game.hp)
+	# Heavy hits knock the hero down now: the knockdown reaction carries the push.
+	for _r in 60:
+		if game.hero_react.active():
+			game.hero_react.step(1.0 / 60.0)
 	_assert_cond(game.feet.x < player_x0 - 16.0, "Speed Thug Snap Side-Kick should push player back (x0=%.1f x1=%.1f)" % [player_x0, game.feet.x])
 
 	# 9. Verify Heavy Thug windup super armor (light hits deal dmg w/o interrupt, Hit 3 launch breaks armor)
@@ -201,6 +205,10 @@ func _run() -> void:
 		if game.camera_shake_time > 0.0:
 			saw_shake = true
 	_assert_cond(game.hp == game.MAX_HP - (game.damage.enemy + 1), "Armored Heavy haymaker should still land +1 bonus damage")
+	# Heavy hits knock the hero down now: the knockdown reaction carries the push.
+	for _r in 60:
+		if game.hero_react.active():
+			game.hero_react.step(1.0 / 60.0)
 	_assert_cond(game.feet.x < p_x_before - 30.0, "Heavy haymaker must shove player back ~42 px (x0=%.1f x1=%.1f)" % [p_x_before, game.feet.x])
 	_assert_cond(saw_shake, "Heavy haymaker impact must trigger micro camera shake")
 	for _step in 20:

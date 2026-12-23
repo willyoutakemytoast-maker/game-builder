@@ -45,6 +45,7 @@ var flank_aggression := false
 var heavy_windup_flash := false
 var heavy_armor_windup := false
 var using_kick := false
+var last_contact := ""   # what the last hit on the player was: "punch" or "kick" (rivals add more)
 var attack_counter := 0
 var _lunge_applied := false
 var armor_flash_timer := 0.0
@@ -664,6 +665,7 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 		var forward := gap.x if flip_h else -gap.x
 		var landed := contact and forward >= 0 and forward < active_reach and absf(gap.y) < DEPTH_TOLERANCE
 		if landed:
+			last_contact = "kick" if using_kick else "punch"
 			last_hit_push = kick_push_player if using_kick else punch_push_player
 			last_hit_shake = 0.0 if using_kick else punch_shake
 		if punch_time >= punch_frames * punch_frame_time:
