@@ -183,6 +183,7 @@ var camera_shake_time := 0.0
 var camera_shake_amp := 0.0
 
 func _ready() -> void:
+	call_deferred("_apply_menu_choice")
 	zone1_waves = waves.duplicate(true)
 	zone2_street = Zone2StreetScript.new()
 	zone2_street.z_index = -10
@@ -1813,6 +1814,15 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, a
 	enemies.append(e)
 	apply_depth_scale(e, e.position.y)
 	return e
+
+# The hero picked on the character select screen (menu/menu.gd).
+const GameStateRef := preload("res://game_state.gd")
+
+
+func _apply_menu_choice() -> void:
+	if GameStateRef.chosen_hero != "" and GameStateRef.chosen_hero != character_id:
+		select_character(GameStateRef.chosen_hero)
+
 
 # --- Rivals: attack turns -----------------------------------------------------
 # Only so many rival attacks run at once (1 in Zone 1, 2 later), and starts
