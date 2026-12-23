@@ -100,17 +100,20 @@ var breaker: Sprite2D = null
 var zone3_street: Node2D = null
 # Level 1 — Zone 3 (Road to the Gate of Tartarus): 5 waves, then the boss,
 # MENOGA, Gate Guardian. Beat her, the gate opens, walk inside: Level 1 complete.
+# Rivals in Zone 3: 1 the Charger alone (dodge, punish), 2 Charger + Knife (lane
+# discipline), 3 Acrobat + Bottle behind heavies, 4 breather, 5 the gatekeepers
+# (one of each rival), then Menoga.
 const ZONE3_WAVES := [
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
 		"thugs": [[3, false, "right", 0, "standard"], [2, false, "left", 2, "speed"], [5, true, "right", 1, "charger"], [2, false, "bottom", 1, "speed"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
-		"thugs": [[3, false, "right", 2, "knife"], [3, false, "left", 0, "standard"], [2, false, "bottom", 1, "speed"], [5, true, "right", 1, "charger"], [2, false, "left", 2, "speed"]]},
+		"thugs": [[5, true, "right", 1, "charger"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "standard"], [2, false, "left", 2, "speed"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [2, false, "bottom", 1, "speed"], [3, false, "right", 1, "bottle"]]},
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [6, true, "bottom", 1, "heavy"], [3, false, "right", 1, "bottle"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[2, false, "right", 0, "speed"], [5, true, "left", 1, "blocker"], [2, false, "bottom", 2, "speed"], [5, true, "right", 1, "charger"], [3, false, "left", 2, "standard"]]},
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [2, false, "right", 2, "speed"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[5, true, "right", 1, "charger"], [6, true, "left", 0, "heavy"], [3, false, "bottom", 2, "knife"], [3, false, "right", 2, "acrobat"], [3, false, "bottom", 0, "bottle"]]},
+		"thugs": [[3, false, "right", 0, "knife"], [5, true, "left", 1, "blocker"], [3, false, "bottom", 2, "acrobat"], [5, true, "right", 1, "charger"], [3, false, "left", 2, "bottle"]]},
 	{"trigger": 1900.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
 		"thugs": [], "boss": "menoga"},
 ]
@@ -132,17 +135,20 @@ const GATE_OPEN_TIME := 1.3
 const GATE_ENTER_HALF_W := 150.0
 
 # Level 1 — Zone 2 (Run-Down Broken City): 5 waves + Wave 6 Level 1 Mini-Boss (AXEL GRAVES, "Breaker").
+# Rivals in Zone 2: 1 the Bottle alone (the ground can hurt), 2 the Acrobat alone
+# (leave the ring), 3 Bottle + Acrobat (keep a lane free), 4 Blocker + Bottle,
+# 5 mixed breather, 6 Axel Graves.
 const ZONE2_WAVES := [
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 0, "standard"], [2, false, "right", 2, "speed"], [3, false, "left", 1, "bottle"], [2, false, "bottom", 1, "speed"]]},
+		"thugs": [[3, false, "right", 0, "standard"], [2, false, "right", 2, "speed"], [3, false, "left", 1, "bottle"], [3, false, "bottom", 1, "standard"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
-		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 2, "acrobat"], [6, true, "right", 1, "heavy"], [2, false, "bottom", 0, "speed"]]},
+		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 2, "acrobat"], [3, false, "right", 1, "standard"], [2, false, "bottom", 0, "speed"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[2, false, "right", 0, "speed"], [3, false, "left", 1, "knife"], [6, true, "right", 2, "heavy"], [3, false, "bottom", 1, "bottle"]]},
+		"thugs": [[3, false, "right", 0, "bottle"], [3, false, "left", 2, "acrobat"], [3, false, "bottom", 1, "standard"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [5, true, "bottom", 1, "blocker"], [2, false, "right", 1, "speed"]]},
+		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "left", 0, "bottle"], [2, false, "bottom", 2, "speed"], [3, false, "right", 2, "standard"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 0, "bottle"], [3, false, "bottom", 2, "acrobat"], [6, true, "right", 2, "heavy"]]},
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 0, "standard"], [2, false, "bottom", 2, "speed"], [3, false, "right", 2, "knife"]]},
 	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
 		"thugs": [[2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
 ]
@@ -152,19 +158,22 @@ const ZONE2_WAVES := [
 # Each thug is [life, tough, entry, lane, archetype]: entry is "left", "right" or "bottom".
 # archetypes: "standard" (balanced), "speed" (fast flanker, 2 HP), "heavy" (tank bruiser, 6 HP).
 # lanes: 0 is back by the shops, 1 is the middle, 2 is the front by the curb.
+# Level 1 - Zone 1 (Downtown). Waves 1-2: regulars teach movement and flanking.
+# 3: the Knife alone (change lanes, close in). 4: the Blocker alone (get behind
+# him or grab). 5: Blocker + Knife combo. 6: heavy-led finale with a Knife.
 var waves := [
 	{"trigger": 360.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
 		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [3, false, "bottom", 1, "standard"], [3, false, "right", 1, "standard"]]},
 	{"trigger": 940.0, "camera": 256.0, "min_x": 310.0, "max_x": 1156.0,
 		"thugs": [[3, false, "right", 2, "standard"], [2, false, "bottom", 0, "speed"], [3, false, "left", 1, "standard"], [2, false, "right", 0, "speed"]]},
 	{"trigger": 1196.0, "camera": 512.0, "min_x": 566.0, "max_x": 1412.0,
-		"thugs": [[3, false, "left", 0, "standard"], [3, false, "right", 1, "knife"], [2, false, "bottom", 2, "speed"], [6, true, "right", 2, "heavy"]]},
+		"thugs": [[3, false, "left", 0, "standard"], [3, false, "right", 1, "knife"], [3, false, "bottom", 2, "standard"], [2, false, "bottom", 0, "speed"]]},
 	{"trigger": 1452.0, "camera": 768.0, "min_x": 822.0, "max_x": 1668.0,
-		"thugs": [[3, false, "right", 0, "standard"], [5, true, "left", 1, "blocker"], [2, false, "bottom", 2, "speed"], [2, false, "left", 2, "speed"]]},
+		"thugs": [[3, false, "right", 0, "standard"], [5, true, "left", 1, "blocker"], [2, false, "bottom", 2, "speed"], [3, false, "left", 2, "standard"]]},
 	{"trigger": 1708.0, "camera": 1024.0, "min_x": 1078.0, "max_x": 1924.0,
-		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "bottom", 0, "knife"], [2, false, "left", 2, "speed"], [6, true, "bottom", 1, "heavy"]]},
+		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "standard"], [2, false, "bottom", 0, "speed"]]},
 	{"trigger": 1964.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2186.0,
-		"thugs": [[6, true, "left", 0, "heavy"], [3, false, "right", 2, "knife"], [6, true, "bottom", 1, "heavy"], [5, true, "bottom", 2, "blocker"]]},
+		"thugs": [[6, true, "left", 0, "heavy"], [3, false, "right", 2, "knife"], [6, true, "bottom", 1, "heavy"], [3, false, "bottom", 2, "standard"]]},
 ]
 var wave_kills := 0
 var wave_index := 0
