@@ -96,6 +96,8 @@ func _run() -> void:
 			p_x_before_stomp = game.feet.x
 		game.step_support(DT, false)
 		game.fight(DT, false, false)
+		if game.hero_react.active():
+			game.hero_react.step(DT)   # the knockdown carries the push
 		var ph: String = rl.stomp_fx.get_phase()
 		if rl.stomp_fx.current_scale >= 0.99:
 			saw_full_scale = true
@@ -109,8 +111,8 @@ func _run() -> void:
 				hp_at_impact = game.hp
 			if game.camera_shake_time > 0.0:
 				saw_camera_shake = true
-		if game.player_launch_time > 0.0 and game.actor.position.y < game.feet.y - 10.0:
-			saw_player_airborne = true
+		if (game.player_launch_time > 0.0 and game.actor.position.y < game.feet.y - 10.0) or (game.hero_react.active() and game.hero_react.clip == "earthbreaker"):
+			saw_player_airborne = true   # the stomp knocks the hero down
 		if not rl.is_active():
 			break
 
@@ -124,7 +126,7 @@ func _run() -> void:
 	expect(int(e_heavy.get_meta("life")) == 5, "Heavy inside ring took 5 damage (10 -> 5), got %d" % int(e_heavy.get_meta("life")))
 	expect(int(e_outside.get_meta("life")) == 6, "out-of-range enemy untouched")
 	expect(rl._last_player_hit and hp_at_impact == game.MAX_HP - rl.friendly_fire_damage, "friendly fire damages player inside red ring (%d -> %d), got %d" % [game.MAX_HP, game.MAX_HP - rl.friendly_fire_damage, hp_at_impact])
-	expect(saw_player_airborne and absf(game.feet.x - p_x_before_stomp) > 25.0, "friendly fire launches player airborne and knocks them back")
+	expect(saw_player_airborne and absf(game.feet.x - p_x_before_stomp) > 25.0, "friendly fire knocks the player down and back")
 
 	# 3. ESCAPE TEST: player runs outside 325x84 ellipse before 3.10s -> 0 friendly-fire damage!
 	game.reset_wave()

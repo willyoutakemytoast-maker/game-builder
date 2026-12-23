@@ -3580,9 +3580,16 @@ func apply_raelin_friendly_fire(center: Vector2, dmg: int) -> void:
 	if idle_anim != null:
 		idle_anim.cancel()
 	if hp <= 0:
-		defeat()
+		defeat(center.x)
 		refresh()
 		refresh_bonk_rain_homing()
+		return
+	# A support's blast knocks the hero down like any heavy hit.
+	if is_instance_valid(hero_react) and hero_react.play_hit("earthbreaker", center.x):
+		var dur := 0.0
+		for tile in hero_react.TIMELINES["earthbreaker"]["tiles"]:
+			dur += float(tile[1])
+		hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5
 		return
 	player_launch_dir = -1.0 if feet.x < center.x else 1.0
 	player_launch_time = PLAYER_LAUNCH_DURATION
@@ -4254,7 +4261,7 @@ func boss_hit_player(dmg: int, from_x: float, kind: Variant) -> bool:
 	camera_shake_amp = maxf(camera_shake_amp, 5.0)
 	if hp <= 0:
 		hurt = 0.88
-		defeat()
+		defeat(from_x)
 		refresh()
 		return true
 	var reacted: bool = is_instance_valid(hero_react) and hero_react.play_hit(k, from_x)
