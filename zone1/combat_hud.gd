@@ -481,8 +481,11 @@ func _draw_game_over() -> void:
 	if str(game.game_over_stage) == "pick":
 		_draw_continue_pick(k)
 		return
-	var left: int = int(game.continues_left)
-	var line := "Continue from Zone 1 with %d lives?   Continues left: %d" % [game.START_LIVES, left]
+	var unlimited: bool = int(game.START_CONTINUES) < 0
+	var left: int = 99 if unlimited else int(game.continues_left)
+	var line := "Continue from Zone 1 with %d lives?" % game.START_LIVES
+	if not unlimited:
+		line += "   Continues left: %d" % left
 	if left <= 0:
 		line = "No continues left. The run is over."
 	draw_string(body_font, Vector2(0, 290), line, HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
@@ -505,7 +508,7 @@ func _draw_game_over() -> void:
 # CONTINUE: a small fighter picker. The highlighted hero starts the next run.
 func _draw_continue_pick(k: float) -> void:
 	var roster: Array = Characters.all()
-	draw_string(body_font, Vector2(0, 286), "CHOOSE YOUR FIGHTER   (continues left after this: %d)" % (int(game.continues_left) - 1), HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
+	draw_string(body_font, Vector2(0, 286), "CHOOSE YOUR FIGHTER" + ("" if int(game.START_CONTINUES) < 0 else "   (continues left after this: %d)" % (int(game.continues_left) - 1)), HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
 	var cell := 92.0
 	var x0 := 480.0 - cell * roster.size() * 0.5
 	for i in roster.size():

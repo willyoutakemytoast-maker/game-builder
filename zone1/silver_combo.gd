@@ -12,6 +12,7 @@ var frame := -1
 var next_start := 0
 var remaining := 0.0
 var queued := 0
+var hold_chains := false   # demo.COMBO_HOLD_CHAINS: true lets a held button chain the combo (old feel)
 var was_down := false
 
 func cancel() -> void:
@@ -34,7 +35,7 @@ func advance(dt: float, down: bool, taps: int) -> void:
 	if frame < 0:
 		if remaining <= 0.0:
 			next_start = 0
-		if queued == 0:   # each hit needs its own press; holding never chains
+		if queued == 0 and not (hold_chains and down):   # each hit needs its own press unless hold_chains
 			return
 		frame = next_start
 		queued = maxi(0, queued - 1)
@@ -45,7 +46,7 @@ func advance(dt: float, down: bool, taps: int) -> void:
 		frame += 1
 		if frame in [8, 15, 24]:
 			next_start = frame % 24
-			if queued == 0:   # each hit needs its own press; holding never chains
+			if queued == 0 and not (hold_chains and down):   # each hit needs its own press unless hold_chains
 				frame = -1
 				remaining += LINK_WINDOW
 				return

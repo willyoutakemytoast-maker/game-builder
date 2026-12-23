@@ -27,6 +27,7 @@ var combo_frame := -1
 var combo_next_start := 0
 var combo_remaining := 0.0
 var combo_queued := 0
+var hold_chains := false   # demo.COMBO_HOLD_CHAINS: true lets a held button chain the combo (old feel)
 var combo_was_down := false
 var recovery_remaining := 0.0
 
@@ -154,7 +155,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 	if combo_frame < 0:
 		if combo_remaining <= 0.0:
 			combo_next_start = 0
-		if combo_queued == 0:   # each hit needs its own press; holding never chains
+		if combo_queued == 0 and not (hold_chains and down):   # each hit needs its own press unless hold_chains
 			return
 		combo_frame = combo_next_start
 		combo_queued = maxi(0, combo_queued - 1)
@@ -167,7 +168,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 		combo_frame += 1
 		if LINK_BREAK_FRAMES.has(combo_frame):
 			combo_next_start = combo_frame
-			if combo_queued == 0:   # each hit needs its own press; holding never chains
+			if combo_queued == 0 and not (hold_chains and down):   # each hit needs its own press unless hold_chains
 				combo_frame = -1
 				combo_remaining = LINK_WINDOW
 				animation = &"idle"

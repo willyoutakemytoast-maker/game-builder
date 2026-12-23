@@ -20,7 +20,7 @@ const CRATE_TEX := preload("res://Breaker/art/wooden_crate.png")
 const PropScript := preload("res://zone2/prop.gd")
 const CELL_OFFSET := Vector2(0, -82)
 
-const BASE_LIFE := 24
+const BASE_LIFE := 36   # was 24: two specials and a support could end him before his moves showed
 const WALK_SPEED := 70.0
 const RUN_SPEED := 150.0
 const CHARGE_SPEED := 430.0

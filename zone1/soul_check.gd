@@ -89,7 +89,7 @@ func _run() -> void:
 	# Hit reactions from normal enemies.
 	g.respawn_guard = 0.0
 	var kinds := {
-		"punch": ["jab", "cross"], "kick": ["hammer"], "knife": ["cross"], "fire": ["earthbreaker"],
+		"punch": ["jab", "cross"], "kick": ["hammer"] if g.KICKS_KNOCK_DOWN else ["jab", "cross"], "knife": ["cross"], "fire": ["earthbreaker"],
 		"blocker": ["hammer"], "acrobat": ["hammer"], "charger": ["backhand"],
 	}
 	var probe: Sprite2D = g.spawn_thug(g.feet + Vector2(300, 0), 1, 40, false, "right", "standard")

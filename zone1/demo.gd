@@ -136,12 +136,23 @@ var level_kos := 0
 var level_falls := 0
 # Lives: lose them all and the fail screen offers CONTINUE (back to Zone 1 of
 # this level with full lives) or QUIT (back to the title).
+# ---- Balance switches -------------------------------------------------------
+# Recent feel changes can be turned off here one at a time. BALANCE_NOTES.md
+# lists every change since the first playtest build and how to undo it.
+const COMBO_HOLD_CHAINS := false   # true: holding attack plays the whole combo (old feel)
+const ENEMY_HIT_REACTIONS := true  # false: normal enemy hits only tint and push (old feel)
+const KICKS_KNOCK_DOWN := false    # true: thug kicks knock the hero down (was on briefly)
+const SOUL_RETURN := true          # false: no Soul Return, the hero is back on the spot at once
 const START_LIVES := 3
 var lives := START_LIVES
 # Continues: each one restarts the level at Zone 1 with full lives. When they
 # run out, the fail screen only offers the title: the run is over.
-const START_CONTINUES := 2
+const START_CONTINUES := 2        # -1: unlimited continues (old feel)
 var continues_left := START_CONTINUES
+
+
+func has_continue() -> bool:
+	return START_CONTINUES < 0 or continues_left > 0
 var game_over := false
 var game_over_t := 0.0
 var game_over_choice := 0     # 0 continue, 1 quit
@@ -243,6 +254,9 @@ func _ready() -> void:
 	soul = SoulReturnScript.new()
 	actor.add_child(soul)
 	soul.setup(self)
+	for combo in [silver, mags_sprite, comet_sprite, bowman_sprite, eva_sprite]:
+		if combo != null and "hold_chains" in combo:
+			combo.hold_chains = COMBO_HOLD_CHAINS
 	# One centered cell contains the fighter, cord and disc, all mirrored together.
 	var vscales: Dictionary = IdleAnimFx.CHARACTER_VISUAL_SCALES
 	var hero_scaler := Node2D.new()
@@ -1715,7 +1729,7 @@ func defeat(from_x: float = NAN) -> void:
 	hurt = 99.0
 	if last_life:
 		hp = 0
-	if not (is_instance_valid(soul) and soul.start(last_life, from_x)):
+	if not (SOUL_RETURN and is_instance_valid(soul) and soul.start(last_life, from_x)):
 		_end_soul_return()
 
 
@@ -1746,7 +1760,7 @@ func enter_game_over() -> void:
 	game_over = true
 	game_over_stage = "menu"
 	game_over_t = 0.0
-	game_over_choice = 0 if continues_left > 0 else 1
+	game_over_choice = 0 if has_continue() else 1
 	_game_over_prev_y = 0.0
 	_cancel_player_actions()
 	stop_summon_gates()
@@ -1757,11 +1771,11 @@ func enter_game_over() -> void:
 
 # CONTINUE: back to Zone 1 of this level with full lives; QUIT: the title.
 func resolve_game_over(choice: int) -> void:
-	if choice == 0 and continues_left <= 0:
+	if choice == 0 and not has_continue():
 		choice = 1                        # no continues left: the run is over
 	game_over = false
 	game_over_stage = "menu"
-	if choice == 0:
+	if choice == 0 and START_CONTINUES >= 0:
 		continues_left -= 1
 	if choice == 1:
 		get_tree().change_scene_to_file("res://menu/menu.tscn")
@@ -1787,11 +1801,11 @@ func step_game_over(delta: float, p1) -> void:
 		if confirm and game_over_t > 0.35:
 			continue_with(str(Characters.get_by_index(continue_pick)["id"]))
 		return
-	if absf(mv.y) > 0.5 and absf(_game_over_prev_y) <= 0.5 and continues_left > 0:
+	if absf(mv.y) > 0.5 and absf(_game_over_prev_y) <= 0.5 and has_continue():
 		game_over_choice = 1 - game_over_choice
 	_game_over_prev_y = mv.y
 	if confirm and game_over_t > 0.8:
-		if game_over_choice == 0 and continues_left > 0:
+		if game_over_choice == 0 and has_continue():
 			open_continue_pick()
 		else:
 			resolve_game_over(1)
@@ -1807,7 +1821,7 @@ func open_continue_pick() -> void:
 
 # Spend a continue and restart the level at Zone 1 as this fighter.
 func continue_with(id: String) -> void:
-	if continues_left <= 0:
+	if not has_continue():
 		resolve_game_over(1)
 		return
 	if id != character_id:
@@ -3883,9 +3897,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				return
 			# Hit reaction: light hits recoil, heavy ones knock the hero down.
 			# (Bosses play their own reactions through boss_hit_player.)
-			var react := "" if e.has_method("is_boss_body") else enemy_hit_reaction(e)
-			var reacted: bool = react != "" and is_instance_valid(hero_react) and hero_react.play_hit(react, e.position.x)
-			if reacted and bool(hero_react.TIMELINES[react]["down"]):
+			var react := "" if (e.has_method("is_boss_body") or not ENEMY_HIT_REACTIONS) else enemy_hit_reaction(e)
+			var knockdown: bool = react != "" and bool(hero_react.TIMELINES[react]["down"])
+			if knockdown and is_instance_valid(hero_react) and hero_react.play_hit(react, e.position.x):
 				var dur := 0.0
 				for tile in hero_react.TIMELINES[react]["tiles"]:
 					dur += float(tile[1])
@@ -3899,6 +3913,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				var bounds := wave_bounds()
 				feet.x = clampf(feet.x + push_dir * push_dist, bounds.x, bounds.y)
 				actor.position = feet.round()
+			# Light hits recoil from where the enemy's push left the hero.
+			if react != "" and is_instance_valid(hero_react):
+				hero_react.play_hit(react, e.position.x)
 			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
 			if hit_shake > 0.0:
 				camera_shake_time = maxf(camera_shake_time, hit_shake)
@@ -4207,8 +4224,11 @@ func enemy_hit_reaction(e) -> String:
 			return "cross"
 		"fire":
 			return "earthbreaker"
-		"blocker", "acrobat", "kick":
+		"blocker", "acrobat":
 			return "hammer"
+		"kick":
+			if KICKS_KNOCK_DOWN:
+				return "hammer"
 		"charger":
 			return "backhand"
 	if str(e.get("archetype_id")) == "heavy":
