@@ -13,6 +13,8 @@ const OVERLAY_ORIGIN := Vector2(0.0, 44.0)
 const OVERLAY_SIZE := Vector2(960.0, 496.0)
 const APEX_OFFSET := 0.60
 const CAPS := {"miniboss": 0.15, "boss": 0.05}
+# He appears, and reappears after the slashes, at least this far from the hero.
+const HERO_CLEAR := 170.0
 
 @export var burst_damage: int = 3
 @export var sound_enabled: bool = false
@@ -34,6 +36,7 @@ var combat_locked := false
 # Active cast tracking (unique enemy refs + caster metadata)
 var _facing: int = 1
 var _caster_origin := Vector2.ZERO
+var _caster_is_hero := true        # false: a co-op player cast it
 var _entry_world := Vector2.ZERO
 var _exit_world := Vector2.ZERO
 var _target_enemies: Array = []
@@ -119,6 +122,18 @@ func _collect_target_enemies(origin: Vector2 = Vector2.ZERO) -> Array:
 	return out
 
 
+# x kept on stage and at least HERO_CLEAR from the hero, in front if there is room.
+func _clear_of_hero(x: float, hero_x: float, facing: int, min_x: float, max_x: float) -> float:
+	x = clampf(x, min_x, max_x)
+	if absf(x - hero_x) >= HERO_CLEAR:
+		return x
+	for dir in [facing, -facing]:
+		var spot := hero_x + float(dir) * HERO_CLEAR
+		if spot >= min_x and spot <= max_x:
+			return spot
+	return min_x if hero_x - min_x > max_x - hero_x else max_x
+
+
 func _compute_anchors_and_marks(caster_pos: Vector2, facing: int, targets: Array) -> Dictionary:
 	var cam_left: float = _camera_origin().x
 	var sc_entry: float = _depth_scale(caster_pos.y)
@@ -126,8 +141,8 @@ func _compute_anchors_and_marks(caster_pos: Vector2, facing: int, targets: Array
 	var stage_min_x := maxf(bounds.x + 16.0, cam_left + 72.0)
 	var stage_max_x := minf(bounds.y - 16.0, cam_left + 888.0)
 
-	# Entrance foot anchor slightly in front of the player (matching Midnight Requiem V2 MP4)
-	var entry_x := clampf(caster_pos.x + float(facing) * 74.0 * sc_entry, stage_min_x, stage_max_x)
+	# Entrance foot anchor well in front of the player, so the two never overlap
+	var entry_x := _clear_of_hero(caster_pos.x + float(facing) * HERO_CLEAR, caster_pos.x, facing, stage_min_x, stage_max_x)
 	var entry_y := clampf(caster_pos.y + 2.0, 378.0, 512.0)
 	var entry_world := Vector2(entry_x, entry_y)
 
@@ -156,7 +171,9 @@ func _compute_anchors_and_marks(caster_pos: Vector2, facing: int, targets: Array
 
 	var exit_y := clampf(sum_y / float(maxi(1, valid_count)) if valid_count > 0 else entry_y, 378.0, 512.0)
 	var sc_exit: float = _depth_scale(exit_y)
-	var exit_x := clampf(extreme_x + float(facing) * 82.0 * sc_exit, stage_min_x, stage_max_x)
+	# The hero can still walk until combat locks, so stay clear of where they are now.
+	var hero_x: float = float(host.feet.x) if _caster_is_hero and host != null and "feet" in host else caster_pos.x
+	var exit_x := _clear_of_hero(extreme_x + float(facing) * 82.0 * sc_exit, hero_x, facing, stage_min_x, stage_max_x)
 	var exit_world := Vector2(exit_x, exit_y)
 
 	return {
@@ -241,6 +258,7 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0, play_soun
 
 	_facing = facing
 	_caster_origin = origin
+	_caster_is_hero = host != null and "feet" in host and origin.distance_to(host.feet) < 1.0
 	_target_enemies = targets
 	_impact_resolved = false
 	var layout := _compute_anchors_and_marks(origin, facing, targets)
@@ -365,17 +383,19 @@ func _on_requiem_finished() -> void:
 func _step_requiem(dt: float) -> void:
 	if requiem == null or not requiem.is_active():
 		return
-	# Update target chest marks & behind-enemy exit while enemies can still move (before 1.55s lock)
-	if not combat_locked:
+	# Update target chest marks & behind-enemy exit while enemies can still move, before the 1.55s lock
+	# only: once locked, his exit spot is settled, also after the lock lifts.
+	if requiem.clock < requiem.LOCK_AT:
 		var live_targets: Array = []
 		for e in _target_enemies:
 			if is_instance_valid(e) and host != null and host.enemies.has(e):
 				live_targets.append(e)
-		if not live_targets.is_empty():
-			var layout := _compute_anchors_and_marks(_caster_origin, _facing, live_targets)
-			_entry_world = layout.entry_world
-			_exit_world = layout.exit_world
-			requiem.update_anchors(layout.entry_local, layout.exit_local, layout.marks_local)
+		var layout := _compute_anchors_and_marks(_caster_origin, _facing, live_targets)
+		_exit_world = layout.exit_world
+		requiem.update_anchors(_world_to_overlay(_entry_world), layout.exit_local, layout.marks_local)
+	# He is drawn in screen space but stands on the street: follow the camera every
+	# frame, or walking (which scrolls the view) would drag him along.
+	requiem.place(_world_to_overlay(_entry_world), _world_to_overlay(_exit_world))
 	requiem.step(dt)
 
 

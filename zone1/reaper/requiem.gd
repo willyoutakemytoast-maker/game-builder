@@ -92,6 +92,15 @@ func update_anchors(feet: Vector2, behind: Vector2, targets: Array) -> void:
 	_recompute_tip()
 
 
+# Same spots on the street after the camera moved; allowed at any point of the cast.
+func place(feet: Vector2, behind: Vector2) -> void:
+	if clock < 0.0 or (feet == entry and behind == exit_point):
+		return
+	entry = feet
+	exit_point = behind
+	_recompute_tip()
+
+
 func is_active() -> bool:
 	return clock >= 0.0
 
