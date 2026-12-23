@@ -31,6 +31,8 @@ const LAUNCH_IMMUNE := 2.0
 
 static var _clips: Dictionary = {}
 
+const LOCK_LIMIT := 3.0
+var locked_for := 0.0
 var host: Node = null
 var rage := false
 var state := "idle"
@@ -390,6 +392,15 @@ func boss_step(dt: float, player: Vector2, bounds: Vector2) -> void:
 	if is_dead:
 		return
 	st += dt
+	# Safety net: no special holds a boss longer than LOCK_LIMIT in a row. If
+	# something ever leaves a hold stuck, drop it so the fight can't freeze.
+	if is_locked():
+		locked_for += dt
+		if locked_for > LOCK_LIMIT:
+			clear_all_locks()
+			locked_for = 0.0
+	else:
+		locked_for = 0.0
 	if is_locked():
 		_release_player()
 		_drop_target()

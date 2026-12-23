@@ -253,6 +253,15 @@ func _show_legion_panic() -> void:
 func is_locked() -> bool:
 	return is_frozen() or is_rift_held() or is_legion_grabbed() or is_shocked()
 
+# Safety net for bosses: drops every hold at once (freeze, rift, legion, shock).
+func clear_all_locks() -> void:
+	clear_all_freezes()
+	clear_all_rift_holds()
+	clear_all_legion_grabs()
+	if is_instance_valid(shock_fx):
+		shock_fx.queue_free()
+	shock_fx = null
+
 func _exit_tree() -> void:
 	if is_instance_valid(shock_fx):
 		shock_fx.cancel()

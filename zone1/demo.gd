@@ -4420,7 +4420,7 @@ func summon_foot(index: int) -> float:
 # get-up (or defeat) take over. Rosa's fire uses the green copies. Bosses and
 # mini-bosses take the damage without the burn (no boss launch rules).
 const BurnScript := preload("res://burn/burn.gd")
-const BURN_TIME := 2.0
+const BURN_TIME: float = BurnScript.DURATION   # 24 burn frames at BurnScript.FPS
 const BURN_GETUP_TIME := 0.64        # burn.gd GETUP_TIMES
 var burns: Array = []        # [{"enemy", "node", "rosa_fx"}]
 
@@ -4529,7 +4529,7 @@ func step_burns(dt: float) -> void:
 # slide runs while the body is airborne (frames 0-20) and stops on the landing
 # frame. Fast off the hit, easing into the landing. Walls stop it.
 const BURN_PUSH := 112.0              # 1.5 x the standard thug's 75 px body width
-const BURN_AIR_TIME := 20.0 / 12.0    # burn art lands on frame 20 at 12 fps
+const BURN_AIR_TIME: float = BurnScript.AIR_TIME   # burn art lands on frame 20
 
 
 # The burn art lands the body face up; it then gets up face up with the burn's

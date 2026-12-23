@@ -49,7 +49,7 @@ func _run() -> void:
 				e.advance_knockdown(DT)
 			demo.step_burns(DT)
 			t += DT
-		expect(t >= 2.0, "%s: the burn plays its full 2 s (%.2f)" % [kind, t])
+		expect(t >= demo.BURN_TIME, "%s: the burn plays in full (%.2f)" % [kind, t])
 		expect(not demo.is_burning(e) and e.self_modulate.a == 1.0, "%s: burn hands back and the sprite comes back" % kind)
 		expect(absf(t - (demo.BURN_TIME + demo.BURN_GETUP_TIME)) < 0.05, "%s: hands back after the face-up get-up (%.2f)" % [kind, t])
 		e.advance_knockdown(DT)
@@ -90,11 +90,11 @@ func _run() -> void:
 				demo.fire_strike(kk, 2, 1, false)
 			demo.fight(DT, false)
 			tt += DT
-			if absf(tt - 1.9) < DT * 0.5:
+			if absf(tt - (demo.BURN_TIME - 0.1)) < DT * 0.5:   # just before the burn ends
 				seen_at_landing = is_instance_valid(kk) and demo.is_burning(kk) and kk.modulate.a > 0.99 and absf((kk.position.x - kx0) - kfull) < 1.5
 			await process_frame
 		var tag := "killed while burning" if lethal_second else "killed by the first fire hit"
-		expect(seen_at_landing, tag + ": still there at 1.9 s, flung the full push, not faded")
+		expect(seen_at_landing, tag + ": still there as the burn ends, flung the full push, not faded")
 		expect(not is_instance_valid(kk) or not demo.corpses.has(kk), tag + ": fades out after landing (gone by %.2f s)" % tt)
 
 	# Other hits on a burning enemy (Lil Reaper's blackout cut, combo launches,
@@ -185,9 +185,9 @@ func _run() -> void:
 	g.set_meta("entered", true)
 	demo.fire_strike(g, 0, -1, true)
 	var gb: Node2D = g.get_meta("burn_node")
-	gb.age = 2.05
+	gb.age = demo.BURN_TIME + 0.05
 	expect(gb.getup_frame() == 0, "get-up starts on its lying frame after the landing")
-	gb.age = 2.0 + 0.63
+	gb.age = demo.BURN_TIME + 0.63
 	expect(gb.getup_frame() == 4, "get-up ends on the fight stance")
 	gb.age = 0.0
 	expect(gb.green and gb.scale.x < 0.0, "green burn, mirrored for a hit from the right")

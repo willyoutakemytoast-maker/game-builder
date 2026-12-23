@@ -51,6 +51,11 @@ static func getup_total(k) -> float:
  for x in getup_times(k):
   t+=x
  return t
+# Playback speed of the burn sheets (24 frames; the body lands on frame 20).
+# Was 12 fps (2.0 s with 1.67 s in the air); 18 fps keeps it snappy.
+const FPS:=18.0
+const DURATION:=24.0/FPS
+const AIR_TIME:=20.0/FPS
 var getup:=true
 var kind:=&"Standard"
 var green:=false
@@ -60,17 +65,17 @@ func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 func _process(delta):
  age+=delta
- if age>=20.0/12 and not touching:
+ if age>=AIR_TIME and not touching:
   touching=true
   landed.emit()
- if age>=2:
+ if age>=DURATION:
   set_process(false)
   completed.emit()
  queue_redraw()
 func getup_frame():
- if not getup or age<2.0:
+ if not getup or age<DURATION:
   return -1
- var t=age-2.0
+ var t=age-DURATION
  var times=getup_times(kind)
  for i in times.size():
   t-=times[i]
@@ -82,7 +87,7 @@ func _draw():
  if g>=0:
   draw_texture_rect_region(GETUP[kind],Rect2(-96,-206,192,224),Rect2(g*192,0,192,224))
   return
- var k=mini(23,floori(age*12))
+ var k=mini(23,floori(age*FPS))
  var layers=[GREEN_FIRE[kind],SETS[kind][1]] if green else SETS[kind]
  for layer in layers:
   draw_texture_rect_region(layer,Rect2(-96,-206,192,224),Rect2(k%6*192,floori(k/6)*224,192,224))
