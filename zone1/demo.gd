@@ -874,7 +874,7 @@ func refresh_support_hud() -> void:
 		support.portrait.texture = who.portrait.texture
 	support.hint.modulate = support_color(who)
 	var label_name := support_name(who)
-	support.hint.text = "%s   •   E / RT" % label_name if charged else "SUPPORT   •   EMPTY"
+	support.hint.text = ("%s   •   " % label_name) + load("res://controls.gd").hint("support", true) if charged else "SUPPORT   •   EMPTY"
 	var ready: bool = who != null and is_instance_valid(who) and who.has_method("can_activate") and who.can_activate()
 	support.hint.disabled = not ready or is_support_tossing()
 
@@ -1105,6 +1105,22 @@ func _input(event: InputEvent) -> void:
 	var p1 = player_inputs[0]
 	p1.handle_event(event)
 	_collect_p1_taps()
+
+
+func step_respawn_guard(delta: float) -> void:
+	if respawn_guard <= 0.0 and not _respawn_blinking:
+		return
+	respawn_guard = maxf(0.0, respawn_guard - delta)
+	# Classic respawn blink: the hero flickers while the shield is up, then
+	# goes back to fully visible (only touched while blinking, so other
+	# effects that fade the hero are left alone).
+	var a := 1.0
+	if respawn_guard > 0.0:
+		a = 0.25 if fmod(respawn_guard, 0.16) < 0.08 else 1.0
+	_respawn_blinking = respawn_guard > 0.0
+	for s in [hero, mags_sprite, comet_sprite, bowman_sprite, eva_sprite, kyubi_sprite]:
+		if is_instance_valid(s):
+			s.modulate.a = a
 
 
 func _collect_p1_taps() -> void:
@@ -1664,6 +1680,7 @@ func defeat() -> void:
 		enter_game_over()
 		return
 	start_life(1.25)
+	respawn_guard = RESPAWN_GUARD
 
 
 func enter_game_over() -> void:
@@ -1686,6 +1703,7 @@ func resolve_game_over(choice: int) -> void:
 		return
 	load_zone(1)
 	start_life(1.25)
+	respawn_guard = RESPAWN_GUARD
 
 
 func step_game_over(delta: float, p1) -> void:
@@ -3450,7 +3468,7 @@ func apply_support_friendly_fire(center: Vector2, dmg: int) -> void:
 	apply_raelin_friendly_fire(center, dmg)
 
 func apply_raelin_friendly_fire(center: Vector2, dmg: int) -> void:
-	if is_reaper_cinematic_protected():
+	if is_reaper_cinematic_protected() or respawn_guard > 0.0:
 		return
 	hp -= 0 if god_mode else maxi(1, dmg)
 	hurt = 0.88
@@ -3491,8 +3509,17 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	if attack or special_press or step.length() > 0.001:
 		player_engaged = true
 	hurt -= dt
+	# After a hit (or a throw/toss) the attack button has to be let go before it
+	# counts again, so a button held through a hit doesn't start a new combo.
+	if _attack_needs_release:
+		if attack:
+			attack = false
+		else:
+			_attack_needs_release = false
 	if hit_flinch > 0.0:
 		hit_flinch -= dt
+		if attack:
+			_attack_needs_release = true
 		attack = false
 		yo_taps = 0
 	if player_launch_time > 0.0:
@@ -3501,6 +3528,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		feet.x = clampf(feet.x + player_launch_dir * PLAYER_LAUNCH_SPEED * dt, bounds.x, bounds.y)
 		_apply_player_launch_visual()
 		step_toss_sweep()
+		if attack:
+			_attack_needs_release = true
 		attack = false
 		special_press = false
 		yo_taps = 0
@@ -3726,7 +3755,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			contact = false
 		if is_support_summon_protected():
 			contact = false
-		if contact and hurt <= 0.0:
+		if contact and hurt <= 0.0 and respawn_guard <= 0.0:
 			if is_comet() and is_comet_beast_active():
 				continue
 			if is_mags() and is_mags_bonk_rain_active() and mags_bonk_rain.rain.lift() > 8.0:
@@ -3771,6 +3800,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	refresh_bonk_rain_homing()
 	pin_null_rift_holds()
 	step_idle_anim(dt, attack, special_press)
+	step_respawn_guard(dt)   # last, so the blink wins over the hit tint
 
 func step_idle_anim(dt: float, attack: bool = false, special_press: bool = false) -> void:
 	if idle_anim == null:
@@ -4025,7 +4055,7 @@ func _step_boss_fleeing(dt: float) -> void:
 
 
 func boss_player_hittable() -> bool:
-	if hurt > 0.0 or boss_holding or player_launch_time > 0.0:
+	if hurt > 0.0 or respawn_guard > 0.0 or boss_holding or player_launch_time > 0.0:
 		return false
 	if is_instance_valid(hero_react) and hero_react.carried_or_flying():
 		return false
@@ -4042,6 +4072,11 @@ func boss_player_hittable() -> bool:
 # can't swing again for a short flinch.
 const HIT_FLINCH := 0.28
 var hit_flinch := 0.0
+var _attack_needs_release := false
+# Respawn shield: after losing a life the hero blinks and can't be hurt for a moment.
+const RESPAWN_GUARD := 2.5
+var respawn_guard := 0.0
+var _respawn_blinking := false
 func break_player_combo() -> void:
 	silver.cancel()
 	mags_sprite.cancel_combo()

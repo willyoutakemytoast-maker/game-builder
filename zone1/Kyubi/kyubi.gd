@@ -114,7 +114,7 @@ func cancel() -> void:
 
 func cancel_combo() -> void:
 	cancel()
-	attack_was_down = false
+	pass  # keep attack_was_down: a button still held after a cancel is not a new press
 
 func cancel_summon() -> void:
 	summon_elapsed = -1.0

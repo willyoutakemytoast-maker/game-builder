@@ -79,7 +79,7 @@ func punches() -> void:
 	# Start the throw as the thug approaches; it must be winding up at contact.
 	var tough := spawn(370, 2, true)
 	game.hero.flip_h = false
-	game.fight(DT, true)
+	game.yo_taps += 1; game.fight(DT, true)
 	# The 10% faster yo-yo reaches contact pose 6 on update 18 instead of 20.
 	for _i in 15:
 		game.fight(DT, false)
@@ -146,7 +146,7 @@ func flank_check() -> void:
 		var last_hp: int = game.hp
 		for i in 420:
 			game.hp = 6
-			game.fight(DT, true)
+			game.yo_taps += 1; game.fight(DT, true)
 			for e in foes:
 				var rel: float = (e.position.x - game.feet.x) * facing
 				if rel > 0.0:

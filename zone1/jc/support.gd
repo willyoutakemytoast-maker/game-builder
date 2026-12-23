@@ -93,19 +93,19 @@ func request_activation() -> void:
 func consume_charge() -> void:
 	charges = maxi(0, charges - 1)
 	stored = charges > 0
-	_sync_hud_text("J.C.   •   TOSS" if not stored else "J.C.   •   E / RT")
+	_sync_hud_text("J.C.   •   TOSS" if not stored else ("J.C.   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func grant_charge() -> void:
 	charges += 1
 	stored = true
-	_sync_hud_text("J.C.   •   E / RT")
+	_sync_hud_text(("J.C.   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func set_charges(count: int) -> void:
 	charges = maxi(0, count)
 	stored = charges > 0
-	_sync_hud_text("J.C.   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(("J.C.   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func clear_charges() -> void:
@@ -225,7 +225,7 @@ func _on_hit(target: Node2D, raw_damage: int, finisher: bool) -> void:
 
 
 func _on_finished() -> void:
-	_sync_hud_text("J.C.   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(("J.C.   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 	if host != null and host.has_method("refresh_support_hud"):
 		host.refresh_support_hud()
 
@@ -250,7 +250,7 @@ func advance(dt: float, pressed: bool) -> void:
 		if is_active():
 			host.support.hint.text = "J.C.   •   ORBITAL STRIKE!"
 		elif not tossing:
-			host.support.hint.text = "J.C.   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+			host.support.hint.text = ("J.C.   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 
 	var was_active := is_active()
 	if host != null and host.has_method("step_support_toss"):

@@ -200,19 +200,19 @@ func request_activation() -> void:
 func consume_charge() -> void:
 	charges = maxi(0, charges - 1)
 	stored = charges > 0
-	_sync_hud_text("LILREAPERJR   •   TOSS" if not stored else "LILREAPERJR   •   E / RT")
+	_sync_hud_text("LILREAPERJR   •   TOSS" if not stored else ("LILREAPERJR   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func grant_charge() -> void:
 	charges += 1
 	stored = true
-	_sync_hud_text("LILREAPERJR   •   E / RT")
+	_sync_hud_text(("LILREAPERJR   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func set_charges(count: int) -> void:
 	charges = maxi(0, count)
 	stored = charges > 0
-	_sync_hud_text("LILREAPERJR   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(("LILREAPERJR   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func clear_charges() -> void:
@@ -359,7 +359,7 @@ func _on_requiem_finished() -> void:
 	combat_locked = false
 	_target_enemies.clear()
 	if is_equipped():
-		_sync_hud_text("LILREAPERJR   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+		_sync_hud_text(("LILREAPERJR   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func _step_requiem(dt: float) -> void:
@@ -392,7 +392,7 @@ func advance(dt: float, pressed: bool) -> void:
 		host.support.portrait.visible = stored
 		host.support.hint.modulate = Color("c4d8ff")
 		if not is_active() and not tossing:
-			host.support.hint.text = "LILREAPERJR   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+			host.support.hint.text = ("LILREAPERJR   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 
 	var was_active := is_active()
 	if host != null and host.has_method("step_support_toss"):

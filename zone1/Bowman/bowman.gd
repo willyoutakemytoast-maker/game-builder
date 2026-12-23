@@ -85,7 +85,7 @@ func cancel_combo() -> void:
 	combo_next_start = 0
 	combo_remaining = 0.0
 	combo_queued = 0
-	combo_was_down = false
+	pass  # keep combo_was_down: a button still held after a cancel is not a new press
 	recovery_remaining = 0.0
 	if not is_summoning() and not is_casting_holy_light():
 		animation = &"idle"
@@ -137,7 +137,7 @@ func step_summon(dt: float) -> void:
 func step_combo(dt: float, down: bool, taps: int) -> void:
 	if is_summoning() or is_casting_holy_light():
 		combo_queued = 0
-		combo_was_down = false
+		combo_was_down = down   # remember the held button through the summon
 		return
 	if down and not combo_was_down:
 		taps = maxi(taps, 1)
@@ -153,7 +153,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 	if combo_frame < 0:
 		if combo_remaining <= 0.0:
 			combo_next_start = 0
-		if combo_queued == 0 and not down:
+		if combo_queued == 0:   # each hit needs its own press; holding never chains
 			return
 		combo_frame = combo_next_start
 		combo_queued = maxi(0, combo_queued - 1)
@@ -166,7 +166,7 @@ func step_combo(dt: float, down: bool, taps: int) -> void:
 		combo_frame += 1
 		if combo_frame == 4 or combo_frame == 7:
 			combo_next_start = combo_frame
-			if combo_queued == 0 and not down:
+			if combo_queued == 0:   # each hit needs its own press; holding never chains
 				combo_frame = -1
 				combo_remaining = LINK_WINDOW
 				animation = &"idle"

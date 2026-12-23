@@ -125,19 +125,19 @@ func request_activation() -> void:
 func consume_charge() -> void:
 	charges = maxi(0, charges - 1)
 	stored = charges > 0
-	_sync_hud_text(NAME + "   •   TOSS" if not stored else NAME + "   •   E / RT")
+	_sync_hud_text(NAME + "   •   TOSS" if not stored else NAME + ("   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func grant_charge() -> void:
 	charges += 1
 	stored = true
-	_sync_hud_text(NAME + "   •   E / RT")
+	_sync_hud_text(NAME + ("   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func set_charges(count: int) -> void:
 	charges = maxi(0, count)
 	stored = charges > 0
-	_sync_hud_text(NAME + "   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(NAME + ("   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func clear_charges() -> void:
@@ -267,7 +267,7 @@ func _on_finished() -> void:
 	for k in [skill, skill_b]:
 		if is_instance_valid(k):
 			k.visible = false
-	_sync_hud_text(NAME + "   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(NAME + ("   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 	if host != null and host.has_method("refresh_support_hud"):
 		host.refresh_support_hud()
 
@@ -299,7 +299,7 @@ func advance(dt: float, pressed: bool) -> void:
 		if is_active():
 			host.support.hint.text = NAME + "   •   TWIN DRAGON FIRE!"
 		elif not tossing:
-			host.support.hint.text = NAME + "   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+			host.support.hint.text = NAME + ("   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 
 	var was_active := is_active()
 	if host != null and host.has_method("step_support_toss"):

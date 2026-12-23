@@ -179,7 +179,7 @@ func check_combo_timing_and_buffering() -> void:
 		var elapsed := 0.0
 		var grounded := true
 		for _step in int(fps * 2):
-			game.fight(dt, true)
+			game.yo_taps += 1; game.fight(dt, true)
 			elapsed += dt
 			if game.mags_sprite.animation == &"combo":
 				if seen_combo_frames.is_empty() or seen_combo_frames[-1] != game.mags_sprite.frame:
@@ -249,7 +249,7 @@ func check_reach_behind_and_multi_enemy() -> void:
 				for e in pins:
 					e.position = pins[e]
 					e.next_attack = 99.0   # reach test: thugs don't hit back (that would break the combo)
-				game.fight(dt, true)
+				game.yo_taps += 1; game.fight(dt, true)
 				if not game.mags_sprite.is_attacking() and _i > 10:
 					break
 
@@ -290,17 +290,17 @@ func check_configurable_combat() -> void:
 	game.select_character("mags_noctis")
 	game.mags_sprite.combo_recovery = 0.25
 	for _i in 62:
-		game.fight(dt, true)
+		game.yo_taps += 1; game.fight(dt, true)
 		if not game.mags_sprite.is_attacking() and _i > 10:
 			break
 	expect(game.mags_sprite.is_in_recovery(), "enters configured recovery window after combo")
 	# Hold attack during first 0.15s of recovery -> must stay idle
 	for _i in 9:
-		game.fight(dt, true)
+		game.yo_taps += 1; game.fight(dt, true)
 	expect(not game.mags_sprite.is_attacking(), "cannot start new combo during recovery window")
 	# Advance past 0.25s -> new combo starts cleanly
 	for _i in 10:
-		game.fight(dt, true)
+		game.yo_taps += 1; game.fight(dt, true)
 	expect(game.mags_sprite.is_attacking(), "new combo starts after recovery completes")
 
 	# Restore defaults
@@ -353,7 +353,7 @@ func check_enter2credits_still_works() -> void:
 	game.hero.flip_h = false
 	game.refresh()
 	var foe: Sprite2D = game.spawn_thug(Vector2(300.0, 447.0), 1, 3, false, "right")
-	game.fight(dt, true)
+	game.yo_taps += 1; game.fight(dt, true)
 	for _i in 19:
 		game.fight(dt, false)
 	expect(foe.get_meta("life") == 2, "Enter2Credits yo-yo still works after switching back")

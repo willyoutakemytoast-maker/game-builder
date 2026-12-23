@@ -19,13 +19,13 @@ func cancel() -> void:
 	next_start = 0
 	remaining = 0.0
 	queued = 0
-	was_down = false
+	pass  # keep was_down: a button still held after a cancel is not a new press
 
 func frame_seconds() -> float:
 	return CLIP.get_frame_duration(&"combo", frame) / CLIP.get_animation_speed(&"combo") / COMBO_SPEED
 
 func advance(dt: float, down: bool, taps: int) -> void:
-	# Held input can continue at a boundary, but does not accumulate taps.
+	# A held button counts as one press; the next hit needs a new press.
 	if down and not was_down:
 		taps = maxi(taps, 1)
 	was_down = down
@@ -34,7 +34,7 @@ func advance(dt: float, down: bool, taps: int) -> void:
 	if frame < 0:
 		if remaining <= 0.0:
 			next_start = 0
-		if queued == 0 and not down:
+		if queued == 0:   # each hit needs its own press; holding never chains
 			return
 		frame = next_start
 		queued = maxi(0, queued - 1)
@@ -45,7 +45,7 @@ func advance(dt: float, down: bool, taps: int) -> void:
 		frame += 1
 		if frame in [8, 15, 24]:
 			next_start = frame % 24
-			if queued == 0 and not down:
+			if queued == 0:   # each hit needs its own press; holding never chains
 				frame = -1
 				remaining += LINK_WINDOW
 				return

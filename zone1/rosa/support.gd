@@ -65,7 +65,7 @@ func consume_charge() -> void:
 	charges = maxi(0, charges - 1)
 	stored = charges > 0
 	if stored:
-		hint.text = "SUPPORT   •   E / RT"
+		hint.text = ("SUPPORT   •   " + load("res://controls.gd").hint("support", true) + "")
 		return
 	portrait.hide()
 	hint.text = "ROSA   •   TOSS"
@@ -75,7 +75,7 @@ func grant_charge() -> void:
 	charges += 1
 	stored = true
 	portrait.show()
-	hint.text = "SUPPORT   •   E / RT"
+	hint.text = ("SUPPORT   •   " + load("res://controls.gd").hint("support", true) + "")
 
 # Replaced by a different support: drop unused charges and HUD, but let an
 # active summon and its flames finish (see advance_background).
@@ -90,7 +90,7 @@ func set_charges(count: int) -> void:
 	charges = maxi(0, count)
 	stored = charges > 0
 	portrait.visible = stored
-	hint.text = "SUPPORT   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+	hint.text = ("SUPPORT   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 
 func is_equipped() -> bool:
 	return host == null or not ("equipped_support" in host) or host.equipped_support == self
@@ -197,7 +197,7 @@ func advance(dt: float, pressed: bool):
 			rose.hide()
 			seal.hide()
 			cast = -1
-			hint.text = "SUPPORT   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+			hint.text = ("SUPPORT   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 	for e in host.enemies.duplicate():
 		if is_instance_valid(e):
 			tick(e, dt if cast < 0 else minf(dt, maxf(0, cast - IGNITION)))

@@ -123,7 +123,13 @@ func _run() -> void:
 		var hits: Array[Dictionary] = []
 		ev.whip_hit.connect(func(n: int) -> void: hits.append({"n": n, "frame": ev.frame}))
 		for step_i in range(int(ceil(1.6 * fps))):
-			ev.step_combo(dt, step_i < int(ceil(1.0 * fps)), 1 if step_i == 0 else 0)
+			# Three separate presses (each hit needs its own press now).
+			var press_at := [0, int(0.3 * fps), int(0.6 * fps)]
+			var held := false
+			for p in press_at:
+				if step_i >= p and step_i < p + maxi(1, int(0.06 * fps)):
+					held = true
+			ev.step_combo(dt, held, 1 if press_at.has(step_i) else 0)
 		_assert_cond(hits.size() == 3, "expected 3 hits at %.0f FPS, got %d" % [fps, hits.size()])
 		if hits.size() == 3:
 			_assert_cond(hits[0]["n"] == 1 and hits[0]["frame"] == 3, "hit 1 must fire on frame 3, got %s" % hits[0])

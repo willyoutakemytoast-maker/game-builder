@@ -63,8 +63,13 @@ func chain(side: int, fps: int, taps: bool) -> void:
 			key(attack, false)
 	key(attack, false)
 	print("side=", side, " fps=", fps, " taps=", taps, " poses=", poses.size(), " contacts=", contacts)
-	expect(poses == range(1, 25), "24 Silver poses in order")
-	expect(contacts == [[6,5], [13,4], [21,3]], "one real hit at each contact")
+	if taps:
+		expect(poses == range(1, 25), "three presses: 24 Silver poses in order")
+		expect(contacts == [[6,5], [13,4], [21,3]], "one real hit at each contact")
+	else:
+		# Holding the button is one press: only the first hit of the combo.
+		expect(poses == range(1, 9), "holding attack plays only the first hit (poses %s)" % [poses])
+		expect(contacts == [[6,5]], "holding attack lands one hit")
 	expect(grounded, "both facings pivot on the same feet")
 	expect(game.bonk_charges == 3 and silver_frame() == 0 and game.hero.frame == 0, "unlimited standard attack, then guard")
 
@@ -125,16 +130,16 @@ func sweep() -> void:
 		e.walk_speed = 0.0
 	var hits := [[], [], [], [], []]
 	var pushes := []
-	key(KEY_J, true)
 	for tick in 96:
 		var x: float = game.enemies[0].position.x
+		key(KEY_J, true)   # mash: each hit needs its own press
+		key(KEY_J, false)
 		game._process(DT)
 		for i in hits.size():
 			if game.enemies[i].get_meta("life") < 6 - hits[i].size():
 				hits[i].append(silver_frame())
 				if i == 0:
 					pushes.append(game.enemies[0].position.x - x)
-	key(KEY_J, false)
 	expect(hits == [[6,13,21], [13], [], [], []], "slash hits two, not behind or in another lane: %s" % [hits])
 	expect(pushes.size() == 3 and pushes[2] > pushes[1] and pushes[2] > pushes[0], "strongest push at impact")
 	print("sweep hits=", hits, " pushes=", pushes)
@@ -158,14 +163,14 @@ func repeat_chain() -> void:
 	game.reset_wave()
 	game.feet = Vector2(200, 384)
 	var all_poses: Array = []
-	key(KEY_J, true)
 	for _tick in 192:
+		key(KEY_J, true)   # mash: each hit needs its own press
+		key(KEY_J, false)
 		play(1)
 		if all_poses.is_empty() or all_poses.back() != silver_frame():
 			all_poses.append(silver_frame())
-	key(KEY_J, false)
-	# At 10% faster the held combo finishes two loops sooner and starts a third.
-	expect(all_poses.size() >= 48 and all_poses.slice(0, 48) == range(1,25) + range(1,25), "holding loops from slam to straight throw")
+	# Mashing loops the combo: slam to straight throw, again and again.
+	expect(all_poses.size() >= 48 and all_poses.slice(0, 48) == range(1,25) + range(1,25), "mashing loops from slam to straight throw")
 	for i in range(48, all_poses.size()):
 		expect(all_poses[i] == i - 48 + 1, "third loop restarts in order")
 
@@ -179,9 +184,11 @@ func combo_speed(fps: int) -> void:
 	var stage_at := {}
 	var poses := []
 	var contacts := []
-	key(KEY_J, true)
 	var started := false
 	for _tick in range(3 * fps):
+		# Mash J (each hit needs its own press now).
+		key(KEY_J, true)
+		key(KEY_J, false)
 		game._process(dt)
 		var pose := silver_frame()
 		if not started:

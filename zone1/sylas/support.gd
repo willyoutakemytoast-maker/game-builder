@@ -111,19 +111,19 @@ func request_activation() -> void:
 func consume_charge() -> void:
 	charges = maxi(0, charges - 1)
 	stored = charges > 0
-	_sync_hud_text("SYLAS   •   TOSS" if not stored else "SYLAS   •   E / RT")
+	_sync_hud_text("SYLAS   •   TOSS" if not stored else ("SYLAS   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func grant_charge() -> void:
 	charges += 1
 	stored = true
-	_sync_hud_text("SYLAS   •   E / RT")
+	_sync_hud_text(("SYLAS   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func set_charges(count: int) -> void:
 	charges = maxi(0, count)
 	stored = charges > 0
-	_sync_hud_text("SYLAS   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(("SYLAS   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func clear_charges() -> void:
@@ -242,7 +242,7 @@ func _step_skill(dt: float) -> void:
 		fx.step(dt)
 	if _clock >= CAST_DURATION or (_charm_triggered and float(charm.remaining) <= 0.0 and _clock >= 3.15):
 		cancel()
-		_sync_hud_text("SYLAS   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+		_sync_hud_text(("SYLAS   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 		if host != null and host.has_method("refresh_support_hud"):
 			host.refresh_support_hud()
 
@@ -265,7 +265,7 @@ func advance(dt: float, pressed: bool) -> void:
 			else:
 				host.support.hint.text = "SYLAS   •   THE OUTCAST!"
 		elif not tossing:
-			host.support.hint.text = "SYLAS   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+			host.support.hint.text = ("SYLAS   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 
 	var was_active := is_active()
 	if host != null and host.has_method("step_support_toss"):

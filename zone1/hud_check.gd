@@ -113,6 +113,7 @@ func tuning_check() -> void:
 	for key in [KEY_RIGHT, KEY_DOWN, KEY_RIGHT, KEY_DOWN, KEY_RIGHT, KEY_F2]:
 		tap(key)
 	expect(not hud.tuning, "F2 resumes the game")
+	game.respawn_guard = 0.0   # this test is about punch damage, not the respawn shield
 	for _i in 24:
 		game.fight(DT, false)
 	expect(hud.health == 4, "tuned enemy punch deals two")

@@ -32,7 +32,7 @@ func fight_until_clear(demo) -> int:
 	var frames := 0
 	while demo.enemies.size() > 0 and frames < 8000:
 		aim(demo)
-		demo.fight(1.0/60.0, true)
+		demo.yo_taps += 1; demo.fight(1.0/60.0, true)
 		demo.refresh()
 		frames += 1
 	return frames
@@ -41,7 +41,7 @@ func check() -> void:
 	var demo = load("res://demo.tscn").instantiate()
 	root.add_child(demo)
 	assert(demo.hero.hframes * demo.hero.vframes == 12)
-	demo.fight(1.0 / 60.0, true)
+	demo.yo_taps += 1; demo.fight(1.0 / 60.0, true)
 	for _i in 19:
 		demo.fight(1.0 / 60.0, false)
 	assert(demo.hero.frame == 5 and demo.hero.hframes * demo.hero.vframes == 24)

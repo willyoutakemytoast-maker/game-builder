@@ -103,10 +103,11 @@ func _draw_health() -> void:
 	slash(-37, 0, 60, 42, Color("392254"))
 	var info: Dictionary = game.get_character_info()
 	draw_texture_rect_region(info["portrait_texture"], Rect2(3, 2, 40, 40), info["portrait_region"])
-	# Lives left, on the corner of the portrait.
-	var lives_text := "x%d" % int(game.lives)
+	# Spare lives on the corner of the portrait: x0 means this is your last life.
+	var spare := maxi(0, int(game.lives) - 1)
+	var lives_text := "x%d" % spare
 	draw_string_outline(title, Vector2(26, 42), lives_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, INK)
-	draw_string(title, Vector2(26, 42), lives_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CORAL if int(game.lives) <= 1 else GOLD)
+	draw_string(title, Vector2(26, 42), lives_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CORAL if spare == 0 else GOLD)
 	heading(64, info["hud_name"], GOLD)
 	var color := CORAL if health <= 2 else MINT
 	label(239, 18, "HP  %d/%d" % [health, game.MAX_HP], color)

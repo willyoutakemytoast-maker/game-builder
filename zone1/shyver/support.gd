@@ -10,6 +10,7 @@ const ICON_TEX := preload("res://shyver/icon32.png")
 const SHYVER_SCALE := 0.50
 const GEYSER_SCALE := 0.55
 
+var over_player: Node2D = null   # hat + jelly, drawn in front of the player
 var host
 var pickup := Sprite2D.new()
 var portrait := Sprite2D.new()
@@ -54,6 +55,16 @@ func _ready() -> void:
 		add_child(fx)
 	# Must be called AFTER add_child() because NOTIFICATION_READY re-enables _process.
 	fx.set_process(false)
+	# The hat and jelly land on the player, so they draw on their own layer
+	# in front of the player instead of sorting with Shyver behind them.
+	over_player = Node2D.new()
+	over_player.name = "ShyverOverPlayer"
+	over_player.z_index = 1
+	over_player.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fx.get_parent().add_child(over_player)
+	for piece in [fx.hat, fx.gel]:
+		fx.remove_child(piece)
+		over_player.add_child(piece)
 	fx.actor.scale = Vector2(SHYVER_SCALE, SHYVER_SCALE)
 	fx.pool.scale = Vector2(GEYSER_SCALE, GEYSER_SCALE)
 	reset()
@@ -85,19 +96,19 @@ func request_activation() -> void:
 func consume_charge() -> void:
 	charges = maxi(0, charges - 1)
 	stored = charges > 0
-	_sync_hud_text("SHYVER   •   TOSS" if not stored else "SHYVER   •   E / RT")
+	_sync_hud_text("SHYVER   •   TOSS" if not stored else ("SHYVER   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func grant_charge() -> void:
 	charges += 1
 	stored = true
-	_sync_hud_text("SHYVER   •   E / RT")
+	_sync_hud_text(("SHYVER   •   " + load("res://controls.gd").hint("support", true) + ""))
 
 
 func set_charges(count: int) -> void:
 	charges = maxi(0, count)
 	stored = charges > 0
-	_sync_hud_text("SHYVER   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+	_sync_hud_text(("SHYVER   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func clear_charges() -> void:
@@ -215,7 +226,7 @@ func _on_v3_finished() -> void:
 	_recorded_gap = 0.0
 	_recharge_frac = 0.0
 	if is_equipped():
-		_sync_hud_text("SHYVER   •   E / RT" if stored else "SUPPORT   •   EMPTY")
+		_sync_hud_text(("SHYVER   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")
 
 
 func _step_v3(dt: float) -> void:
@@ -223,6 +234,8 @@ func _step_v3(dt: float) -> void:
 		return
 	fx.head_offset = _head_offset_for_character()
 	fx._process(dt)
+	if is_instance_valid(over_player):
+		over_player.global_transform = fx.global_transform
 	if is_active():
 		fx.actor.scale = Vector2(SHYVER_SCALE, SHYVER_SCALE)
 		fx.pool.scale = Vector2(GEYSER_SCALE, GEYSER_SCALE)
@@ -260,7 +273,7 @@ func advance(dt: float, pressed: bool) -> void:
 		host.support.portrait.visible = stored
 		host.support.hint.modulate = Color("8ce8ff")
 		if not is_active() and not tossing:
-			host.support.hint.text = "SHYVER   •   E / RT" if stored else "SUPPORT   •   EMPTY"
+			host.support.hint.text = ("SHYVER   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY"
 
 	var was_active := is_active()
 	if host != null and host.has_method("step_support_toss"):
