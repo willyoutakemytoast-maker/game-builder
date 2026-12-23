@@ -11,6 +11,12 @@ var time := -1.0
 var only_lane := -1   # host: -1 draws both dragons; 0 Nodoka (top), 1 Sayoko (bottom)
 var hits_enabled := true
 var already := {}
+var can_hit := Callable()   # host: extra test for an enemy the fire touches
+# The sisters stay put while the view scrolls, so the fire runs past the screen
+# edge: 844 px of the sheet, then its steady part mirrored back and forth.
+const SCREEN := 844.0
+const REPEAT := 600.0
+const REACH := SCREEN + REPEAT * 2.0
 func _ready():
  texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 func cast():
@@ -19,6 +25,9 @@ func cast():
  queue_redraw()
 func extent():
  return clampf((time-1.25)/0.48,0,1)*clampf((3.46-time)/0.23,0,1)
+# Fire length from x 116: crosses the screen in 0.48 s, then keeps going to REACH.
+func fire_length() -> float:
+ return clampf((time-1.25)/0.48*SCREEN,0,REACH)*clampf((3.46-time)/0.23,0,1)
 func _process(dt):
  if time<0: return
  time+=dt
@@ -30,7 +39,7 @@ func _process(dt):
    if not enemy is Node2D or already.has(enemy.get_instance_id()) or not enemy.is_visible_in_tree(): continue
    var pos=to_local(enemy.global_position)
    for p in 2:
-    if abs(pos.y-lanes[p])<=tolerance and pos.x>=0 and pos.x<=116+844*extent():
+    if abs(pos.y-lanes[p])<=tolerance and pos.x>=0 and pos.x<=116+fire_length() and (not can_hit.is_valid() or can_hit.call(enemy)):
      already[enemy.get_instance_id()]=true
      struck.emit(enemy,&"top" if p==0 else &"bottom")
      break
@@ -58,4 +67,16 @@ func _draw():
    var k=(f-30)%16
    var x=116 if j==2 else 122
    var height=84-p*4 if j==2 else 77-p*3
-   draw_texture_rect_region(FX[p],Rect2(x,y-height-52,(960-x)*extent(),104),Rect2(k%4*864,(k>>2)*104,864,104))
+   var cell=Vector2(k%4*864,(k>>2)*104)
+   var top=y-height-52
+   var end=116+fire_length()
+   # First stretch, clipped at the tip of the fire.
+   var w=minf(960-x,end-x)
+   if w>0: draw_texture_rect_region(FX[p],Rect2(x,top,w,104),Rect2(cell,Vector2(864*w/(960-x),104)))
+   # Then the last 600 px of the cell, mirrored first so the seams match.
+   for r in 2:
+    var from=960+REPEAT*r
+    var part=clampf(end-from,0,REPEAT)
+    if part<=0: break
+    if r==0: draw_texture_rect_region(FX[p],Rect2(from,top,-part,104),Rect2(cell+Vector2(864-part,0),Vector2(part,104)))
+    else: draw_texture_rect_region(FX[p],Rect2(from,top,part,104),Rect2(cell+Vector2(864-REPEAT,0),Vector2(part,104)))

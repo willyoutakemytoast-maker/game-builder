@@ -35,6 +35,10 @@ All in `demo.gd` unless noted.
 
 | Commit | Change | Why | Watch for | Undo |
 | --- | --- | --- | --- | --- |
+| (this) | Nodoka & Sayoko hold their spot on the street during the cast (they followed the camera) | They slid along when the player walked | Walking right brings new enemies into the fire | revert this change in `nodoka/support.gd` |
+| (this) | Lil Reaper appears and reappears at least 170 px from the hero (was about 57) and stays put on the street | He overlapped the hero and slid along when the camera scrolled | He lands on top of enemies more often | `HERO_CLEAR` in `lilreaper/support.gd` |
+| (this) | Mags' BONK Rain: always 8 rocks (4 aimed at the nearest enemies, 4 random), 2 damage each, up to 4 per enemy; rocks 43 -> 60 px, hit radius 52 -> 64 | It did 1 damage per enemy while the other specials do 2 to 4 | Too strong against one or two enemies; a 5th enemy on screen only gets hit by luck | `BONK_RAIN_*` in `demo.gd`, `RADIUS` in `BonkRain/rain.gd`, `ROCK_SCALE` / `ROCK_SIZE` in `BonkRain/bonk_rain_fx.gd` |
+| (this) | Credits' BONK blast fans out into the lanes above and below (art only; reach and damage unchanged) | The blast already hit those lanes but looked like one lane | Blast hides too much of the fight | `BONK_FAN_SCALE = {}` |
 | (this) | Breaker 24 -> 36 HP | Two specials and a support ended him before his moves showed | Zone 2 boss drags, or feels like a wall | `BASE_LIFE = 24` |
 | (this) | Thug kicks are a light recoil again, not a knockdown | Knockdowns were coming too often | Kicks feel weak | `KICKS_KNOCK_DOWN = true` |
 | cdb8328 | Raelin's stomp / Ember's bombs knock the hero down | They slid the hero with no reaction pose | Friendly fire feels harsh | revert cdb8328 |

@@ -34,12 +34,20 @@ func run() -> void:
 	expect(near.get_meta("life") == 6, "no damage in BONK wind-up")
 	game.fight(DT, false)
 	expect(near.get_meta("life") == 4 and game.hero.frame == 5, "BONK hits on blast pose six")
+	var fan: Array[Sprite2D] = game.bonk_fan
+	expect(fan.size() == 2 and fan[0].is_visible_in_tree() and fan[1].is_visible_in_tree(), "the blast fans out with two side beams")
+	# Each beam's tip should reach about one lane (63 px) above and below the main blast.
+	var mouth_y: float = fan[0].global_position.y
+	var up: float = mouth_y - (fan[0].global_transform * Vector2(195.0, 0.0)).y
+	var down: float = (fan[1].global_transform * Vector2(195.0, 0.0)).y - mouth_y
+	expect(up > 50.0 and up < 85.0 and down > 50.0 and down < 85.0, "side beams reach the next lane each way (%.0f up, %.0f down)" % [up, down])
 	var saw_blast := false
 	for _i in 19:
 		game.fight(DT, false, false)
 		if game.hero.frame >= 6:
 			saw_blast = true
 	expect(saw_blast, "plays through BONK blast frames")
+	expect(not fan[0].visible and not fan[1].visible, "side beams are gone after the blast")
 	expect(near.get_meta("life") == 4, "bonk deals 2 to near tough")
 	expect(near2.get_meta("life") == 1, "bonk deals 2 to other lane nearby")
 	expect(far.get_meta("life") == 6, "far thug is out of bonk range")

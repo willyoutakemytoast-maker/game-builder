@@ -86,6 +86,37 @@ func _run() -> void:
 	g.wave_active = false
 	_clear()
 
+	# Continuing as any fighter shows that fighter, and only that one.
+	var fighters := {
+		"enter2credits": g.hero, "mags_noctis": g.mags_sprite, "comet_eclipse": g.comet_sprite,
+		"bowman": g.bowman_sprite, "e_va": g.eva_sprite, "dark_kyubi": g.kyubi_sprite,
+	}
+	for from_id in fighters:
+		for to_id in fighters:
+			g.select_character(from_id)
+			g.respawn_guard = 0.0
+			g.continues_left = 1
+			g.lives = 1
+			g.defeat(400.0)
+			g.finish_soul_return()   # skip to the fail screen; the body stays down
+			g.continue_with(to_id)
+			for id in fighters:
+				expect(fighters[id].is_visible_in_tree() == (id == to_id), "%s continues as %s: %s is %s" % [from_id, to_id, id, "shown" if id == to_id else "hidden"])
+			g.wave_active = false
+			_clear()
+
+	# Switching fighter in the middle of a Revive ends it cleanly.
+	g.select_character("comet_eclipse")
+	g.respawn_guard = 0.0
+	g.lives = 3
+	g.defeat(400.0)
+	g.select_character("bowman")
+	expect(not g.soul_returning() and not g.game_over, "switching fighter ends the Revive")
+	expect(g.bowman_sprite.is_visible_in_tree() and not g.comet_sprite.visible, "the new fighter is shown after the switch")
+	expect(g.hurt <= 0.0 and g.respawn_guard > 0.0, "the respawn shield is up after the switch")
+	g.select_character("comet_eclipse")
+	_clear()
+
 	# Hit reactions from normal enemies.
 	g.respawn_guard = 0.0
 	var kinds := {
