@@ -6,9 +6,9 @@ extends Node
 const RainScript := preload("res://BonkRain/rain.gd")
 const SIGIL_TEX := preload("res://BonkRain/Sigil.png")
 const BONK_TEX := preload("res://BonkRain/BONK.png")
-# Smaller BONK asteroids: BONK.png (86x86) scaled to 50% with nearest-neighbor (43x43).
-const ROCK_SCALE := 0.5
-const ROCK_SIZE := Vector2(43.0, 43.0)
+# BONK asteroids: BONK.png (86x86) scaled to about 70% with nearest-neighbor (60x60).
+const ROCK_SCALE := 0.7
+const ROCK_SIZE := Vector2(60.0, 60.0)
 
 signal rock_impact(point: Vector2, radius: float, rock_index: int, facing: int)
 
@@ -25,7 +25,7 @@ var _sky_fx: Node2D = null
 var _saved_flip_h := false
 var _was_active := false
 var _cast_rock_index := 0
-# Homing: asteroid i is assigned to one enemy; marks[i] follows it until impact.
+# Homing: asteroid i follows assigned[i] until impact; null means a fixed random spot.
 var assigned: Array = []
 var landed: Array[bool] = []
 
@@ -80,7 +80,7 @@ class _GroundMarksDraw extends Node2D:
 			if t > 0.37 + ctrl.rain.gap * float(i) and t < ctrl.rain.impact_time(i):
 				var p: Vector2 = ctrl.rain.marks[i]
 				var sc: float = ctrl.get_depth_scale(p.y)
-				var rad := Vector2(28.0, 6.0) * sc
+				var rad := Vector2(38.0, 8.0) * sc
 				var pts := PackedVector2Array()
 				var segs := 40
 				for j in segs + 1:
@@ -209,7 +209,7 @@ func cast(targets: Array[Vector2], direction: int) -> bool:
 	_sync_visuals()
 	return true
 
-# Bind asteroid i to enemies[i] (same order as the cast marks).
+# Bind asteroid i to enemies[i] (same order as the cast marks; null = no homing).
 func assign_enemies(enemies_for_rocks: Array) -> void:
 	assigned = enemies_for_rocks.duplicate()
 	landed.clear()

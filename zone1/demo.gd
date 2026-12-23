@@ -9,7 +9,13 @@ var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
 const BonkRainFx := preload("res://BonkRain/bonk_rain_fx.gd")
-const BONK_RAIN_DAMAGE := 1
+# Every BONK Rain drops 8 rocks: 4 homing on the nearest enemies (sharing when
+# there are fewer) and 4 on random spots of the street. A lone rock matches
+# Credits' BONK; stacked hits top out at Bowman's and E-Va's 4 per cast.
+const BONK_RAIN_DAMAGE := 2
+const BONK_RAIN_MAX_PER_ENEMY := 4
+const BONK_RAIN_LOCKED := 4
+const BONK_RAIN_RANDOM := 4
 const BOSS_BONK_CAPS := {"miniboss": 0.15, "boss": 0.05}
 var mags_sprite := preload("res://Mags/mags.gd").new()
 var mags_bonk_rain = BonkRainFx.new()
@@ -17,8 +23,6 @@ var coop_bonk_rains: Dictionary = {}
 var _bonk_rain_cast_counter := 0
 var _bonk_rain_cast_id := ""
 var _bonk_rain_cast_damage: Dictionary = {}
-# cast_id -> {enemy instance id: true}; each enemy is hit once per rain.
-var _bonk_rain_cast_hit: Dictionary = {}
 var comet_sprite := preload("res://Comet/comet.gd").new()
 const CometBeastFx := preload("res://Comet/beast_fx.gd")
 var comet_beast = CometBeastFx.new()
@@ -325,6 +329,7 @@ func _ready() -> void:
 	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
 	_put_summons_on_street()
 	support_rng.randomize()
+	bonk_rain_rng.randomize()
 	refresh()
 
 func is_mags() -> bool:
@@ -368,6 +373,12 @@ func configure_multiplayer_inputs(player_count: int = 2) -> Array:
 func select_character(next_id: String) -> bool:
 	if not Characters.is_registered(next_id):
 		return false
+	# End a Soul Return first: it hides the hero and puts the old visibility back
+	# when it stops, which would hide the new fighter and show the old one.
+	if soul_returning():
+		if not game_over:
+			finish_soul_return()
+		soul.stop()
 	if is_instance_valid(hero_react):
 		hero_react.cancel()
 	cancel_support_toss()
@@ -1577,6 +1588,40 @@ func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
 	hero.vframes = rows
 	hero.frame = 0
 	hero.position = Vector2(-170 if hero.flip_h else 170, -93) if sheet == BONK_SHEET else Vector2(0, -52)
+	if sheet != BONK_SHEET:
+		for beam in bonk_fan:
+			beam.hide()
+
+# BONK fans out: a side beam above and below the main blast points into the next
+# lane each way, so the art covers the lanes the burst already hits. The beam is
+# the letterless blast from cell 4 of the BONK sheet, hinged at the mouth.
+const BONK_FAN_REGION := Rect2(640, 278, 195, 118)
+const BONK_FAN_MOUTH := Vector2(-128, 16)       # in the hero's centered 512 x 208 cell
+const BONK_FAN_ANGLE := 16.0                    # degrees
+const BONK_FAN_SCALE := {3: 0.6, 4: 1.0, 5: 1.4, 6: 1.5, 7: 1.5, 8: 1.4, 9: 0.9}   # by blast pose
+var bonk_fan: Array[Sprite2D] = []
+
+func update_bonk_fan() -> void:
+	if bonk_fan.is_empty():
+		for i in 2:
+			var beam := Sprite2D.new()
+			beam.texture = BONK_SHEET
+			beam.region_enabled = true
+			beam.region_rect = BONK_FAN_REGION
+			beam.centered = false
+			beam.offset = Vector2(0, -58)
+			beam.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			beam.show_behind_parent = true
+			hero.add_child(beam)
+			bonk_fan.append(beam)
+	var size: float = BONK_FAN_SCALE.get(hero.frame, 0.0)
+	var side := -1.0 if hero.flip_h else 1.0
+	for i in 2:
+		var beam := bonk_fan[i]
+		beam.visible = size > 0.0
+		beam.position = BONK_FAN_MOUTH * Vector2(side, 1.0)
+		beam.rotation = deg_to_rad(BONK_FAN_ANGLE) * side * (-1.0 if i == 0 else 1.0)
+		beam.scale = Vector2(maxf(size, 0.01) * side, maxf(size, 0.01))
 
 func guard_pose() -> void:
 	use_sheet(THROW_SHEET, 3, 4)
@@ -1589,6 +1634,7 @@ func update_bonk_pose() -> void:
 	hero.position = Vector2(-170 if hero.flip_h else 170, -93)
 	var t := 1.0 - special_wind / SPECIAL_WIND
 	hero.frame = clampi(floori(t * 12.0), 0, 11)
+	update_bonk_fan()
 
 
 func update_pose() -> void:
@@ -1892,7 +1938,6 @@ func start_life(recovery: float) -> void:
 	hero.modulate = Color.WHITE
 	mags_bonk_rain.cancel(true, MAX_BONKS)
 	_bonk_rain_cast_damage.clear()
-	_bonk_rain_cast_hit.clear()
 	comet_beast.cancel(true, MAX_BONKS)
 	_comet_beast_boss_damage.clear()
 	bowman_holy_light.cancel(true, MAX_BONKS)
@@ -2626,32 +2671,60 @@ func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 		out.append(e.position)
 	return out
 
-# BONK Rain with nothing on screen: three rocks crash down in front of the hero.
+# BONK Rain with nothing on screen: the locked rocks crash down in front of the hero.
 func bonk_rain_empty_marks() -> Array[Vector2]:
 	var f := float(player_facing())
 	var out: Array[Vector2] = []
-	for d in [90.0, 160.0, 230.0]:
-		out.append(Vector2(feet.x + f * d, feet.y))
+	for i in BONK_RAIN_LOCKED:
+		out.append(Vector2(feet.x + f * (90.0 + 70.0 * i), feet.y))
 	return out
+
+var bonk_rain_rng := RandomNumberGenerator.new()   # checks set the seed
+
+# Random spots on the visible street, one per vertical strip so they spread out.
+func bonk_rain_random_marks() -> Array[Vector2]:
+	var view := bonk_rain_screen_rect()
+	var left := maxf(view.position.x + 40.0, STREET_MIN_X)
+	var strip := (minf(view.end.x - 40.0, street_max_x()) - left) / float(BONK_RAIN_RANDOM)
+	var out: Array[Vector2] = []
+	for i in BONK_RAIN_RANDOM:
+		var at := Vector2(left + strip * (i + bonk_rain_rng.randf()), bonk_rain_rng.randf_range(STREET_TOP_Y, STREET_BOTTOM_Y))
+		out.insert(bonk_rain_rng.randi_range(0, out.size()), at)
+	return out
+
+# All 8 rocks of one cast, locked and random taking turns. foes[i] is the enemy
+# rock i homes on, or null when it falls on a fixed spot.
+func bonk_rain_plan(origin: Vector2) -> Dictionary:
+	var targets := get_bonk_rain_target_enemies(origin)
+	var empty := bonk_rain_empty_marks()
+	var spots := bonk_rain_random_marks()
+	var marks: Array[Vector2] = []
+	var foes: Array = []
+	for i in maxi(BONK_RAIN_LOCKED, BONK_RAIN_RANDOM):
+		if i < BONK_RAIN_LOCKED:
+			var e: Sprite2D = null if targets.is_empty() else targets[i % targets.size()]
+			marks.append(empty[i] if e == null else e.position)
+			foes.append(e)
+		if i < BONK_RAIN_RANDOM:
+			marks.append(spots[i])
+			foes.append(null)
+	return {"marks": marks, "foes": foes}
 
 
 func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override: int = 0) -> bool:
 	if not is_mags() or bonk_charges <= 0 or is_mags_bonk_rain_active() or is_support_tossing():
 		return false
-	var targets: Array[Vector2] = get_bonk_rain_targets(feet)
-	if targets.is_empty():      # nothing on screen: the rocks still fall, in front of the hero
-		targets = bonk_rain_empty_marks()
+	var plan := bonk_rain_plan(feet)
 	mags_sprite.cancel_combo()
 	mags_bonk_rain.set_charges(bonk_charges)
 	var facing := facing_override if facing_override != 0 else player_facing()
-	if not mags_bonk_rain.cast(targets, facing):
+	if not mags_bonk_rain.cast(plan["marks"], facing):
 		return false
 	bonk_charges = mags_bonk_rain.get_charges()
 	_bonk_rain_cast_counter += 1
 	_bonk_rain_cast_id = "p1_bonk_rain_%d" % _bonk_rain_cast_counter
 	_bonk_rain_cast_damage[_bonk_rain_cast_id] = {}
-	_bonk_rain_cast_hit[_bonk_rain_cast_id] = {}
-	mags_bonk_rain.assign_enemies(get_bonk_rain_target_enemies(feet))
+	mags_bonk_rain.assign_enemies(plan["foes"])
 	return true
 
 func create_coop_bonk_rain(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
@@ -2675,17 +2748,14 @@ func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_overri
 	var ctrl = coop_bonk_rains[slot]
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
-	var targets: Array[Vector2] = get_bonk_rain_targets(origin)
-	if targets.is_empty():      # nothing on screen: the rocks still fall, in front of the hero
-		targets = bonk_rain_empty_marks()
-	if not ctrl.cast(targets, facing):
+	var plan := bonk_rain_plan(origin)
+	if not ctrl.cast(plan["marks"], facing):
 		return false
 	_bonk_rain_cast_counter += 1
 	var cid := "coop_%d_bonk_rain_%d" % [slot, _bonk_rain_cast_counter]
 	ctrl.set_meta("cast_id", cid)
 	_bonk_rain_cast_damage[cid] = {}
-	_bonk_rain_cast_hit[cid] = {}
-	ctrl.assign_enemies(get_bonk_rain_target_enemies(origin))
+	ctrl.assign_enemies(plan["foes"])
 	return true
 
 func _on_mags_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int) -> void:
@@ -2700,26 +2770,21 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 	if not _bonk_rain_cast_damage.has(cast_id):
 		_bonk_rain_cast_damage[cast_id] = {}
 	var cast_dmg: Dictionary = _bonk_rain_cast_damage[cast_id]
-	if not _bonk_rain_cast_hit.has(cast_id):
-		_bonk_rain_cast_hit[cast_id] = {}
-	var cast_hit: Dictionary = _bonk_rain_cast_hit[cast_id]
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not enemies.has(e):
 			continue
 		if e.position.distance_to(point) > radius:
 			continue
-		if cast_hit.has(e.get_instance_id()):
-			continue
 		var rank: String = str(e.get_meta("rank", "normal"))
-		var dmg := BONK_RAIN_DAMAGE
+		var cap := BONK_RAIN_MAX_PER_ENEMY
 		if BOSS_BONK_CAPS.has(rank):
 			var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
-			var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
-			var used := int(cast_dmg.get(e.get_instance_id(), 0))
-			dmg = mini(dmg, maxi(0, cap - used))
-			if dmg <= 0:
-				continue
-			cast_dmg[e.get_instance_id()] = used + dmg
+			cap = mini(cap, maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank]))))
+		var eid: int = e.get_instance_id()
+		var used := int(cast_dmg.get(eid, 0))
+		var dmg := mini(BONK_RAIN_DAMAGE, cap - used)
+		if dmg <= 0:
+			continue
 		var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
 		var can_kd := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.knockdownable)
 		var mode := "knockdown" if can_kd else "lean"
@@ -2734,7 +2799,7 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 			"allow_grounded": true,
 			"breaks_armor": true,
 		}):
-			cast_hit[e.get_instance_id()] = true
+			cast_dmg[eid] = used + dmg
 			struck.append(e)
 	return struck
 
