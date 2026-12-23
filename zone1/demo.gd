@@ -131,6 +131,14 @@ var gate_t := 0.0
 var level_time := 0.0
 var level_kos := 0
 var level_falls := 0
+# Lives: lose them all and the fail screen offers CONTINUE (back to Zone 1 of
+# this level with full lives) or QUIT (back to the title).
+const START_LIVES := 3
+var lives := START_LIVES
+var game_over := false
+var game_over_t := 0.0
+var game_over_choice := 0     # 0 continue, 1 quit
+var _game_over_prev_y := 0.0
 const GATE_OPEN_TIME := 1.3
 const GATE_ENTER_HALF_W := 150.0
 
@@ -1106,6 +1114,9 @@ func _process(delta: float) -> void:
 		restart_tapped = false
 		support_tapped = false
 		return
+	if game_over:
+		step_game_over(delta, player_inputs[0])
+		return
 	if restart_tapped:
 		reset_wave()
 		feet = Vector2(152,397)
@@ -1212,6 +1223,7 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 		level_time = 0.0
 		level_kos = 0
 		level_falls = 0
+		lives = START_LIVES
 	if has_node("Street"):
 		$Street.visible = (current_zone == 1)
 	if is_instance_valid(zone2_street):
@@ -1632,7 +1644,49 @@ func reset_wave() -> void:
 func defeat() -> void:
 	# Preserve the fight and held input: require a fresh press after respawn.
 	level_falls += 1
+	lives -= 1
+	if lives <= 0:
+		lives = 0
+		enter_game_over()
+		return
 	start_life(1.25)
+
+
+func enter_game_over() -> void:
+	game_over = true
+	game_over_t = 0.0
+	game_over_choice = 0
+	_game_over_prev_y = 0.0
+	_cancel_player_actions()
+	stop_summon_gates()
+	yo_taps = 0
+	bonk_tapped = false
+	support_tapped = false
+
+
+# CONTINUE: back to Zone 1 of this level with full lives; QUIT: the title.
+func resolve_game_over(choice: int) -> void:
+	game_over = false
+	if choice == 1:
+		get_tree().change_scene_to_file("res://menu/menu.tscn")
+		return
+	load_zone(1)
+	start_life(1.25)
+
+
+func step_game_over(delta: float, p1) -> void:
+	game_over_t += delta
+	var y: float = p1.get_move_vector().y
+	if absf(y) > 0.5 and absf(_game_over_prev_y) <= 0.5:
+		game_over_choice = 1 - game_over_choice
+	_game_over_prev_y = y
+	var confirm := yo_taps > 0
+	yo_taps = 0
+	bonk_tapped = false
+	support_tapped = false
+	restart_tapped = false
+	if confirm and game_over_t > 0.8:
+		resolve_game_over(game_over_choice)
 
 func start_life(recovery: float) -> void:
 	hp = MAX_HP
@@ -1865,6 +1919,7 @@ func debug_clear_wave() -> void:
 
 
 func debug_refill() -> void:
+	lives = START_LIVES
 	hp = MAX_HP
 	hurt = 0.0
 	bonk_charges = MAX_BONKS

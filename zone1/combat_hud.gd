@@ -58,6 +58,7 @@ func _draw() -> void:
 		_draw_miniboss_bar()
 		_draw_go_prompt()
 		_draw_zone3_story()
+	_draw_game_over()
 	if tuning:
 		_draw_tuner()
 	elif selecting_character:
@@ -100,6 +101,10 @@ func _draw_health() -> void:
 	slash(-37, 0, 60, 42, Color("392254"))
 	var info: Dictionary = game.get_character_info()
 	draw_texture_rect_region(info["portrait_texture"], Rect2(3, 2, 40, 40), info["portrait_region"])
+	# Lives left, on the corner of the portrait.
+	var lives_text := "x%d" % int(game.lives)
+	draw_string_outline(title, Vector2(26, 42), lives_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, INK)
+	draw_string(title, Vector2(26, 42), lives_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CORAL if int(game.lives) <= 1 else GOLD)
 	heading(64, info["hud_name"], GOLD)
 	var color := CORAL if health <= 2 else MINT
 	label(239, 18, "HP  %d/%d" % [health, game.MAX_HP], color)
@@ -456,3 +461,25 @@ func _draw_zone3_story() -> void:
 			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
 		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
 			draw_string(body_font, Vector2(0, 440), "Press J to play again", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
+
+
+# Fail screen: all lives gone. CONTINUE restarts this level at Zone 1.
+func _draw_game_over() -> void:
+	if not game.game_over:
+		return
+	var k: float = clampf(float(game.game_over_t) / 0.6, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, 960, 540), Color(0.03, 0.0, 0.02, 0.88 * k))
+	draw_rect(Rect2(0, 168, 960, 2), Color(1.0, 0.25, 0.3, k))
+	draw_rect(Rect2(0, 250, 960, 2), Color(1.0, 0.25, 0.3, k))
+	draw_string(title, Vector2(0, 222), "GAME OVER", HORIZONTAL_ALIGNMENT_CENTER, 960, 48, Color(1.0, 0.33, 0.4, k))
+	draw_string(body_font, Vector2(0, 290), "Continue from Zone 1 with %d lives?" % game.START_LIVES, HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
+	var opts := ["CONTINUE", "QUIT TO TITLE"]
+	for i in opts.size():
+		var y := 340.0 + i * 40.0
+		var on: bool = int(game.game_over_choice) == i
+		if on:
+			draw_rect(Rect2(370, y - 24, 220, 32), Color(1.0, 0.8, 0.45, 0.16 * k))
+			draw_rect(Rect2(370, y - 24, 220, 32), Color(1.0, 0.8, 0.45, k), false, 2.0)
+		draw_string(title, Vector2(370, y), opts[i], HORIZONTAL_ALIGNMENT_CENTER, 220, 20, (GOLD if on else Color(0.6, 0.58, 0.7)) * Color(1, 1, 1, k))
+	if float(game.game_over_t) > 0.8:
+		draw_string(body_font, Vector2(0, 470), "W/S choose     J confirm", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * k))

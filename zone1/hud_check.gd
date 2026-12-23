@@ -43,6 +43,7 @@ func slot_check() -> void:
 			game.fight(DT, false)
 	game.fight(DT, false, true)
 	expect(hud.slot_text == "0/3", "fourth press stays empty")
+	game.lives = 9   # respawn test: keep the fail screen out of it
 	game.defeat()
 	expect(hud.slot_text == "3/3", "all three slots restored on defeat")
 	game.fight(DT, false)
