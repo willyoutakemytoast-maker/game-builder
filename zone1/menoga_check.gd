@@ -83,7 +83,7 @@ func _run() -> void:
 	# --- intro
 	var m: Sprite2D = _to_boss(demo)
 	expect(is_instance_valid(m) and m.is_boss_body(), "boss wave spawns Menoga")
-	expect(str(m.get_meta("rank")) == "boss" and int(m.get_meta("max_life")) == 60, "rank boss with 60 HP")
+	expect(str(m.get_meta("rank")) == "boss" and int(m.get_meta("max_life")) == 90, "rank boss with 90 HP")
 	expect(m.intro_active(), "intro plays on first meeting")
 	var start_feet: Vector2 = demo.feet
 	_step(demo, 0.5)
@@ -321,6 +321,68 @@ func _run() -> void:
 	expect(not m.intro_active() and m.state == "idle", "intro can be skipped once seen")
 	demo.reset_wave()
 	expect(not is_instance_valid(demo.menoga) or demo.menoga.is_queued_for_deletion(), "restart clears the boss")
+
+	# --- tuning: poise, reading lane dodges, rationed Earthbreaker, gliding lunges
+	m = _to_boss(demo)
+	m.skip_intro()
+	_arrange(demo, m, Vector2(2000, 447), Vector2(1700, 447))
+	m.cooldown = 99.0
+	for i in 30:                               # walking in: light hits don't stop her
+		m.boss_step(DT, demo.feet, Vector2(1654, 2506))
+	m._take_hit(1, demo.next_attack_id("t"))
+	expect(m.state != "lean", "poise: she walks through a light hit (%s)" % m.state)
+	m._rest()
+	m._take_hit(1, demo.next_attack_id("t"))
+	expect(m.state == "rest", "poise: she doesn't flinch in her recovery stance")
+	m._enter("idle")
+	m.play("guard")
+	m.poise_t = 0.0
+	m._take_hit(1, demo.next_attack_id("t"))
+	expect(m.state == "lean", "standing idle, a hit still makes her flinch")
+	m._enter("idle")
+	m.play("guard")
+	m._take_hit(1, demo.next_attack_id("t"))
+	expect(m.state != "lean", "at most one flinch per %.1f s" % m.POISE_TIME)
+	# Lane dodge mid-combo -> Earthbreaker, rationed by its cooldown.
+	_arrange(demo, m, Vector2(2000, 447), Vector2(1930, 447))
+	m.quake_cd = 0.0
+	m.rng.seed = 1
+	var cancelled := false
+	for attempt in 12:
+		m._enter("combo")
+		m.play("savage_combo")
+		m.quake_cd = 0.0
+		demo.feet = Vector2(1930, 447 - 63)      # stepped a lane up, still close
+		var t := 0.0
+		while t < 1.5 and m.state == "combo":
+			m.boss_step(DT, demo.feet, Vector2(1654, 2506))
+			t += DT
+		if m.state == "quake":
+			cancelled = true
+			break
+	expect(cancelled, "a lane dodge mid-combo can be answered with the Earthbreaker")
+	expect(m.quake_cd > 0.0, "the Earthbreaker then goes on cooldown (%.1f s)" % m.quake_cd)
+	m._enter("combo")
+	m.play("savage_combo")
+	expect(not m._dodged_lane(Vector2(1930, 447 - 63)), "no second Earthbreaker while it's on cooldown")
+	# Lunges glide: no jump bigger than the glide speed allows.
+	_arrange(demo, m, Vector2(2000, 447), Vector2(1920, 447))
+	m._enter("combo")
+	m.play("savage_combo")
+	var max_jump := 0.0
+	var px: float = m.position.x
+	for i in 90:
+		m.boss_step(DT, demo.feet, Vector2(1654, 2506))
+		max_jump = maxf(max_jump, absf(m.position.x - px))
+		px = m.position.x
+		demo.hurt = 0.0
+	expect(max_jump <= m.LUNGE_SPEED * DT + 0.01, "combo lunges glide (biggest step %.2f px)" % max_jump)
+	# Turning: no flip-flop when the player stands right above/below her.
+	m.flip_h = false
+	m.face_player(m.position + Vector2(10, -60))
+	expect(not m.flip_h, "she doesn't turn for a player just past her centre")
+	m.face_player(m.position + Vector2(40, 0))
+	expect(m.flip_h, "she turns once the player is clearly past her")
 
 	if failures == 0:
 		print("PASS menoga_check")

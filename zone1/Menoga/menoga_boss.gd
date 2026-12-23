@@ -27,7 +27,7 @@ const TOSS_ATTACH := [Vector2(-54, -44), Vector2(-37, -100), Vector2(-6, -164), 
 	Vector2(0, -165), Vector2(25, -159), Vector2(25, -159)]
 
 # --- Stats on the game's scale (player 6 HP, Heavy Thug 6, IRON JAW 18)
-const BASE_LIFE := 60
+const BASE_LIFE := 90                 # level 1 final boss: was 60, too quick to melt
 const EXTRA_PLAYER_LIFE := 0.65
 const DMG_PUNCH := 1
 const DMG_HAMMER := 2
@@ -42,6 +42,19 @@ const RUSH_SPEED := 450.0
 const LANE_TOL := 22.0
 const CRASH_TIME := 0.30
 const WAR_CRY_COOLDOWN := 16.0
+# Poise (the design's "high stagger resistance"): she walks through light hits
+# with a hit flash; at most one flinch every POISE_TIME, and only standing
+# idle - never mid-walk or in her recovery stance (the player's punish window).
+# The 8-hit chain still staggers her (rules.light_hit).
+const POISE_TIME := 1.4
+# Dodging her lane up close gets answered with the Earthbreaker (all lanes).
+const LANE_DODGE_TIME := 0.7
+const LANE_DODGE_RANGE := 170.0
+# Lunges glide instead of teleporting.
+const LUNGE_SPEED := 160.0
+# Turning: only once the player is clearly past her centre.
+const TURN_DEADZONE := 18.0
+const PHASE3_ATTACK_SPEED := 1.25
 
 signal defeated_down
 
@@ -75,6 +88,10 @@ var _intro_held: Sprite2D = null
 var _intro_flung: Sprite2D = null
 var _intro_fling_v := Vector2.ZERO
 var rng := RandomNumberGenerator.new()
+var poise_t := 0.0
+var lane_dodge_t := 0.0
+var lunge_left := 0.0
+var quake_cd := 0.0
 var fx_top: Node2D = null
 var active_rings: Array = []
 
@@ -179,6 +196,8 @@ func step_clip(dt: float, entry: bool = false) -> Array:
 	if clip_done:
 		return out
 	var prev := clip_idx
+	if berserk() and clip in ["savage_combo", "backhand", "orc_toss", "earthbreaker", "rush_start", "turn"]:
+		dt *= PHASE3_ATTACK_SPEED
 	clip_t += dt
 	var idx := floori(clip_t * float(d["fps"]))
 	if bool(d["loop"]):
@@ -244,7 +263,11 @@ func facing() -> int:
 
 
 func face_player(p: Vector2) -> void:
-	flip_h = p.x > position.x
+	# Turn only once the player is clearly past her centre (no flip-flop when
+	# they stand right above or below her).
+	var dx := p.x - position.x
+	if absf(dx) > TURN_DEADZONE:
+		flip_h = dx > 0.0
 
 
 func life_ratio() -> float:
@@ -284,10 +307,15 @@ func _take_hit(attacker_facing: int, attack_id: Variant) -> bool:
 		flip_h = attacker_facing < 0
 		_enter("stagger")
 		play("stagger")
-	elif not _busy() and state != "stagger":
+	elif not _busy() and state != "stagger" and state != "rest" and poise_t <= 0.0 and not _walking():
+		poise_t = POISE_TIME
 		_enter("lean")
 		play("lean")
 	return true
+
+
+func _walking() -> bool:
+	return state == "idle" and clip == "walk"
 
 
 func apply_lean(_level: int, attacker_facing: int, _duration: float = 0.34, attack_id: Variant = null, _breaks_armor: bool = false) -> bool:
@@ -494,11 +522,19 @@ func _enter(s: String) -> void:
 	state = s
 	st = 0.0
 	flags.clear()
+	if s == "quake":
+		quake_cd = float(QUAKE_COOLDOWN[clampi(phase - 1, 0, 2)])
 
 
 func boss_step(dt: float, player: Vector2, bounds: Vector2) -> void:
 	flash = maxf(0.0, flash - dt)
 	war_cry_cd = maxf(0.0, war_cry_cd - dt)
+	poise_t = maxf(0.0, poise_t - dt)
+	quake_cd = maxf(0.0, quake_cd - dt)
+	if lunge_left > 0.0 and not is_dead:
+		var step_px := minf(lunge_left, LUNGE_SPEED * dt)
+		lunge_left -= step_px
+		position.x = clampf(position.x + float(facing()) * step_px, bounds.x, bounds.y)
 	_step_rings(dt)
 	if is_dead:
 		return
@@ -517,6 +553,12 @@ func boss_step(dt: float, player: Vector2, bounds: Vector2) -> void:
 		return
 	var gap := player - position
 	var behind := gap.x * float(facing()) < 0.0 and absf(gap.x) < 96.0 and absf(gap.y) < 30.0
+	# Dodging her lane up close (during her attacks too) builds toward an
+	# Earthbreaker answer; it fades while the player stands in front of her.
+	if absf(gap.x) < LANE_DODGE_RANGE and absf(gap.y) >= LANE_TOL:
+		lane_dodge_t += dt
+	else:
+		lane_dodge_t = maxf(0.0, lane_dodge_t - dt * 0.5)
 	rules.tick(dt, behind)
 	_check_phase()
 	match state:
@@ -526,11 +568,14 @@ func boss_step(dt: float, player: Vector2, bounds: Vector2) -> void:
 			step_clip(dt)
 			if clip_done:
 				_enter("idle")
+				play("guard")
+				cooldown = maxf(cooldown, 0.35)
 		"stagger":
 			step_clip(dt)
 			if clip_done:
 				_enter("idle")
-				cooldown = 0.3
+				play("guard")
+				cooldown = 0.35
 		"combo":
 			_step_combo(dt, player, bounds)
 		"quake":
@@ -651,6 +696,12 @@ func _step_idle(dt: float, player: Vector2, bounds: Vector2) -> void:
 			war_cry_cd = WAR_CRY_COOLDOWN
 		return
 	if cooldown <= 0.0:
+		if lane_dodge_t >= LANE_DODGE_TIME and quake_cd <= 0.0:
+			lane_dodge_t = 0.0
+			face_player(player)
+			_enter("quake")
+			play("earthbreaker")
+			return
 		if rules.consume_backhand():
 			_enter("backhand")
 			play("backhand")
@@ -672,7 +723,11 @@ func _step_idle(dt: float, player: Vector2, bounds: Vector2) -> void:
 		if ady < 26.0 and adx > 210.0 and rng.randf() < 0.75:
 			_start_rush(player)
 			return
-		if phase >= 2 and adx < 240.0 and rng.randf() < 0.9 * dt:
+		# Mid range: a short rush now and then, so backing off isn't safe either.
+		if ady < 26.0 and adx > 120.0 and rng.randf() < 0.6 * dt:
+			_start_rush(player)
+			return
+		if phase >= 2 and adx < 240.0 and quake_cd <= 0.0 and rng.randf() < 0.9 * dt:
 			_enter("quake")
 			play("earthbreaker")
 			return
@@ -695,7 +750,7 @@ func _step_idle(dt: float, player: Vector2, bounds: Vector2) -> void:
 
 
 func _strike(player: Vector2, reach: float, dmg: int, kind: String, lunge: float, bounds: Vector2) -> void:
-	position.x = clampf(position.x + float(facing()) * lunge, bounds.x, bounds.y)
+	lunge_left += lunge                     # glides over the next frames
 	var gap := player - position
 	var fwd := gap.x * float(facing())
 	if fwd >= -12.0 and fwd <= reach and absf(gap.y) < LANE_TOL and host != null:
@@ -708,8 +763,12 @@ func _step_combo(dt: float, player: Vector2, bounds: Vector2) -> void:
 		match ev:
 			"jab":
 				_strike(player, 92.0, DMG_PUNCH, "jab", 8.0, bounds)
+				if _dodged_lane(player):
+					return
 			"cross":
 				_strike(player, 96.0, DMG_PUNCH, "cross", 8.0, bounds)
+				if _dodged_lane(player):
+					return
 			"hammer":
 				if host != null:
 					host.boss_shake(0.12, 5.0)
@@ -719,6 +778,27 @@ func _step_combo(dt: float, player: Vector2, bounds: Vector2) -> void:
 
 
 # --- Earthbreaker: stationary ground waves from the impact point
+# The player stepped out of her lane mid-combo but stayed close: she reads it
+# and cancels the rest of the combo into the Earthbreaker (all lanes).
+const COMBO_CANCEL_CHANCE := [0.3, 0.5, 0.65]
+# The Earthbreaker can be outrun (0.7 s wind-up, 480 px reach) but not dodged
+# by a lane step, so ration it: at most once per QUAKE_COOLDOWN.
+const QUAKE_COOLDOWN := [4.5, 4.5, 3.0]
+
+
+func _dodged_lane(player: Vector2) -> bool:
+	var gap := player - position
+	if absf(gap.y) < LANE_TOL or absf(gap.x) > LANE_DODGE_RANGE or quake_cd > 0.0:
+		return false
+	if rng.randf() >= float(COMBO_CANCEL_CHANCE[clampi(phase - 1, 0, 2)]):
+		return false
+	lunge_left = 0.0
+	face_player(player)
+	_enter("quake")
+	play("earthbreaker")
+	return true
+
+
 func _step_quake(dt: float) -> void:
 	for ev in step_clip(dt):
 		if ev == "start_rings":
