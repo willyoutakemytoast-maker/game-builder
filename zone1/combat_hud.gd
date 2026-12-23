@@ -1,4 +1,6 @@
 extends Control
+
+const Controls := preload("res://controls.gd")
 # Fixed 960 x 44 arcade strip. Read live combat values, never a second HP pool.
 const INK := Color("100d20")
 const EDGE := Color("4a3960")
@@ -152,7 +154,7 @@ func _draw_support_slot() -> void:
 	var n: int = game.support_charge_count(who)
 	var ready: bool = who.has_method("can_activate") and who.can_activate() and not game.is_support_tossing()
 	label(570, 36, "x%d" % n, PAPER)
-	label(600, 36, "E / RT", GOLD if ready else DIM)   # lit when it can be used now
+	label(600, 36, Controls.hint("support", true), GOLD if ready else DIM)   # lit when it can be used now
 
 const GO_SIGN := preload("res://hud/go_sign.png")   # 8x6 sheet, 160x64 frames
 const GO_FRAME := Vector2(160, 64)
@@ -201,10 +203,12 @@ func _draw_miniboss_bar() -> void:
 
 func _draw_keys() -> void:
 	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else ("DAGGER" if game.is_bowman() else ("WHIP" if game.is_eva() else ("ORBIT" if game.is_kyubi() else "YO-YO"))))
-	var keys := [[790, "J", attack_label], [868, "F2", "DEBUG"]]
+	var attack_key := Controls.hint("attack")
+	var attack_w := 18 if attack_key.length() <= 1 else 7 + attack_key.length() * 8
+	var keys := [[808 - attack_w, attack_key, attack_label], [868, "F2", "DEBUG"]]
 	for key in keys:
 		var x: int = key[0]
-		var width := 25 if key[1].length() > 1 else 18
+		var width: int = 18 if str(key[1]).length() <= 1 else 7 + str(key[1]).length() * 8
 		draw_rect(Rect2(x, 12, width, 19), EDGE)
 		draw_string(body_font, Vector2(x, 26), key[1], HORIZONTAL_ALIGNMENT_CENTER, width, 13, PAPER)
 		label(x + width + 5, 26, key[2], DIM, 12)
@@ -440,7 +444,7 @@ func _draw_zone3_story() -> void:
 		draw_string(title, Vector2(0, y + 40), "MENOGA", HORIZONTAL_ALIGNMENT_CENTER, 960, 34, Color(1.0, 0.86, 0.5, a))
 		draw_string(title, Vector2(0, y + 62), "GATE GUARDIAN OF TARTARUS", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1.0, 0.45, 0.35, a))
 		if game.menoga_intro_seen:
-			draw_string(body_font, Vector2(0, 520), "J  skip", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * a))
+			draw_string(body_font, Vector2(0, 520), Controls.hint("attack") + "  skip", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * a))
 	if game.gate_prompt_visible() and sin(Time.get_ticks_msec() * 0.008) > -0.2:
 		var cam_left: float = game.get_node("Camera").position.x - 480.0
 		var gx: float = 2080.0 - cam_left

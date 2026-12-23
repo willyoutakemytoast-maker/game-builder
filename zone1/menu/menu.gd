@@ -6,6 +6,7 @@ extends Node2D
 const Characters := preload("res://characters.gd")
 const IdleFx := preload("res://idle_anim_fx.gd")
 const GameState := preload("res://game_state.gd")
+const Controls := preload("res://controls.gd")
 const CLUB := preload("res://zone3/backdrop.png")
 const DOORS := preload("res://zone3/gate_doors.png")
 const STREET := preload("res://street/backdrop_v2.png")
@@ -39,6 +40,14 @@ var body_font: Font = ThemeDB.fallback_font
 var _axis_lock := false
 var sign_glow := Node2D.new()         # additive copy of the neon sign: it lights up
 var _pan_left := 0.0
+# Controls screen: rows are the actions, then RESET and BACK; columns are
+# key, alt key, pad, alt pad. Picking a cell waits for the new input.
+var ctrl_row := 0
+var ctrl_col := 0
+var capturing := false
+var capture_t := 0.0
+var ctrl_msg := ""
+var ctrl_msg_t := 0.0
 
 
 func _ready() -> void:
@@ -57,6 +66,7 @@ func _ready() -> void:
 	sign_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sign_glow.draw.connect(_draw_sign_glow)
 	add_child(sign_glow)
+	Controls.ensure_loaded()
 	if GameState.chosen_hero != "":
 		hero_i = Characters.index_of(GameState.chosen_hero)
 
@@ -74,6 +84,12 @@ func _process(dt: float) -> void:
 		if ready_t >= 0.6 and leaving < 0.0:
 			leaving = 0.0
 	idle_t += dt
+	ctrl_msg_t = maxf(0.0, ctrl_msg_t - dt)
+	if capturing:
+		capture_t += dt
+		if capture_t > 6.0:
+			capturing = false
+			_ctrl_say("Nothing pressed: kept the old binding.")
 	_update_preview()
 	sign_glow.visible = screen != "select"
 	sign_glow.queue_redraw()
@@ -84,6 +100,9 @@ func _process(dt: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if leaving >= 0.0 or ready_t >= 0.0:
+		return
+	if screen == "controls" and _controls_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	var dir := _direction(event)
 	var ok := _is(event, ["ui_accept"], [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J], [JOY_BUTTON_A, JOY_BUTTON_START])
@@ -106,6 +125,9 @@ func _unhandled_input(event: InputEvent) -> void:
 						idle_t = 0.0
 					"CONTROLS":
 						screen = "controls"
+						ctrl_row = 0
+						ctrl_col = 0
+						capturing = false
 					"QUIT":
 						get_tree().quit()
 			elif back:
@@ -120,8 +142,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif back:
 				screen = "title"
 		"controls":
-			if ok or back:
-				screen = "title"
+			pass
 
 
 func _is(event: InputEvent, actions: Array, keys: Array, pads: Array) -> bool:
@@ -295,27 +316,148 @@ func _draw_title() -> void:
 	_text(Vector2(14, 534), "ENTER2CREDITS PRESENTS", 11, Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
 
 
+const CTRL_COLS := [404.0, 504.0, 614.0, 714.0]
+const CTRL_ROW_Y := 214.0
+const CTRL_ROW_H := 27.0
+
+
+func _ctrl_rows() -> int:
+	return Controls.ACTIONS.size() + 2     # + RESET, BACK
+
+
+func _ctrl_is_move(row: int) -> bool:
+	return row < Controls.ACTIONS.size() and Controls.MOVE_ACTIONS.has(Controls.ACTIONS[row])
+
+
+func _ctrl_say(msg: String) -> void:
+	ctrl_msg = msg
+	ctrl_msg_t = 3.0
+
+
+# Returns true when the event was used by the controls screen.
+func _controls_input(event: InputEvent) -> bool:
+	if capturing:
+		return _capture(event)
+	var dir := _direction(event)
+	var ok := _is(event, ["ui_accept"], [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J], [JOY_BUTTON_A, JOY_BUTTON_START])
+	var back := _is(event, [], [KEY_ESCAPE], [JOY_BUTTON_B, JOY_BUTTON_BACK])
+	var clear := _is(event, [], [KEY_DELETE, KEY_BACKSPACE], [JOY_BUTTON_X])
+	if dir == Vector2i.ZERO and not ok and not back and not clear:
+		return false
+	var n := _ctrl_rows()
+	if back:
+		screen = "title"
+		return true
+	if dir.y != 0:
+		ctrl_row = wrapi(ctrl_row + dir.y, 0, n)
+	if dir.x != 0 and ctrl_row < Controls.ACTIONS.size():
+		ctrl_col = wrapi(ctrl_col + dir.x, 0, 2 if _ctrl_is_move(ctrl_row) else 4)
+	if _ctrl_is_move(ctrl_row) and ctrl_col > 1:
+		ctrl_col = 1
+	if ctrl_row >= Controls.ACTIONS.size():
+		if ok:
+			if ctrl_row == Controls.ACTIONS.size():
+				Controls.reset_defaults()
+				Controls.save()
+				_ctrl_say("Controls reset to defaults.")
+			else:
+				screen = "title"
+		return true
+	var action: String = Controls.ACTIONS[ctrl_row]
+	if clear:
+		if Controls.clear_slot(action, ctrl_col % 2, ctrl_col >= 2):
+			Controls.save()
+			_ctrl_say("Cleared.")
+		else:
+			_ctrl_say(Controls.last_error)
+	elif ok:
+		capturing = true
+		capture_t = 0.0
+	return true
+
+
+func _capture(event: InputEvent) -> bool:
+	var action: String = Controls.ACTIONS[ctrl_row]
+	var slot := ctrl_col % 2
+	if event is InputEventKey and event.pressed and not event.is_echo():
+		if event.keycode == KEY_ESCAPE:
+			capturing = false
+			_ctrl_say("Cancelled.")
+			return true
+		if ctrl_col >= 2:
+			_ctrl_say("Press a controller button or trigger (Esc cancels).")
+			return true
+		if not Controls.set_key(action, slot, event.keycode):
+			_ctrl_say(Controls.last_error)
+			return true
+		Controls.save()
+		capturing = false
+		_ctrl_say("%s: %s" % [Controls.LABELS[action], Controls.key_name(event.keycode)])
+		return true
+	if ctrl_col >= 2 and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		var binding := Controls.binding_from_event(event)
+		if binding == "":
+			if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
+				_ctrl_say("Start is kept for menus.")
+			return true
+		Controls.set_pad(action, slot, binding)
+		Controls.save()
+		capturing = false
+		_ctrl_say("%s: %s" % [Controls.LABELS[action], Controls.pad_name(binding)])
+		return true
+	return true   # swallow everything else while waiting
+
+
 func _draw_controls() -> void:
-	var oy := 92.0                       # below the club's sign
-	draw_rect(Rect2(230, 80 + oy, 500, 340), Color(0.05, 0.03, 0.1, 0.92))
-	draw_rect(Rect2(230, 80 + oy, 500, 3), GOLD)
-	_text(Vector2(0, 118 + oy), "CONTROLS", 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
-	var rows := [
-		["Move", "WASD / Arrows", "Stick / D-pad"],
-		["Attack (combo)", "J / Space", "A / X"],
-		["Special", "K", "Y"],
-		["Support", "E", "RT / RB"],
-		["Debug tools", "F2", ""],
-		["Retry", "R", ""],
-	]
-	_text(Vector2(470, 150 + oy), "KEYBOARD", 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-	_text(Vector2(610, 150 + oy), "PAD", 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-	for i in rows.size():
-		var y := 180.0 + oy + i * 33.0
-		_text(Vector2(262, y), rows[i][0], 17, PAPER)
-		_text(Vector2(470, y), rows[i][1], 15, GOLD, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-		_text(Vector2(610, y), rows[i][2], 15, GOLD, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-	_text(Vector2(0, 400 + oy), "Enter / Esc   Back", 13, DIM, HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
+	draw_rect(Rect2(130, 118, 700, 404), Color(0.05, 0.03, 0.1, 0.94))
+	draw_rect(Rect2(130, 118, 700, 3), GOLD)
+	_text(Vector2(0, 152), "CONTROLS", 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
+	var heads := ["KEY", "ALT KEY", "PAD", "ALT PAD"]
+	for c in 4:
+		_text(Vector2(CTRL_COLS[c], 184), heads[c], 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
+	for r in Controls.ACTIONS.size():
+		var action: String = Controls.ACTIONS[r]
+		var y := CTRL_ROW_Y + r * CTRL_ROW_H
+		var row_sel := r == ctrl_row
+		if row_sel:
+			draw_rect(Rect2(150, y - 19, 660, 25), Color(0.1, 0.06, 0.18, 0.9))
+		_text(Vector2(170, y), Controls.LABELS[action], 16, PAPER if row_sel else Color(PAPER, 0.8))
+		for c in 4:
+			var text := ""
+			if c < 2:
+				text = Controls.key_name(int(Controls.keys[action][c]))
+			elif _ctrl_is_move(r):
+				if c == 2:
+					text = "Stick / D-pad"
+			else:
+				text = Controls.pad_name(str(Controls.pad[action][c - 2]))
+			var cell_sel := row_sel and c == ctrl_col
+			if cell_sel:
+				var cw := 96.0
+				var blink := capturing and fmod(t, 0.5) < 0.25
+				draw_rect(Rect2(CTRL_COLS[c] - 8, y - 18, cw, 23), Color(1.0, 0.8, 0.45, 0.25 if blink else 0.14))
+				draw_rect(Rect2(CTRL_COLS[c] - 8, y - 18, cw, 23), GOLD, false, 2.0)
+				if capturing:
+					text = "press..."
+			var col := GOLD if cell_sel else (Color(DIM, 0.7) if text == "-" or text == "Stick / D-pad" else Color(GOLD, 0.85))
+			_text(Vector2(CTRL_COLS[c], y), text, 14, col, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
+	var extra := ["RESET TO DEFAULTS", "BACK"]
+	for i in 2:
+		var r := Controls.ACTIONS.size() + i
+		var y := CTRL_ROW_Y + 12.0 + r * CTRL_ROW_H
+		var sel := r == ctrl_row
+		if sel:
+			draw_rect(Rect2(380, y - 20, 200, 27), Color(0.1, 0.06, 0.18, 0.9))
+			draw_rect(Rect2(380, y - 20, 4, 27), MINT)
+		_text(Vector2(0, y), extra[i], 16, GOLD if sel else Color(PAPER, 0.75), HORIZONTAL_ALIGNMENT_CENTER, W)
+	var help := "Enter / A  change     Delete / X  clear     Esc / B  back"
+	if capturing:
+		help = ("Press a key" if ctrl_col < 2 else "Press a controller button or trigger") + "   (Esc cancels)"
+	_text(Vector2(0, 486), help, 13, MINT if capturing else DIM, HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
+	if ctrl_msg_t > 0.0 and ctrl_msg != "":
+		_text(Vector2(0, 506), ctrl_msg, 13, Color(GOLD, minf(1.0, ctrl_msg_t)), HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
+	else:
+		_text(Vector2(0, 506), "Fixed: R retry   F2 debug   Esc menus", 12, Color(DIM, 0.7), HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
 
 
 func _range_pips(reach: float) -> int:

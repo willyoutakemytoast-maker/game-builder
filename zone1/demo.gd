@@ -1088,13 +1088,27 @@ var restart_tapped := false
 var support_tapped := false
 
 func _input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or $HUD/Display.tuning or $HUD/Display.selecting_character:
+	if $HUD/Display.tuning or $HUD/Display.selecting_character:
+		return
+	# Trigger movement goes through even when it isn't a press: the input
+	# reader needs to see a trigger let go so the next pull counts again.
+	if event is InputEventJoypadMotion:
+		for p in player_inputs:
+			p.handle_event(event)
+		_collect_p1_taps()
+		return
+	if not event.is_pressed() or event.is_echo():
 		return
 	# Debug tools (hero, zone, supports, ...) all live in the F2 panel now.
 	if event is InputEventKey and event.keycode == KEY_R:
 		restart_tapped = true
 	var p1 = player_inputs[0]
 	p1.handle_event(event)
+	_collect_p1_taps()
+
+
+func _collect_p1_taps() -> void:
+	var p1 = player_inputs[0]
 	yo_taps += p1.attack_taps
 	p1.attack_taps = 0
 	if p1.special_tapped:
