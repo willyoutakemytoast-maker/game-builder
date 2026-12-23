@@ -26,19 +26,27 @@ Merge the latest `main` into `android`, run every check (including
 
 ## Building the APK
 
-Godot needs the Android SDK to build an APK. It can't be downloaded in the
-cloud workspace right now (dl.google.com is not on its allowed hosts), so
-either:
+**In the cloud workspace (how the builds are made now):** the Google SDK
+download is blocked there, so a minimal SDK is put together from Ubuntu's own
+packages (`apt-get install apksigner adb zipalign`) in `/home/claude/android-sdk`:
+`platform-tools/adb`, `build-tools/36.1.0/{apksigner,zipalign}` (links to
+/usr/bin) and an empty `platforms/android-36` (only full source builds use it;
+this preset installs the ready-made template). Godot's editor settings point
+`export/android/android_sdk_path` there and `java_sdk_path` at
+`/usr/lib/jvm/java-21-openjdk-amd64`. Then:
 
-1. **On your laptop:** install Android Studio (or the Android command-line
-   tools) with the SDK *platform-tools* and *build-tools*, and a JDK 17. In
-   Godot: Editor > Editor Settings > Export > Android, set *Android SDK Path*
-   and *Java SDK Path*. Then Project > Export > Android > Export Project
-   (debug is fine for testing). Godot makes a debug signing key itself.
-   Copy the APK to the phone and open it (allow installing unknown apps), or
-   `adb install ClubTartarus.apk`.
-2. **In the cloud:** allow `dl.google.com` (claude.ai Settings > Capabilities,
-   or your admin), and the APK can be built here like the Windows zip.
+    godot --headless --path . --export-debug "Android" ../build/ClubTartarus.apk
 
-A release for the Play Store needs your own signing key (Project > Export >
-Android > Keystore > Release); a debug APK is enough for testers.
+It is signed with Godot's debug key, which is fine for testers. A Play Store
+release needs your own key (Project > Export > Android > Keystore > Release).
+
+**On your laptop instead:** install Android Studio (SDK platform-tools and
+build-tools) and a JDK 17+, set both paths in Editor > Editor Settings >
+Export > Android, then Project > Export > Android > Export Project.
+
+## Installing on a phone
+
+Copy `ClubTartarus.apk` to the phone, open it, and allow "install unknown
+apps" for the app you opened it with (Files, Chrome, Drive...). Or from a
+computer: `adb install ClubTartarus.apk`. Needs a 64-bit (arm64) phone, which
+covers nearly every Android phone from the last several years.
