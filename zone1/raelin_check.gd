@@ -75,11 +75,8 @@ func _run() -> void:
 			emerged = true
 			break
 	expect(emerged, "Raelin emerges from red pentagram circle at coin apex")
-	# Rosa-sized now: the atlas anchors shrink with her body scale.
-	var k: float = rl.stomp_fx.full_s
-	expect(is_equal_approx(rl.stomp_fx.get_stand_anchor().x, rl.stomp.center.x - 123.0 * k), "standing anchor is 123 px (scaled) left of impact")
-	expect(is_equal_approx(rl.stomp_fx.get_stomp_anchor().x, rl.stomp.center.x - 124.0 * k), "stomp anchor is 124 px (scaled) left of impact")
-	expect(k < 0.45, "Raelin is Rosa-sized, not a giant (scale %.2f)" % k)
+	expect(is_equal_approx(rl.stomp_fx.get_stand_anchor().x, rl.stomp.center.x - 123.0), "standing anchor is 123 px left of impact")
+	expect(is_equal_approx(rl.stomp_fx.get_stomp_anchor().x, rl.stomp.center.x - 124.0), "stomp anchor is 124 px left of impact")
 
 	var saw_full_scale := false
 	var saw_warn_ring := false
@@ -100,7 +97,7 @@ func _run() -> void:
 		game.step_support(DT, false)
 		game.fight(DT, false, false)
 		var ph: String = rl.stomp_fx.get_phase()
-		if is_equal_approx(rl.stomp_fx.current_scale, rl.stomp_fx.full_s):
+		if rl.stomp_fx.current_scale >= 0.99:
 			saw_full_scale = true
 		if rl.stomp_fx.is_warning_active():
 			saw_warn_ring = true
@@ -117,7 +114,7 @@ func _run() -> void:
 		if not rl.is_active():
 			break
 
-	expect(saw_full_scale, "Raelin stands at her full (Rosa-sized) scale")
+	expect(saw_full_scale, "Raelin grows from 33%% to 100%% full giant scale")
 	expect(saw_warn_ring, "red 325x84 warning ellipse appears via stomp.gd signal")
 	expect(saw_raised_knee, "Raelin switches to Pose 1 (raised knee) at 2.13s")
 	expect(saw_stomp_crack, "Raelin slams into Pose 2 (stomp) & cracks pavement at 3.10s")
@@ -144,7 +141,7 @@ func _run() -> void:
 			break
 	expect(rl.stomp_fx.is_warning_active(), "warning ring appeared")
 	# Escape well outside the 325x84 ellipse (to x=80 while center is ~466 -> dx = 386 > 325!)
-	game.feet = Vector2(rl.stomp.center.x + 420.0, 438)
+	game.feet = Vector2(80, 438)
 	game.refresh()
 	expect(not rl.stomp.inside(game.actor.global_position), "escaped player is outside 325x84 ellipse")
 	game.hp = game.MAX_HP
