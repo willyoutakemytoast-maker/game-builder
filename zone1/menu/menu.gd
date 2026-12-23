@@ -302,10 +302,10 @@ func _draw_controls() -> void:
 	_text(Vector2(0, 118 + oy), "CONTROLS", 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
 	var rows := [
 		["Move", "WASD / Arrows", "Stick / D-pad"],
-		["Attack (combo)", "J / Space", "A"],
-		["Special", "K", "X"],
+		["Attack (combo)", "J / Space", "A / X"],
+		["Special", "K", "Y"],
 		["Support", "E", "Right trigger"],
-		["Switch hero (testing)", "F1", ""],
+		["Debug tools", "F2", ""],
 		["Retry", "R", ""],
 	]
 	_text(Vector2(470, 150 + oy), "KEYBOARD", 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
