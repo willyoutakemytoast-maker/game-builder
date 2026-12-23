@@ -36,6 +36,10 @@ const LOB_TIME := 0.72
 const FIRE_TIME := 1.6
 const FIRE_HALF := Vector2(59.0, 21.0)
 const STREET_Y := Vector2(385.0, 512.0)
+const GROUND_FIRE := preload("res://props/ground_fire.png")
+const GROUND_FIRE_FRAME := Vector2(99.0, 59.0)
+const GROUND_FIRE_SCALE := 0.8      # same pixel scale as the brazier (prop ART_SCALE)
+const GROUND_FIRE_FPS := 12.0
 
 var rival := "knife"
 var host: Node = null
@@ -67,6 +71,7 @@ var _fx: Node2D
 func _ready() -> void:
 	_fx = Node2D.new()
 	_fx.top_level = true
+	_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx.draw.connect(_draw_fx)
 	add_child(_fx)
 
@@ -308,9 +313,22 @@ func _draw_fx() -> void:
 		_fx.draw_line(q, q + Vector2(knife_dir * 20.0 * sc, 0.0), Color.WHITE, 3.0)
 		_fx.draw_line(q, q - Vector2(knife_dir * 8.0 * sc, 0.0), Color("a66f45"), 4.0)
 	if fire_on:
-		var fade := clampf(fire_t / 0.3, 0.0, 1.0)
-		for i in 22:
-			var q := fire_at + Vector2((i * 5.0 - 54.0) * sc, cos(i * 3.0) * 5.0 * sc)
-			var h := (17.0 + sin(r_clock * 17.0 + i) * 9.0) * sc * fade
-			_fx.draw_line(q, q - Vector2(0.0, h), Color("ff5315"), 6.0 * sc)
-			_fx.draw_line(q, q - Vector2(0.0, h * 0.6), Color("ffe271"), 4.0 * sc)
+		# The brazier's own flames (props/ground_fire.png, cut from its fire
+		# loop): two copies at the brazier's pixel scale, one mirrored and a
+		# frame out of step, covering the patch. They rise in as the bottle
+		# smashes and die down over the last 0.3 s.
+		var age := FIRE_TIME - fire_t
+		var grow := clampf(age / 0.15, 0.35, 1.0) * clampf(fire_t / 0.3, 0.0, 1.0)
+		var px := GROUND_FIRE_SCALE * sc
+		var fw := GROUND_FIRE_FRAME.x * px
+		var fh := GROUND_FIRE_FRAME.y * px * grow
+		var f := int(r_clock * GROUND_FIRE_FPS) % 4
+		for side in [-1, 1]:
+			var ff: int = (f + (2 if side > 0 else 0)) % 4
+			var src := Rect2(Vector2(ff * GROUND_FIRE_FRAME.x, 0.0), GROUND_FIRE_FRAME)
+			var cx: float = fire_at.x + float(side) * fw * 0.24
+			var dst := Rect2(Vector2(cx - fw * 0.5, fire_at.y + 3.0 * sc - fh), Vector2(fw, fh))
+			if side > 0:
+				_fx.draw_set_transform(Vector2(2.0 * cx, 0.0), 0.0, Vector2(-1.0, 1.0))   # mirror about cx
+			_fx.draw_texture_rect_region(GROUND_FIRE, dst, src, Color(1, 1, 1, clampf(fire_t / 0.3, 0.0, 1.0)))
+			_fx.draw_set_transform(Vector2.ZERO)
