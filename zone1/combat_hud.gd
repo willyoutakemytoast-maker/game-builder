@@ -204,6 +204,10 @@ func _draw_miniboss_bar() -> void:
 		break
 
 func _draw_keys() -> void:
+	# Phones show the touch buttons instead of keyboard hints.
+	var tc := get_node_or_null("/root/TouchControls")
+	if tc != null and bool(tc.get("enabled")):
+		return
 	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else ("DAGGER" if game.is_bowman() else ("WHIP" if game.is_eva() else ("ORBIT" if game.is_kyubi() else "YO-YO"))))
 	var attack_key := Controls.hint("attack")
 	var attack_w := 18 if attack_key.length() <= 1 else 7 + attack_key.length() * 8

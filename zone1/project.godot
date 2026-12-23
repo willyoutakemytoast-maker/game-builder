@@ -1,13 +1,22 @@
 config_version=5
 [application]
+
+config/quit_on_go_back=false
 config/name="Enter2Credits • Zone 1"
 run/main_scene="res://menu/menu.tscn"
+[autoload]
+
+TouchControls="*res://mobile/touch_controls.gd"
+
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=540
 window/stretch/mode="viewport"
+window/handheld/orientation=4
 [rendering]
 renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=0
 
 [input]
