@@ -30,8 +30,7 @@ func cast(enemies: Array) -> bool:
 		if slots.any(func(s): return s.unit == e):
 			continue
 		slots.append({"unit": e, "anchor": (e as Node2D).position if e is Node2D else Vector2.ZERO, "held": false, "fall": -1.0, "removed": false, "done": false})
-	if slots.is_empty():
-		return false
+	# An empty screen still casts.
 	t = 0.0
 	ticks = 0
 	held_started = false

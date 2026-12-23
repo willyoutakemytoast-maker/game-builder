@@ -290,24 +290,20 @@ func test_real_wave_entry_input() -> void:
 	await process_frame
 	var vis0 := visible_enemy_count()
 	expect(game.wave_active and game.enemies.size() == 4 and vis0 == 0, "Wave 6 first frame: 4 thugs, none visible yet (visible=%d)" % vis0)
-	expect(not game.bonk_ready, "BONK not shown ready while no enemy is visible")
+	# No hand-holding: BONK Rain fires even with nobody on screen, and the charge is spent.
+	expect(game.bonk_ready, "BONK shown ready even while no enemy is visible")
 	real_key(KEY_K, true)
 	await real_frames(3)
-	expect(not game.is_mags_bonk_rain_active() and game.bonk_charges == 3, "held K before any thug is visible does not spend a charge")
-	var started := false
-	for _i in 600:
-		await process_frame
-		if game.is_mags_bonk_rain_active():
-			started = true
-			break
-	expect(started and game.bonk_charges == 2, "still-held K starts BONK Rain once entering thugs become visible")
+	expect(game.is_mags_bonk_rain_active() and game.bonk_charges == 2, "K with no visible thug still casts BONK Rain and spends a charge")
+	expect(game.mags_bonk_rain.rain.rock_count() == 3, "empty screen -> three rocks crash in front of Mags")
 	await wait_rain_done()
 	await real_frames(30)
 	expect(not game.is_mags_bonk_rain_active() and game.bonk_charges == 2, "held K does not repeat after the rain ends")
 	real_key(KEY_K, false)
 	await real_frames(2)
 
-	# A tapped and released K while every enemy is fully off screen is not queued.
+	# Enemies fully off screen are not targets; a fresh press with two visible
+	# enemies aims one rock at each.
 	game.reset_wave()
 	game.select_character("mags_noctis")
 	game.wave_active = true
@@ -316,29 +312,23 @@ func test_real_wave_entry_input() -> void:
 		game.enemies.erase(e)
 		e.queue_free()
 	await real_frames(2)
+	game.bonk_charges = 3
 	var view: Rect2 = game.bonk_rain_screen_rect()
 	var far: Sprite2D = game.spawn_thug(Vector2(view.end.x + 300.0, 447.0), 1, 6, true, "right")
 	var below: Sprite2D = game.spawn_thug(Vector2(view.position.x + 400.0, view.end.y + 200.0), 1, 6, true, "bottom")
 	far.next_attack = 99.0
 	below.next_attack = 99.0
 	await process_frame
-	for e in game.enemies:
-		print("  off enemy ", e.position, " on=", game.bonk_rain_enemy_on_screen(e, game.bonk_rain_screen_rect()))
-	print("  off view ", game.bonk_rain_screen_rect(), " ready=", game.bonk_ready, " charges=", game.bonk_charges, " mags=", game.is_mags())
-	expect(visible_enemy_count() == 0 and not game.bonk_ready, "fully off-screen enemies are not targets and BONK is not ready")
-	await real_tap(KEY_K)
-	await real_frames(5)
-	expect(game.bonk_charges == 3 and not game.is_mags_bonk_rain_active(), "tapped K with no visible enemy spends nothing")
+	expect(visible_enemy_count() == 0 and game.get_bonk_rain_targets(game.feet).is_empty(), "fully off-screen enemies are not targets")
 	far.position = Vector2(view.end.x - 200.0, 447.0)
 	below.position = Vector2(view.position.x + 400.0, 470.0)
 	far.next_attack = 99.0
 	below.next_attack = 99.0
 	await real_frames(3)
 	expect(visible_enemy_count() == 2, "both enemies now visible")
-	expect(not game.is_mags_bonk_rain_active() and game.bonk_charges == 3, "released early K press is not queued for later")
 	await real_tap(KEY_K)
 	await real_frames(2)
-	expect(game.is_mags_bonk_rain_active() and game.bonk_charges == 2, "fresh K press once enemies are visible works")
+	expect(game.is_mags_bonk_rain_active() and game.bonk_charges == 2, "K press with enemies visible works")
 	expect(game.mags_bonk_rain.rain.rock_count() == 2, "two visible enemies -> two asteroids")
 	await wait_rain_done()
 	game.set_process(false)

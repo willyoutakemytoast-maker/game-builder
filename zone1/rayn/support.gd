@@ -105,7 +105,7 @@ func _collect_target_enemies(origin: Vector2 = Vector2.ZERO) -> Array:
 
 
 func can_activate() -> bool:
-	return stored and not is_active() and not _collect_target_enemies().is_empty()
+	return stored and not is_active()   # usable with no enemies on screen
 
 
 func request_activation() -> void:
@@ -168,8 +168,7 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	var origin: Vector2 = caster_origin if caster_origin is Vector2 else (Vector2(host.feet) if "feet" in host else Vector2(340.0, 438.0))
 	var facing: int = (-1 if caster_facing < 0 else 1) if caster_facing != 0 else (host.player_facing() if host.has_method("player_facing") else 1)
 	var targets := _collect_target_enemies(origin)
-	if targets.is_empty():
-		return false
+	# Nothing on screen is fine: the cast still plays.
 
 	_facing = facing
 	_struck_ids.clear()

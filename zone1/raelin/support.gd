@@ -79,7 +79,7 @@ func is_active() -> bool:
 
 
 func can_activate() -> bool:
-	return stored and not is_active() and host != null and not host.enemies.is_empty()
+	return stored and not is_active() and host != null   # usable with no enemies on screen
 
 
 func request_activation() -> void:

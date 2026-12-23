@@ -85,7 +85,7 @@ func _collect_target_enemies() -> Array:
 
 
 func can_activate() -> bool:
-	return stored and not is_active() and not _collect_target_enemies().is_empty()
+	return stored and not is_active()   # usable with no enemies on screen
 
 
 func request_activation() -> void:

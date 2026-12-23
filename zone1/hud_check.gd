@@ -33,7 +33,7 @@ func player_check() -> void:
 
 func slot_check() -> void:
 	game.reset_wave()
-	expect(hud.slot_text == "3/3" and not game.bonk_ready, "full stock before combat")
+	expect(hud.slot_text == "3/3" and game.bonk_ready, "full stock before combat, ready to use")
 	game.feet = Vector2(360, 397)
 	game.refresh()
 	for remaining in [2, 1, 0]:

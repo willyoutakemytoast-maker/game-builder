@@ -11,7 +11,7 @@ var ticks:=0
 var targets:Array=[]
 var locked:=false
 func cast(living:Array)->bool:
-	if time>=0 or charges<=0 or living.is_empty():return false
+	if time>=0 or charges<=0:return false   # an empty screen still casts
 	targets=[]
 	for e in living:
 		if not targets.has(e): targets.append(e)

@@ -100,8 +100,8 @@ func _collect_eligible_enemies() -> Array:
 
 
 func can_activate() -> bool:
-	# README: Fewer than two eligible enemies cause cast to return false.
-	return stored and not is_active() and _collect_eligible_enemies().size() >= 2
+	# Usable any time it is charged; with fewer than two enemies the charm finds no pair.
+	return stored and not is_active()
 
 
 func request_activation() -> void:
@@ -155,8 +155,7 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	if is_active() or charm == null or not is_instance_valid(fx) or host == null:
 		return false
 	var foes := _collect_eligible_enemies()
-	if foes.size() < 2:
-		return false
+	# Fewer than two foes is fine: the cast plays, the charm finds no pair.
 	_facing = 1
 	_clock = 0.0
 	_charm_triggered = false
@@ -226,10 +225,8 @@ func _step_skill(dt: float) -> void:
 	if old < CHARM_AT and _clock >= CHARM_AT:
 		_charm_triggered = true
 		var foes := _collect_eligible_enemies()
-		if not charm.cast(foes, CHARM_DURATION):
-			# Targets died during the 1.82 s wind-up: give back the charge the toss spent.
-			charges += 1
-			stored = true
+		# Fewer than two foes: the charm finds no pair. The charge stays spent (no refunds).
+		charm.cast(foes, CHARM_DURATION)
 	if old >= CHARM_AT and charm != null and float(charm.remaining) > 0.0:
 		charm.advance(dt)
 		# One charmed enemy left has no one to fight: end the charm so it rejoins the brawl.

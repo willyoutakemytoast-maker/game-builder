@@ -46,7 +46,10 @@ func run() -> void:
 	game.reset_wave()
 	game.feet = Vector2(220, 384)
 	game.fight(DT, false, true)
-	expect(game.special_wind <= 0.0, "no wasting BONK between fights")
+	expect(game.special_wind > 0.0 and game.bonk_charges == 2, "BONK fires between fights too: no hand-holding, the charge is spent")
+	for _frame in 60:
+		game.fight(DT, false, true)
+	game.bonk_charges = 3
 	game.feet.x = 360
 	game.refresh()
 	game.fight(DT, false, true)

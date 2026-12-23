@@ -1356,20 +1356,20 @@ var null_rift_pending := false
 var kyubi_legion_pending := false
 var bonk_ready: bool:
 	get:
-		if bonk_charges <= 0 or enemies.is_empty() or wave_index >= waves.size():
+		if bonk_charges <= 0:
 			return false
 		if is_mags():
-			# Ready only when at least one enemy is actually on screen to target.
-			return not is_mags_bonk_rain_active() and not is_support_tossing() and not get_bonk_rain_targets(feet).is_empty()
+			# Ready whenever charged, enemies or not.
+			return not is_mags_bonk_rain_active() and not is_support_tossing()
 		if is_bowman():
-			# Ready only when at least one enemy is actually on screen to target.
-			return not is_bowman_holy_light_active() and not is_support_tossing() and not get_holy_light_target_enemies(feet).is_empty()
+			# Ready whenever charged, enemies or not.
+			return not is_bowman_holy_light_active() and not is_support_tossing()
 		if is_eva():
-			# Ready only when at least one enemy is actually on screen to target.
-			return not is_eva_null_rift_active() and not is_support_tossing() and not get_null_rift_target_enemies(feet).is_empty()
+			# Ready whenever charged, enemies or not.
+			return not is_eva_null_rift_active() and not is_support_tossing()
 		if is_kyubi():
-			# Ready only when at least one enemy is actually on screen to target.
-			return not is_kyubi_legion_active() and not is_support_tossing() and not get_kyubi_legion_target_enemies(feet).is_empty()
+			# Ready whenever charged, enemies or not.
+			return not is_kyubi_legion_active() and not is_support_tossing()
 		if is_comet():
 			return not is_comet_beast_active() and not is_support_tossing()
 		return special_wind <= 0.0
@@ -2322,12 +2322,21 @@ func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 		out.append(e.position)
 	return out
 
+# BONK Rain with nothing on screen: three rocks crash down in front of the hero.
+func bonk_rain_empty_marks() -> Array[Vector2]:
+	var f := float(player_facing())
+	var out: Array[Vector2] = []
+	for d in [90.0, 160.0, 230.0]:
+		out.append(Vector2(feet.x + f * d, feet.y))
+	return out
+
+
 func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override: int = 0) -> bool:
 	if not is_mags() or bonk_charges <= 0 or is_mags_bonk_rain_active() or is_support_tossing():
 		return false
 	var targets: Array[Vector2] = get_bonk_rain_targets(feet)
-	if targets.is_empty():
-		return false
+	if targets.is_empty():      # nothing on screen: the rocks still fall, in front of the hero
+		targets = bonk_rain_empty_marks()
 	mags_sprite.cancel_combo()
 	mags_bonk_rain.set_charges(bonk_charges)
 	var facing := facing_override if facing_override != 0 else player_facing()
@@ -2363,8 +2372,8 @@ func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_overri
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
 	var targets: Array[Vector2] = get_bonk_rain_targets(origin)
-	if targets.is_empty():
-		return false
+	if targets.is_empty():      # nothing on screen: the rocks still fall, in front of the hero
+		targets = bonk_rain_empty_marks()
 	if not ctrl.cast(targets, facing):
 		return false
 	_bonk_rain_cast_counter += 1
@@ -2455,8 +2464,8 @@ func cast_eva_null_rift(facing_override: int = 0) -> bool:
 	if not is_eva() or bonk_charges <= 0 or is_eva_null_rift_active() or is_support_tossing():
 		return false
 	var targets: Array = get_null_rift_target_enemies(feet)
-	if targets.is_empty():
-		return false
+	# No targets on screen is fine: the special still plays (we don't hold hands).
+	pass
 	eva_sprite.cancel_combo()
 	eva_null_rift.set_charges(bonk_charges)
 	var facing := facing_override if facing_override != 0 else player_facing()
@@ -2487,8 +2496,8 @@ func cast_coop_null_rift(slot: int, origin: Vector2, facing: int) -> bool:
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
 	var targets: Array = get_null_rift_target_enemies(origin)
-	if targets.is_empty():
-		return false
+	# No targets on screen is fine: the special still plays (we don't hold hands).
+	pass
 	if not ctrl.cast(targets, facing):
 		return false
 	_null_rift_cast_counter += 1
@@ -2638,8 +2647,8 @@ func cast_kyubi_legion(facing_override: int = 0) -> bool:
 	if not is_kyubi() or bonk_charges <= 0 or is_kyubi_legion_active() or is_support_tossing():
 		return false
 	var targets: Array = get_kyubi_legion_target_enemies(feet)
-	if targets.is_empty():
-		return false
+	# No targets on screen is fine: the special still plays (we don't hold hands).
+	pass
 	kyubi_sprite.cancel_combo()
 	kyubi_legion.set_charges(bonk_charges)
 	var facing := facing_override if facing_override != 0 else player_facing()
@@ -2672,8 +2681,8 @@ func cast_coop_kyubi_legion(slot: int, origin: Vector2, facing: int) -> bool:
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
 	var targets: Array = get_kyubi_legion_target_enemies(origin)
-	if targets.is_empty():
-		return false
+	# No targets on screen is fine: the special still plays (we don't hold hands).
+	pass
 	if not ctrl.cast(targets, facing):
 		return false
 	_kyubi_legion_cast_counter += 1
@@ -2776,8 +2785,8 @@ func cast_bowman_holy_light(targets_override: Array = [], facing_override: int =
 	if not is_bowman() or bonk_charges <= 0 or is_bowman_holy_light_active() or is_support_tossing():
 		return false
 	var targets: Array = targets_override if not targets_override.is_empty() else get_holy_light_target_enemies(feet)
-	if targets.is_empty():
-		return false
+	# No targets on screen is fine: the special still plays (we don't hold hands).
+	pass
 	bowman_sprite.cancel_combo()
 	bowman_holy_light.set_charges(bonk_charges)
 	var facing := facing_override if facing_override != 0 else player_facing()
@@ -2817,8 +2826,8 @@ func cast_coop_holy_light(slot: int, origin: Vector2, facing: int, targets_overr
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
 	var targets: Array = targets_override if not targets_override.is_empty() else get_holy_light_target_enemies(origin)
-	if targets.is_empty():
-		return false
+	# No targets on screen is fine: the special still plays (we don't hold hands).
+	pass
 	if not ctrl.cast(targets, facing):
 		return false
 	_holy_light_cast_counter += 1
@@ -3335,7 +3344,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		bonk_tapped = false
 		if not special_press:
 			bonk_rain_pending = false
-		if pressed and bonk_charges > 0 and not is_mags_bonk_rain_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+		if pressed and bonk_charges > 0 and not is_mags_bonk_rain_active() and not is_support_tossing():
 			if not cast_mags_bonk_rain() and special_press and get_bonk_rain_targets(feet).is_empty():
 				# Pressed while every enemy was still off screen: remember it while held.
 				bonk_rain_pending = true
@@ -3376,7 +3385,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		bonk_tapped = false
 		if not special_press:
 			holy_light_pending = false
-		if pressed and bonk_charges > 0 and not is_bowman_holy_light_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+		if pressed and bonk_charges > 0 and not is_bowman_holy_light_active() and not is_support_tossing():
 			if not cast_bowman_holy_light() and special_press and get_holy_light_target_enemies(feet).is_empty():
 				holy_light_pending = true
 		elif holy_light_pending and special_press and bonk_ready:
@@ -3396,7 +3405,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		bonk_tapped = false
 		if not special_press:
 			null_rift_pending = false
-		if pressed and bonk_charges > 0 and not is_eva_null_rift_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+		if pressed and bonk_charges > 0 and not is_eva_null_rift_active() and not is_support_tossing():
 			if not cast_eva_null_rift() and special_press and get_null_rift_target_enemies(feet).is_empty():
 				null_rift_pending = true
 		elif null_rift_pending and special_press and bonk_ready:
@@ -3416,7 +3425,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		bonk_tapped = false
 		if not special_press:
 			kyubi_legion_pending = false
-		if pressed and bonk_charges > 0 and not is_kyubi_legion_active() and not is_support_tossing() and not enemies.is_empty() and wave_index < waves.size():
+		if pressed and bonk_charges > 0 and not is_kyubi_legion_active() and not is_support_tossing():
 			if not cast_kyubi_legion() and special_press and get_kyubi_legion_target_enemies(feet).is_empty():
 				kyubi_legion_pending = true
 		elif kyubi_legion_pending and special_press and bonk_ready:

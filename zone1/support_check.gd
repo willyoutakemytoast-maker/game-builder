@@ -126,7 +126,7 @@ func verify() -> void:
 	# 4. Rosa full 3-second cast, green seal, persistent burn, Zone 1 kill integration, boss/miniboss caps
 	d.reset_wave()
 	collect_drop(d)
-	s.advance(1.0, true)
+	s.advance(1.0, false)
 	expect(s.stored and s.portrait.visible, "Rosa stored on dropped pickup")
 	s.advance(0.01, false)
 	d.feet = Vector2(360, 397)

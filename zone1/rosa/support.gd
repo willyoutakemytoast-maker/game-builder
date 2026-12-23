@@ -59,7 +59,7 @@ func _ready():
 	reset()
 
 func can_activate() -> bool:
-	return stored and not host.enemies.is_empty()
+	return stored   # usable with no enemies on screen
 
 func consume_charge() -> void:
 	charges = maxi(0, charges - 1)

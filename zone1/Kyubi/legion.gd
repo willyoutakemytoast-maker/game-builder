@@ -90,8 +90,7 @@ func cast(enemies: Array, origin: Vector2, facing: int, origin_scale: float = 1.
 	for e in enemies:
 		if _target_alive(e) and not targets.has(e):
 			targets.append(e)
-	if targets.is_empty():
-		return false
+	# An empty screen still casts.
 	t = 0.0
 	charges -= 1
 	cast_origin = origin
