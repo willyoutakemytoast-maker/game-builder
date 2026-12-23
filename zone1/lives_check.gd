@@ -59,10 +59,49 @@ func _run() -> void:
 	# CONTINUE: back to Zone 1 of this level, full lives and health.
 	game.yo_taps = 1
 	game._process(DT)
-	expect(not game.game_over, "J confirms")
+	expect(game.game_over and game.game_over_stage == "pick", "J on CONTINUE opens the fighter picker")
+	for i in 30:
+		game._process(DT)
+	game.yo_taps = 1
+	game._process(DT)
+	expect(not game.game_over, "J confirms the fighter")
 	expect(game.current_zone == 1, "continue goes back to Zone 1 (got %d)" % game.current_zone)
 	expect(game.lives == 3 and game.hp == game.MAX_HP, "continue gives full lives and health")
 
+	# Continues are limited: two, then the run is over.
+	expect(game.continues_left == game.START_CONTINUES - 1, "continuing spends a continue (%d left)" % game.continues_left)
+	for round in 2:
+		game.lives = 1
+		game.defeat()
+		game.finish_soul_return()
+		expect(game.game_over, "fail screen again")
+		if game.continues_left > 0:
+			expect(game.game_over_choice == 0, "CONTINUE offered while continues remain")
+			game.resolve_game_over(0)
+			expect(not game.game_over and game.lives == 3, "the last continue still works")
+		else:
+			expect(game.game_over_choice == 1, "no continues left: only QUIT TO TITLE")
+			game.game_over_choice = 0
+			game._game_over_prev_y = 0.0
+			expect(game.continues_left == 0, "no continues left")
+	# Continue lets the player pick another fighter.
+	game.continues_left = 2
+	game.lives = 1
+	game.select_character("enter2credits")
+	game.defeat()
+	game.finish_soul_return()
+	for i in 60:
+		game._process(DT)
+	game.yo_taps = 1
+	game._process(DT)
+	expect(game.game_over and game.game_over_stage == "pick", "CONTINUE opens the fighter picker")
+	expect(game.continue_pick == 0, "the current fighter is picked first")
+	for i in 30:
+		game._process(DT)
+	game.continue_pick = 3
+	game.yo_taps = 1
+	game._process(DT)
+	expect(not game.game_over and game.character_id == "bowman" and game.continues_left == 1 and game.lives == 3 and game.current_zone == 1, "continuing as Bowman (%s)" % game.character_id)
 	# The quit option is wired to the title screen.
 	expect(game.has_method("resolve_game_over"), "quit to title is available")
 

@@ -138,9 +138,16 @@ var level_falls := 0
 # this level with full lives) or QUIT (back to the title).
 const START_LIVES := 3
 var lives := START_LIVES
+# Continues: each one restarts the level at Zone 1 with full lives. When they
+# run out, the fail screen only offers the title: the run is over.
+const START_CONTINUES := 2
+var continues_left := START_CONTINUES
 var game_over := false
 var game_over_t := 0.0
 var game_over_choice := 0     # 0 continue, 1 quit
+var game_over_stage := "menu" # "menu": continue / quit; "pick": choose the fighter
+var continue_pick := 0
+var _game_over_prev_x := 0.0
 var _game_over_prev_y := 0.0
 const GATE_OPEN_TIME := 1.3
 const GATE_ENTER_HALF_W := 150.0
@@ -1737,8 +1744,9 @@ func soul_returning() -> bool:
 
 func enter_game_over() -> void:
 	game_over = true
+	game_over_stage = "menu"
 	game_over_t = 0.0
-	game_over_choice = 0
+	game_over_choice = 0 if continues_left > 0 else 1
 	_game_over_prev_y = 0.0
 	_cancel_player_actions()
 	stop_summon_gates()
@@ -1749,7 +1757,12 @@ func enter_game_over() -> void:
 
 # CONTINUE: back to Zone 1 of this level with full lives; QUIT: the title.
 func resolve_game_over(choice: int) -> void:
+	if choice == 0 and continues_left <= 0:
+		choice = 1                        # no continues left: the run is over
 	game_over = false
+	game_over_stage = "menu"
+	if choice == 0:
+		continues_left -= 1
 	if choice == 1:
 		get_tree().change_scene_to_file("res://menu/menu.tscn")
 		return
@@ -1760,17 +1773,46 @@ func resolve_game_over(choice: int) -> void:
 
 func step_game_over(delta: float, p1) -> void:
 	game_over_t += delta
-	var y: float = p1.get_move_vector().y
-	if absf(y) > 0.5 and absf(_game_over_prev_y) <= 0.5:
-		game_over_choice = 1 - game_over_choice
-	_game_over_prev_y = y
+	var mv: Vector2 = p1.get_move_vector()
 	var confirm := yo_taps > 0
 	yo_taps = 0
 	bonk_tapped = false
 	support_tapped = false
 	restart_tapped = false
+	if game_over_stage == "pick":
+		# Continue: pick the fighter for the next run (left / right, attack confirms).
+		if absf(mv.x) > 0.5 and absf(_game_over_prev_x) <= 0.5:
+			continue_pick = wrapi(continue_pick + (1 if mv.x > 0.0 else -1), 0, Characters.count())
+		_game_over_prev_x = mv.x
+		if confirm and game_over_t > 0.35:
+			continue_with(str(Characters.get_by_index(continue_pick)["id"]))
+		return
+	if absf(mv.y) > 0.5 and absf(_game_over_prev_y) <= 0.5 and continues_left > 0:
+		game_over_choice = 1 - game_over_choice
+	_game_over_prev_y = mv.y
 	if confirm and game_over_t > 0.8:
-		resolve_game_over(game_over_choice)
+		if game_over_choice == 0 and continues_left > 0:
+			open_continue_pick()
+		else:
+			resolve_game_over(1)
+
+
+# CONTINUE opens a small fighter picker; the current hero is picked first.
+func open_continue_pick() -> void:
+	game_over_stage = "pick"
+	game_over_t = 0.0
+	continue_pick = maxi(0, Characters.index_of(character_id))
+	_game_over_prev_x = 0.0
+
+
+# Spend a continue and restart the level at Zone 1 as this fighter.
+func continue_with(id: String) -> void:
+	if continues_left <= 0:
+		resolve_game_over(1)
+		return
+	if id != character_id:
+		select_character(id)
+	resolve_game_over(0)
 
 func start_life(recovery: float) -> void:
 	hp = MAX_HP
@@ -4082,6 +4124,7 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 		"complete":
 			gate_t += dt
 			if gate_t > 1.0 and attack_pressed:
+				continues_left = START_CONTINUES   # a new run
 				load_zone(1)
 			return true
 	return false

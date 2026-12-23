@@ -1,6 +1,7 @@
 extends Control
 
 const Controls := preload("res://controls.gd")
+const Characters := preload("res://characters.gd")
 # Fixed 960 x 44 arcade strip. Read live combat values, never a second HP pool.
 const INK := Color("100d20")
 const EDGE := Color("4a3960")
@@ -477,14 +478,44 @@ func _draw_game_over() -> void:
 	draw_rect(Rect2(0, 168, 960, 2), Color(1.0, 0.25, 0.3, k))
 	draw_rect(Rect2(0, 250, 960, 2), Color(1.0, 0.25, 0.3, k))
 	draw_string(title, Vector2(0, 222), "GAME OVER", HORIZONTAL_ALIGNMENT_CENTER, 960, 48, Color(1.0, 0.33, 0.4, k))
-	draw_string(body_font, Vector2(0, 290), "Continue from Zone 1 with %d lives?" % game.START_LIVES, HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
-	var opts := ["CONTINUE", "QUIT TO TITLE"]
+	if str(game.game_over_stage) == "pick":
+		_draw_continue_pick(k)
+		return
+	var left: int = int(game.continues_left)
+	var line := "Continue from Zone 1 with %d lives?   Continues left: %d" % [game.START_LIVES, left]
+	if left <= 0:
+		line = "No continues left. The run is over."
+	draw_string(body_font, Vector2(0, 290), line, HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
+	var opts := ["CONTINUE", "QUIT TO TITLE"] if left > 0 else ["", "QUIT TO TITLE"]
 	for i in opts.size():
+		if opts[i] == "":
+			continue
 		var y := 340.0 + i * 40.0
+		if left <= 0:
+			y = 360.0
 		var on: bool = int(game.game_over_choice) == i
 		if on:
 			draw_rect(Rect2(370, y - 24, 220, 32), Color(1.0, 0.8, 0.45, 0.16 * k))
 			draw_rect(Rect2(370, y - 24, 220, 32), Color(1.0, 0.8, 0.45, k), false, 2.0)
 		draw_string(title, Vector2(370, y), opts[i], HORIZONTAL_ALIGNMENT_CENTER, 220, 20, (GOLD if on else Color(0.6, 0.58, 0.7)) * Color(1, 1, 1, k))
 	if float(game.game_over_t) > 0.8:
-		draw_string(body_font, Vector2(0, 470), "W/S choose     J confirm", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * k))
+		draw_string(body_font, Vector2(0, 470), ("W/S choose     " if left > 0 else "") + Controls.hint("attack") + " confirm", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * k))
+
+
+# CONTINUE: a small fighter picker. The highlighted hero starts the next run.
+func _draw_continue_pick(k: float) -> void:
+	var roster: Array = Characters.all()
+	draw_string(body_font, Vector2(0, 286), "CHOOSE YOUR FIGHTER   (continues left after this: %d)" % (int(game.continues_left) - 1), HORIZONTAL_ALIGNMENT_CENTER, 960, 15, Color(0.85, 0.82, 0.92, k))
+	var cell := 92.0
+	var x0 := 480.0 - cell * roster.size() * 0.5
+	for i in roster.size():
+		var info: Dictionary = roster[i]
+		var x := x0 + i * cell
+		var on: bool = int(game.continue_pick) == i
+		var box := Rect2(x + 8, 306, cell - 16, cell - 16)
+		draw_rect(box, Color(0.1, 0.06, 0.18, 0.92 * k))
+		draw_texture_rect_region(info["portrait_texture"], box.grow(-6), info["portrait_region"], Color(1, 1, 1, (1.0 if on else 0.55) * k))
+		draw_rect(box, (GOLD if on else Color(0.45, 0.4, 0.55)) * Color(1, 1, 1, k), false, 3.0 if on else 1.0)
+		if on:
+			draw_string(title, Vector2(0, 412), str(info["hud_name"]), HORIZONTAL_ALIGNMENT_CENTER, 960, 20, GOLD * Color(1, 1, 1, k))
+	draw_string(body_font, Vector2(0, 470), "%s / %s choose     %s confirm" % [Controls.hint("left"), Controls.hint("right"), Controls.hint("attack")], HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * k))
