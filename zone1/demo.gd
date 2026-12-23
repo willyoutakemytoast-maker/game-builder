@@ -960,7 +960,108 @@ func set_tuner_support(index: int) -> void:
 	equip_support(chosen)
 	refresh_support_hud()
 
+# ---- Rosa-style summons for every support -----------------------------------
+# Every support opens a sigil circle beside the player, the way Rosa does, and
+# rises out of a flare of flames, smoke or lightning in their own colour.
+const SummonGateScript := preload("res://summon/summon_gate.gd")
+# style, natural fire colours?, peak of the arrival flare, start of the leaving flare
+const SUMMON_LOOK := {
+	"cora": ["lightning", false, 0.4, 4.85],
+	"saber": ["fire", true, 0.3, 6.45],
+	"jc": ["fire", true, 0.5, 5.25],
+	"nachtnova": ["lightning", false, 0.5, 5.0],
+	"mango": ["fire", true, 0.5, 6.05],
+	"bones": ["fire", false, 0.5, 5.95],
+	"tulcavaryar": ["smoke", false, 0.45, 3.5],
+	"sylas": ["smoke", false, 0.4, 2.5],
+	"ember_shade": ["fire", true, 0.5, -1.0],
+	"nodoka": ["fire", false, 0.5, 3.5],
+	"raelin": ["fire", true, 0.45, 3.95],
+	"rayn": ["lightning", false, 0.45, -1.0],
+	"exa": ["water", false, 0.4, -1.0],
+	"lilreaper": ["smoke", false, 0.4, -1.0],
+}
+var summon_gates := {}
+
+
+# Where Rosa's circle opens: behind the player, on the player's lane, kept on screen.
+func summon_point() -> Vector2:
+	var cam_x := 480.0
+	if has_node("Camera"):
+		cam_x = float($Camera.position.x)
+	var x := clampf(feet.x - 175.0, cam_x - 400.0, cam_x + 270.0)
+	var bounds := wave_bounds()
+	x = clampf(x, bounds.x + 60.0, bounds.y - 60.0)
+	var y := clampf(feet.y - 9.0, STREET_TOP_Y + 4.0, STREET_BOTTOM_Y - 16.0)
+	return Vector2(x, y)
+
+
+# Support kits are drawn at mid-street size: scale them with depth like everyone else.
+func summon_kit_scale(y: float) -> float:
+	return depth_scale(y) / depth_scale(447.0)
+
+
+# Opens the summon gate for a support's kit node. opts can override:
+# anchor (circle centre in the kit's local space), scale_mult, width, circle
+# (a circle texture for kits that have none), style, natural, tint, peak,
+# close_at and slot (a second gate for the same support, e.g. Sayoko).
+func open_summon_gate(who, kit: Node2D, opts: Dictionary = {}) -> void:
+	var key := support_key(who)
+	if key == "" or not is_instance_valid(kit) or kit.get_parent() == null:
+		return
+	var look: Array = SUMMON_LOOK.get(key, ["fire", false, 0.45, -1.0])
+	var slot := key + ":" + str(opts.get("slot", 0))
+	var pair: Array = summon_gates.get(slot, [])
+	if pair.is_empty() or not is_instance_valid(pair[0]) or pair[0].get_parent() != kit.get_parent():
+		for g in pair:
+			if is_instance_valid(g):
+				g.queue_free()
+		pair = []
+		for front in [false, true]:
+			var g: Node2D = SummonGateScript.new()
+			g.front = front
+			kit.get_parent().add_child(g)
+			pair.append(g)
+		summon_gates[slot] = pair
+	for g in pair:
+		g.style = opts.get("style", look[0])
+		g.natural = opts.get("natural", look[1])
+		g.peak = opts.get("peak", look[2])
+		g.close_at = opts.get("close_at", look[3])
+		g.tint = opts.get("tint", support_color(who))
+		g.anchor = opts.get("anchor", Vector2.ZERO)
+		g.scale_mult = opts.get("scale_mult", 1.0)
+		g.width = opts.get("width", 96.0)
+		g.circle_tex = opts.get("circle", null)
+		g.start(kit, Callable(who, "is_active") if who.has_method("is_active") else Callable())
+
+
+# A fixed point in the street for gates whose kit lives in screen space.
+var _summon_anchor: Node2D = null
+func summon_anchor_node() -> Node2D:
+	if not is_instance_valid(_summon_anchor):
+		_summon_anchor = Node2D.new()
+		_summon_anchor.z_index = 6
+		add_child(_summon_anchor)
+	return _summon_anchor
+
+
+func step_summon_gates(dt: float) -> void:
+	for key in summon_gates:
+		for g in summon_gates[key]:
+			if is_instance_valid(g) and g.is_running():
+				g.step(dt)
+
+
+func stop_summon_gates() -> void:
+	for key in summon_gates:
+		for g in summon_gates[key]:
+			if is_instance_valid(g):
+				g.stop()
+
+
 func step_support(dt: float, pressed: bool) -> void:
+	step_summon_gates(dt)
 	if equipped_support != null and equipped_support.has_method("advance"):
 		equipped_support.advance(dt, pressed)
 	else:
@@ -1427,6 +1528,7 @@ func update_pose() -> void:
 	hero.frame = int(walk_travel / WALK_STRIDE) % 8
 
 func reset_wave() -> void:
+	stop_summon_gates()
 	if is_instance_valid(support):
 		support.reset()
 	if is_instance_valid(lilreaper):

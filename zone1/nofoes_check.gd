@@ -76,7 +76,16 @@ func _run() -> void:
 		var before: int = game.support_charge_count(who)
 		var ok: bool = game.activate_support()
 		expect(ok, name + ": activation accepted with no enemies")
-		_run_for(12.0)
+		var seen_active := false
+		for f in int(12.0 / DT):
+			# Raelin's stomp can launch the hero; keep them parked away from wave triggers.
+			game.feet = Vector2(260.0, 447.0)
+			game.hp = game.MAX_HP
+			_run_for(DT)
+			if who.has_method("is_active") and who.is_active():
+				seen_active = true
+		if who.has_method("is_active"):
+			expect(seen_active, name + ": the support actually appeared and cast")
 		expect(game.enemies.is_empty(), name + ": screen stayed empty")
 		expect(game.support_charge_count(who) < before, name + ": charge was spent (%d -> %d)" % [before, game.support_charge_count(who)])
 		expect(not (who.has_method("is_active") and who.is_active()) and not game.is_support_tossing(), name + ": cast finished on an empty screen")

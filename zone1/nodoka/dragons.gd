@@ -44,7 +44,9 @@ func _draw():
  for p in 2:
   if only_lane>=0 and p!=only_lane: continue
   var y=lanes[p]
-  if h>0: draw_texture_rect(RING,Rect2(80-72*h,y-24*h,144*h,48*h),false,Color(1,1,1,h))
+  var ring_col=Color("e0aaff" if p==0 else "ffd45b")
+  ring_col.a=h
+  if h>0: draw_texture_rect(RING,Rect2(80-72*h,y-24*h,144*h,48*h),false,ring_col)
   var a=roundi(132*v)
   if a>0: draw_texture_rect_region(ART,Rect2(-16,y-a,192,a),Rect2(j*192,p*160+145-a,192,a))
   for m in 17:

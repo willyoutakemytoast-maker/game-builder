@@ -1,4 +1,6 @@
 extends Node2D
+
+const REAPER_CIRCLE := preload("res://lilreaper/Circle.png")
 # LilReaperJR • Midnight Requiem V2 support integration for Zone 1.
 # Uses the existing support slot, pickup, HUD portrait/button, and silver coin toss.
 # Wraps res://reaper/requiem.gd on a screen-space CanvasLayer strictly below HUD.
@@ -258,6 +260,13 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0, play_soun
 	)
 	if ok:
 		_sync_hud_text("LILREAPERJR   •   MIDNIGHT REQUIEM")
+		if host != null and host.has_method("open_summon_gate"):
+			# Rosa-style: the knight's smoke pours out of a circle at his entry point.
+			var spot: Vector2 = layout.entry_world
+			host.open_summon_gate(self, host.summon_anchor_node(), {
+				"anchor": spot, "circle": REAPER_CIRCLE,
+				"scale_mult": host.summon_kit_scale(spot.y), "peak": 0.45, "close_at": 2.0,
+			})
 	return ok
 
 

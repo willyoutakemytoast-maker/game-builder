@@ -1,4 +1,6 @@
 extends Node2D
+
+const RAYN_CIRCLE := preload("res://rayn/Circle.png")
 # Rayn Taranis • Electric Summon support integration for Zone 1 (Official Rayn-Electric-Kit).
 # Wraps verbatim res://rayn/rayn.gd timing & target signals with Rayn-Cast.png,
 # Rayn-Electric-Circle.png, Rayn-Dagger.png, and Storm.png.
@@ -155,6 +157,11 @@ func _compute_anchor(origin: Vector2, facing: int) -> Dictionary:
 	var max_x := minf(bounds.y - 36.0, cam_left + 876.0)
 	var rx := clampf(origin.x + float(facing) * 96.0, min_x, max_x)
 	var ry := clampf(origin.y - 6.0, 386.0, 496.0)
+	if host != null and host.has_method("summon_point"):
+		# Rosa-style: Rayn rises out of his circle beside the player.
+		var spot: Vector2 = host.summon_point()
+		rx = spot.x
+		ry = spot.y
 	var dscale: float = float(host.depth_scale(ry)) if host != null and host.has_method("depth_scale") else 0.78
 	return {
 		"anchor": Vector2(rx, ry),
@@ -177,7 +184,10 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	_lightning_struck = 0
 
 	var layout := _compute_anchor(origin, _facing)
+	storm_fx.own_circle = not host.has_method("open_summon_gate")
 	storm_fx.start(layout["anchor"], _facing, float(layout["depth_scale"]))
+	if host.has_method("open_summon_gate"):
+		host.open_summon_gate(self, storm_fx.rayn_sprite, {"width": 128.0, "circle": RAYN_CIRCLE, "peak": 0.3, "close_at": 5.05})
 	if not skill.cast(targets):
 		storm_fx.cancel()
 		return false

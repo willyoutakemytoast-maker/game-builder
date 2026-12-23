@@ -172,6 +172,10 @@ func begin_cast(_caster_origin: Variant = null, _caster_facing: int = 0) -> bool
 		k.position = Vector2(_cam_left(), 0.0)
 		k.visible = true
 		k.cast()
+	# Rosa-style: each sister rises out of her own circle in a flare of her fire.
+	if host.has_method("open_summon_gate"):
+		host.open_summon_gate(self, skill, {"anchor": Vector2(80.0, skill.lanes[0]), "tint": Color("e0aaff"), "slot": 0})
+		host.open_summon_gate(self, skill_b, {"anchor": Vector2(80.0, skill_b.lanes[1]), "tint": Color("ffd45b"), "natural": true, "slot": 1})
 	_sync_hud_text(NAME + "   •   TWIN DRAGON FIRE!")
 	return true
 

@@ -1,4 +1,6 @@
 extends Node2D
+
+const EXA_CIRCLE := preload("res://exa/Circle.png")
 # Exa • Crimson Mop Sweep support integration for Zone 1.
 # Uses the existing support slot, pickup, HUD portrait/button, and silver coin toss.
 # Sequence:
@@ -123,6 +125,14 @@ func begin_cast(_caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	_hit_enemy_ids.clear()
 	_enemies_hit_count = 0
 	var ok: bool = mop_fx.start(cam_left, facing)
+	if ok and host.has_method("open_summon_gate"):
+		# Rosa-style: Exa materialises out of a circle where her sweep begins.
+		var start := Vector2(mop_fx.left_x + 20.0 if mop_fx.start_dir > 0 else mop_fx.right_x - 20.0, float(mop_fx.LANE_YS[0]))
+		host.open_summon_gate(self, mop_fx.body_node, {
+			"anchor": mop_fx.body_node.to_local(start), "circle": EXA_CIRCLE,
+			"scale_mult": host.summon_kit_scale(start.y) / maxf(0.01, mop_fx.body_node.global_scale.x),
+			"peak": 0.62, "close_at": 1.05,
+		})
 	if ok:
 		_sync_hud_text("EXA   •   MOP SWEEP!")
 	return ok

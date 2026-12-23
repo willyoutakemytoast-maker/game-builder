@@ -29,15 +29,21 @@ func foes():
 func cast(center:Vector2)->bool:
 	if t>=0:return false
 	var group=foes()
-	if group.is_empty():return false
 	global_position=center
-	group.sort_custom(func(a,b):return a.global_position.x<b.global_position.x)
-	facing=-1 if group[0].global_position.x+group[-1].global_position.x<2*center.x else 1
-	if facing<0:group.reverse()
 	aims.clear()
-	for i in 4:
-		aims.append(to_local(group[i%group.size()].global_position))
-		sparks[i].clear()
+	if group.is_empty():
+		# Nobody on screen: the arrows still fly, into the street ahead.
+		facing=1
+		for i in 4:
+			aims.append(Vector2(260+i*70,(i%2)*14-6))
+			sparks[i].clear()
+	else:
+		group.sort_custom(func(a,b):return a.global_position.x<b.global_position.x)
+		facing=-1 if group[0].global_position.x+group[-1].global_position.x<2*center.x else 1
+		if facing<0:group.reverse()
+		for i in 4:
+			aims.append(to_local(group[i%group.size()].global_position))
+			sparks[i].clear()
 	t=0.0
 	return true
 

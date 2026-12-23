@@ -1,4 +1,8 @@
 extends Node2D
+
+# Raelin's atlas figure is ~361 px tall; this puts her at Rosa's height.
+const BODY_SCALE := 0.385
+const RAELIN_CIRCLE := preload("res://raelin/Circle.png")
 # Raelin Scarlet-Fire • Nine-Tail Stomp support integration for Zone 1.
 # Wraps the official res://raelin/stomp.gd selector & res://raelin/Raelin-Stomp.png atlas
 # with Zone 1's support pickup, HUD portrait/button, silver coin toss, friendly fire,
@@ -147,9 +151,25 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	stomp.enemy_damage = enemy_damage
 	stomp.player_damage = friendly_fire_damage
 	var landing := _compute_landing_point(origin, _facing)
+	var spot := Vector2.ZERO
+	var rosa_style: bool = host.has_method("summon_point")
+	if rosa_style:
+		# Rosa-style: Raelin rises out of her circle beside the player at
+		# Rosa's size and stomps there; the quake ring spreads from her heel.
+		spot = host.summon_point()
+		stomp_fx.full_s = BODY_SCALE * host.depth_scale(spot.y)
+		stomp_fx.start_s = stomp_fx.full_s
+		stomp_fx.own_circle = false
+		landing = spot + Vector2(float(_facing) * stomp_fx.STAND_OFFSET_X * stomp_fx.full_s, 0.0)
 	if not stomp.cast(landing):
 		return false
 	stomp_fx.start(landing, stomp.radii, _facing)
+	if rosa_style and host.has_method("open_summon_gate"):
+		host.open_summon_gate(self, stomp_fx.body_node, {
+			"anchor": stomp_fx.body_node.to_local(spot),
+			"scale_mult": host.summon_kit_scale(spot.y) / maxf(0.01, stomp_fx.body_node.global_scale.x),
+			"circle": RAELIN_CIRCLE,
+		})
 	_sync_hud_text("RAELIN   •   CLEAR THE RING!")
 	return true
 

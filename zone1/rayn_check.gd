@@ -91,7 +91,8 @@ func _run() -> void:
 		game.step_support(DT, false)
 		game.fight(DT, false, false)
 		if ry.is_active():
-			if ry.storm_fx.circle_sprite.visible:
+			var gates: Array = game.summon_gates.get("rayn:0", [])
+			if ry.storm_fx.circle_sprite.visible or (gates.size() > 0 and gates[0].is_running()):
 				saw_circle = true
 			if ry.storm_fx.has_storm_clouds():
 				saw_clouds = true
@@ -115,7 +116,7 @@ func _run() -> void:
 		else:
 			break
 
-	expect(saw_circle, "Rayn-Electric-Circle.png plays behind Rayn")
+	expect(saw_circle, "Rayn's summon circle opens behind him")
 	expect(saw_clouds, "Storm.png thunderclouds roll in below HUD")
 	expect(saw_daggers_in_cloud, "one point-down Rayn-Dagger.png summoned above each visible enemy")
 	expect(saw_pose_4, "Rayn signals downward drop (Pose 4)")

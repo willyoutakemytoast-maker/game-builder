@@ -161,6 +161,9 @@ func _sync_hud_text(text: String) -> void:
 
 
 func _compute_spawn_point(origin: Vector2, facing: int) -> Vector2:
+	# Rosa-style: the water circle opens beside the player, on the player's lane.
+	if host != null and host.has_method("summon_point"):
+		return host.summon_point()
 	var cam_left := 0.0
 	if host != null and host.has_node("Camera"):
 		cam_left = float(host.get_node("Camera").position.x) - 480.0

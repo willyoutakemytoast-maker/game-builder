@@ -59,8 +59,9 @@ func _recompute_tip() -> void:
 
 
 func start(area: Vector2, feet: Vector2, behind: Vector2, targets: Array, direction: int = 1, sound: bool = true, start_offset: float = 0.0, scale_override: float = 0.145) -> bool:
-	if clock >= 0.0 or targets.is_empty():
+	if clock >= 0.0:
 		return false
+	# An empty screen still casts: the sweep plays with no one to mark.
 	marks = targets.duplicate()
 	field = area
 	entry = feet

@@ -15,6 +15,7 @@ const HUD_HEIGHT := 44.0
 const VIEW_W := 960.0
 const VIEW_H := 540.0
 const CIRCLE_FPS := 12.0
+var own_circle := true   # false: the shared summon gate draws Rayn's circle
 # Relative to coin apex (0.65 s into Rayn-Electric.mp4):
 const CIRCLE_FADE_START := 2.10
 const CIRCLE_END := 2.38       # 3.03 s movie
@@ -383,7 +384,7 @@ func _sync_visuals() -> void:
 		return
 
 	# 1. Rayn-Electric-Circle.png behind Rayn (12 fps loop, fades as he signals drop)
-	if clock < CIRCLE_END:
+	if clock < CIRCLE_END and own_circle:
 		circle_sprite.visible = true
 		circle_sprite.position = anchor
 		var c_sc := base_depth_scale * 0.96

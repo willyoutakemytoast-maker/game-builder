@@ -29,6 +29,11 @@ var facing := 1
 var warning_shown := false
 var impact_shown := false
 var current_scale := START_SCALE
+# Body size. The support sets both to Rosa's size so Raelin rises out of her
+# circle like the other summons instead of growing into a giant.
+var start_s := START_SCALE
+var full_s := FULL_SCALE
+var own_circle := true   # false: the shared summon gate draws the circle
 
 var ground_node: Node2D = null
 var body_node: Node2D = null
@@ -104,11 +109,11 @@ func has_cracked_pavement() -> bool:
 
 
 func get_stand_anchor() -> Vector2:
-	return center - Vector2(float(facing) * STAND_OFFSET_X, 0.0)
+	return center - Vector2(float(facing) * STAND_OFFSET_X * full_s / FULL_SCALE, 0.0)
 
 
 func get_stomp_anchor() -> Vector2:
-	return center - Vector2(float(facing) * STOMP_OFFSET_X, 0.0)
+	return center - Vector2(float(facing) * STOMP_OFFSET_X * full_s / FULL_SCALE, 0.0)
 
 
 func get_phase() -> String:
@@ -249,8 +254,8 @@ func _sync_visuals() -> void:
 		return
 	var stand_anchor := get_stand_anchor()
 	var stomp_anchor := get_stomp_anchor()
-	var sc_x := START_SCALE
-	var sc_y := START_SCALE
+	var sc_x := start_s
+	var sc_y := start_s
 	var alpha := 1.0
 	var tint := Color.WHITE
 	var pose := 0
@@ -260,9 +265,9 @@ func _sync_visuals() -> void:
 	if clock < GROW_START:
 		var t := clampf(clock / GROW_START, 0.0, 1.0)
 		var e := _ease_out_cubic(t)
-		current_scale = START_SCALE
-		sc_x = START_SCALE
-		sc_y = START_SCALE
+		current_scale = start_s
+		sc_x = start_s
+		sc_y = start_s
 		alpha = clampf(t * 1.5, 0.0, 1.0)
 		lift = lerpf(-14.0, 0.0, e)
 		tint = Color("ff7864").lerp(Color.WHITE, e)
@@ -271,7 +276,7 @@ func _sync_visuals() -> void:
 	elif clock < GROW_END:
 		var t := clampf((clock - GROW_START) / (GROW_END - GROW_START), 0.0, 1.0)
 		var e := _ease_in_out_cubic(t)
-		current_scale = lerpf(START_SCALE, FULL_SCALE, e)
+		current_scale = lerpf(start_s, full_s, e)
 		sc_x = current_scale
 		sc_y = current_scale
 		var flare := sin(t * PI)
@@ -279,39 +284,39 @@ func _sync_visuals() -> void:
 		pose = 0
 		pos = stand_anchor
 	elif clock < KNEE_AT:
-		current_scale = FULL_SCALE
-		sc_x = FULL_SCALE
-		sc_y = FULL_SCALE
+		current_scale = full_s
+		sc_x = full_s
+		sc_y = full_s
 		pose = 0
 		pos = stand_anchor
 	elif clock < STOMP_AT:
 		var t := clampf((clock - KNEE_AT) / (STOMP_AT - KNEE_AT), 0.0, 1.0)
-		current_scale = FULL_SCALE
+		current_scale = full_s
 		pose = 1
 		pos = stand_anchor
 		if t < 0.85:
 			var rise := _ease_out_cubic(t / 0.85)
 			lift = 8.0 * rise + sin(t * 12.0) * 1.5
-			sc_x = FULL_SCALE
-			sc_y = FULL_SCALE * (1.0 + 0.02 * rise)
+			sc_x = full_s
+			sc_y = full_s * (1.0 + 0.02 * rise)
 		else:
 			var drop_t := (t - 0.85) / 0.15
 			lift = lerpf(8.0, -3.0, drop_t * drop_t)
-			sc_x = FULL_SCALE * (1.0 - 0.03 * drop_t)
-			sc_y = FULL_SCALE * (1.0 + 0.05 * drop_t)
+			sc_x = full_s * (1.0 - 0.03 * drop_t)
+			sc_y = full_s * (1.0 + 0.05 * drop_t)
 	elif clock < STAND_AT:
 		var t := clampf((clock - STOMP_AT) / (STAND_AT - STOMP_AT), 0.0, 1.0)
-		current_scale = FULL_SCALE
+		current_scale = full_s
 		pose = 2
 		pos = stomp_anchor
 		var squash := exp(-t * 11.0)
-		sc_x = FULL_SCALE * (1.0 + 0.09 * squash)
-		sc_y = FULL_SCALE * (1.0 - 0.08 * squash)
+		sc_x = full_s * (1.0 + 0.09 * squash)
+		sc_y = full_s * (1.0 - 0.08 * squash)
 		tint = Color.WHITE.lerp(Color(1.24, 1.02, 0.90, 1.0), squash * 0.45)
 	else:
 		var t := clampf((clock - STAND_AT) / (TOTAL_DURATION - STAND_AT), 0.0, 1.0)
 		var e := _ease_in_out_cubic(t)
-		current_scale = lerpf(FULL_SCALE, 0.30, e)
+		current_scale = lerpf(full_s, full_s * 0.30, e)
 		pose = 0
 		pos = stand_anchor
 		sc_x = current_scale
@@ -322,7 +327,7 @@ func _sync_visuals() -> void:
 
 	sprite.frame = pose
 	sprite.flip_h = facing < 0
-	sprite.position = pos + Vector2(0.0, -lift)
+	sprite.position = pos + Vector2(0.0, -lift * full_s / FULL_SCALE)
 	sprite.scale = Vector2(sc_x, sc_y)
 	sprite.modulate = Color(tint.r, tint.g, tint.b, alpha)
 
@@ -369,7 +374,7 @@ func _draw_ground(canvas: CanvasItem) -> void:
 		circle_alpha = clampf(sin(t * PI) * 0.65, 0.0, 0.65)
 		circle_scale = lerpf(1.15, 0.35, t)
 
-	if circle_alpha > 0.02:
+	if circle_alpha > 0.02 and own_circle:
 		var crx := 118.0 * circle_scale
 		var cry := 34.0 * circle_scale
 		var fill_pts := _ellipse_points(stand_anchor, crx, cry, 40)

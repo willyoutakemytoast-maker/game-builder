@@ -14,7 +14,7 @@ func cast(enemies:Array)->bool:
 	targets.clear()
 	for e in enemies:
 		if is_instance_valid(e) and e is Node2D and not targets.has(e):targets.append(e)
-	if targets.is_empty():return false
+	# An empty screen still casts: the storm plays with no one to strike.
 	elapsed=0.0
 	pose.emit(0)
 	return true

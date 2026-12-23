@@ -126,6 +126,9 @@ func _sync_hud_text(text: String) -> void:
 
 
 func _compute_cast_point() -> Vector2:
+	# Rosa-style: the circle opens beside the player, on the player's lane.
+	if host != null and host.has_method("summon_point"):
+		return host.summon_point()
 	var cam_left := 0.0
 	if host != null and host.has_node("Camera"):
 		cam_left = float(host.get_node("Camera").position.x) - 480.0
@@ -146,6 +149,9 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	var center := _compute_cast_point()
 	if not skill.cast(center):
 		return false
+	if host.has_method("summon_kit_scale"):
+		skill.scale = Vector2.ONE * host.summon_kit_scale(center.y)
+		host.open_summon_gate(self, skill)
 	_sync_hud_text("SABER   •   POCKET CHAOS!")
 	return true
 

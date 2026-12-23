@@ -11,6 +11,7 @@ const ICON_TEX := preload("res://embershade/icon32.png")
 
 const CAPS := {"miniboss": 0.15, "boss": 0.05}
 const BASE_Y := 438.0  # Ember's feet, middle-back lane like the other summons
+const CIRCLE_SHIFT := 33.0  # ember.gd draws Circle.png 33 px right of Ember's feet
 @export var enemy_damage: int = 2     # kit default 35 of 100 HP -> thugs have 3-6 HP here
 @export var friendly_damage: int = 1  # kit default 12 of 100 HP -> player has 6 HP
 # Tuned up from the kit's 6 throws / 86 x 35 blast: at kit values a volley hit 1.6 of 6 enemies.
@@ -156,6 +157,11 @@ func begin_cast(_caster_origin: Variant = null, _caster_facing: int = 0) -> bool
 	skill.street = Rect2(x0 - cam_left, top, maxf(1.0, x1 - x0), bottom - top)
 	skill.base = Vector2(clampf(x0 - cam_left + 85.0, 85.0, 300.0), BASE_Y)
 	skill.figure_scale = host.depth_scale(BASE_Y) if host.has_method("depth_scale") else 1.0
+	if host.has_method("summon_point"):
+		# Rosa-style: Ember steps out of her circle beside the player, on the player's lane.
+		var spot: Vector2 = host.summon_point()
+		skill.figure_scale = host.depth_scale(spot.y)
+		skill.base = spot - skill.position - Vector2(CIRCLE_SHIFT * skill.figure_scale, 0.0)
 	skill.throws = throws
 	skill.radius = blast_radius
 	skill.enemy_damage = enemy_damage
@@ -165,6 +171,12 @@ func begin_cast(_caster_origin: Variant = null, _caster_facing: int = 0) -> bool
 		players.append(host.actor)
 	if not skill.cast(players, _collect_target_enemies()):
 		return false
+	if host.has_method("open_summon_gate"):
+		host.open_summon_gate(self, skill, {
+			"anchor": skill.base + Vector2(CIRCLE_SHIFT * skill.figure_scale, 0.0),
+			"scale_mult": skill.figure_scale, "width": 128.0,
+			"close_at": 3.0 + float(throws) * 0.68 - 0.55,
+		})
 	_sync_hud_text("EMBER SHADE   •   TEA SERVICE!")
 	return true
 
