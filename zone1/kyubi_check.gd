@@ -78,11 +78,8 @@ func _run() -> void:
 	_assert_cond(k.beasts.filter(func(b): return b.visible).size() == 0, "Beasts must hide immediately when switching away from Kyubi")
 
 	# F1 + KEY_6 selection
-	var f1 := InputEventKey.new()
-	f1.keycode = KEY_F1
-	f1.pressed = true
-	hud._input(f1)
-	_assert_cond(hud.selecting_character, "F1 must open character select")
+	hud.open_hero_select()   # F2 > HERO > Enter opens the picker
+	_assert_cond(hud.selecting_character, "the hero picker opens")
 	var key6 := InputEventKey.new()
 	key6.keycode = KEY_6
 	key6.pressed = true

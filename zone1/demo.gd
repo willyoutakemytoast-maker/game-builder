@@ -981,116 +981,7 @@ var support_tapped := false
 func _input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo() or $HUD/Display.tuning or $HUD/Display.selecting_character:
 		return
-	if event is InputEventKey and event.keycode == KEY_TAB:
-		cycle_character()
-		return
-	# F3-F11 and 1-5 grant supports for playtesting; they are off in release exports.
-	var debug_keys := OS.is_debug_build()
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F3:
-		if not is_support_tossing() and is_instance_valid(lilreaper):
-			if equipped_support != lilreaper:
-				clear_support_charges(equipped_support)
-				set_support_charges(lilreaper, 1)
-				equip_support(lilreaper)
-			else:
-				grant_support_charge(lilreaper)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F4:
-		if not is_support_tossing() and is_instance_valid(raelin):
-			if equipped_support != raelin:
-				clear_support_charges(equipped_support)
-				set_support_charges(raelin, 1)
-				equip_support(raelin)
-			else:
-				grant_support_charge(raelin)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F5:
-		if not is_support_tossing() and is_instance_valid(rayn):
-			if equipped_support != rayn:
-				clear_support_charges(equipped_support)
-				set_support_charges(rayn, 1)
-				equip_support(rayn)
-			else:
-				grant_support_charge(rayn)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F6:
-		if not is_support_tossing() and is_instance_valid(exa):
-			if equipped_support != exa:
-				clear_support_charges(equipped_support)
-				set_support_charges(exa, 1)
-				equip_support(exa)
-			else:
-				grant_support_charge(exa)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F7:
-		if not is_support_tossing() and is_instance_valid(shyver):
-			if equipped_support != shyver:
-				clear_support_charges(equipped_support)
-				set_support_charges(shyver, 1)
-				equip_support(shyver)
-			else:
-				grant_support_charge(shyver)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F8:
-		if not is_support_tossing() and is_instance_valid(cora):
-			if equipped_support != cora:
-				clear_support_charges(equipped_support)
-				set_support_charges(cora, 1)
-				equip_support(cora)
-			else:
-				grant_support_charge(cora)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F9:
-		if not is_support_tossing() and is_instance_valid(saber):
-			if equipped_support != saber:
-				clear_support_charges(equipped_support)
-				set_support_charges(saber, 1)
-				equip_support(saber)
-			else:
-				grant_support_charge(saber)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F10:
-		if not is_support_tossing() and is_instance_valid(jc):
-			if equipped_support != jc:
-				clear_support_charges(equipped_support)
-				set_support_charges(jc, 1)
-				equip_support(jc)
-			else:
-				grant_support_charge(jc)
-			refresh_support_hud()
-		return
-	if debug_keys and event is InputEventKey and event.keycode == KEY_F11:
-		if not is_support_tossing() and is_instance_valid(jes):
-			if equipped_support != jes:
-				clear_support_charges(equipped_support)
-				set_support_charges(jes, 1)
-				equip_support(jes)
-			else:
-				grant_support_charge(jes)
-			refresh_support_hud()
-		return
-	if event is InputEventKey and event.keycode == KEY_F12:
-		load_zone(current_zone % 3 + 1, true)
-		return
-	if debug_keys and event is InputEventKey and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
-		var quick_map := {KEY_1: nachtnova, KEY_2: mango, KEY_3: bones, KEY_4: tulcavaryar, KEY_5: sylas, KEY_6: ember_shade, KEY_7: nodoka}
-		var target_sup: Node = quick_map[event.keycode]
-		if not is_support_tossing() and is_instance_valid(target_sup):
-			if equipped_support != target_sup:
-				clear_support_charges(equipped_support)
-				set_support_charges(target_sup, 1)
-				equip_support(target_sup)
-			else:
-				grant_support_charge(target_sup)
-			refresh_support_hud()
-		return
+	# Debug tools (hero, zone, supports, ...) all live in the F2 panel now.
 	if event is InputEventKey and event.keycode == KEY_R:
 		restart_tapped = true
 	var p1 = player_inputs[0]
@@ -1815,6 +1706,79 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, a
 	apply_depth_scale(e, e.position.y)
 	return e
 
+# --- F2 debug panel: balance for every hero, and tools ----------------------
+# Attack / special bonuses add to every hit of the current hero's combo and
+# special, whoever the hero is (combos and specials flag _hero_strike /
+# _special_strike while they resolve; hit_enemy adds the bonus once).
+var attack_bonus := 0
+var special_bonus := 0
+var god_mode := false
+var _special_strike := 0
+const MAX_DEBUG_BONUS := 6
+const SPECIAL_NAMES := {
+	"enter2credits": "BONK", "mags_noctis": "BONK RAIN", "comet_eclipse": "ECLIPSE BEAST",
+	"bowman": "HOLY LIGHT", "e_va": "NULL RIFT", "dark_kyubi": "LISANDRO LEGION",
+}
+
+
+func debug_scaled_damage(amount: int) -> int:
+	if amount <= 0:
+		return amount
+	if _special_strike > 0:
+		return amount + special_bonus
+	if _hero_strike > 0:
+		return amount + attack_bonus
+	return amount
+
+
+func hero_special_name() -> String:
+	return str(SPECIAL_NAMES.get(character_id, "SPECIAL"))
+
+
+func support_roster() -> Array:
+	return [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
+
+
+# Give the player one more charge of a support (equipping it if needed).
+func debug_give_support(index: int) -> void:
+	var roster := support_roster()
+	var who = roster[wrapi(index, 0, roster.size())]
+	if is_support_tossing() or not is_instance_valid(who):
+		return
+	if equipped_support != who:
+		clear_support_charges(equipped_support)
+		set_support_charges(who, 1)
+		equip_support(who)
+	else:
+		grant_support_charge(who)
+	refresh_support_hud()
+
+
+func debug_clear_wave() -> void:
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and enemies.has(e):
+			e.set_meta("life", 1)
+			hit_enemy(e, 1)
+
+
+func debug_refill() -> void:
+	hp = MAX_HP
+	hurt = 0.0
+	bonk_charges = MAX_BONKS
+	refresh()
+
+
+func debug_zone(zone_num: int) -> void:
+	load_zone(clampi(zone_num, 1, 3), true)
+
+
+func debug_reset_balance() -> void:
+	damage = DEFAULT_DAMAGE.duplicate()
+	set_enemy_hp_bonus(0)
+	attack_bonus = 0
+	special_bonus = 0
+
+
 # The hero picked on the character select screen (menu/menu.gd).
 const GameStateRef := preload("res://game_state.gd")
 
@@ -1960,6 +1924,7 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	# Already defeated (corpse, rift-swallowed or freed): never credit a second kill or drop.
 	if not is_instance_valid(e):
 		return false
+	amount = debug_scaled_damage(amount)
 	if enemies.has(e) and rival_blocks(e):
 		return false
 	# any() rather than has(): enemies is Array[Thug] and callers may pass other Sprite2D enemies.
@@ -2939,6 +2904,12 @@ const BONK_LANE_SPAN := 140.0
 const BONK_PUSH := 78.0
 
 func bonk_burst(push_min: float, push_max: float) -> void:
+	_special_strike += 1
+	_bonk_burst_impl(push_min, push_max)
+	_special_strike -= 1
+
+
+func _bonk_burst_impl(push_min: float, push_max: float) -> void:
 	var facing := player_facing()
 	camera_shake_time = maxf(camera_shake_time, 0.18)
 	camera_shake_amp = maxf(camera_shake_amp, 7.5)
@@ -3296,7 +3267,7 @@ func apply_support_friendly_fire(center: Vector2, dmg: int) -> void:
 func apply_raelin_friendly_fire(center: Vector2, dmg: int) -> void:
 	if is_reaper_cinematic_protected():
 		return
-	hp -= maxi(1, dmg)
+	hp -= 0 if god_mode else maxi(1, dmg)
 	hurt = 0.88
 	if is_support_tossing():
 		cancel_support_toss()
@@ -3371,7 +3342,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		elif bonk_rain_pending and special_press and bonk_ready:
 			if cast_mags_bonk_rain():
 				bonk_rain_pending = false
+		_special_strike += 1
 		mags_bonk_rain.step(dt)
+		_special_strike -= 1
 		if not is_mags_bonk_rain_active():
 			mags_sprite.step_combo(dt, attack, yo_taps)
 			mags_sprite.step_walk(dt, step.length() > 0.001, step.length())
@@ -3385,10 +3358,14 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			cast_comet_beast()
 		if is_comet_beast_active():
 			comet_beast.set_facing(hero.flip_h)
+			_special_strike += 1
 			comet_beast.step(dt, step.length() > 0.001, step.length(), attack, yo_taps)
+			_special_strike -= 1
 			yo_taps = 0
 		else:
+			_special_strike += 1
 			comet_beast.step(dt, false, 0.0, false, 0)
+			_special_strike -= 1
 			comet_sprite.step_combo(dt, attack, yo_taps)
 			yo_taps = 0
 			comet_sprite.step_walk(dt, step.length() > 0.001, step.length())
@@ -3405,7 +3382,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		elif holy_light_pending and special_press and bonk_ready:
 			if cast_bowman_holy_light():
 				holy_light_pending = false
+		_special_strike += 1
 		bowman_holy_light.step(dt)
+		_special_strike -= 1
 		if not is_bowman_holy_light_active():
 			bowman_sprite.step_combo(dt, attack, yo_taps)
 			bowman_sprite.step_walk(dt, step.length() > 0.001, step.length())
@@ -3423,7 +3402,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		elif null_rift_pending and special_press and bonk_ready:
 			if cast_eva_null_rift():
 				null_rift_pending = false
+		_special_strike += 1
 		eva_null_rift.step(dt)
+		_special_strike -= 1
 		if not is_eva_null_rift_active():
 			eva_sprite.step_combo(dt, attack, yo_taps)
 			eva_sprite.step_walk(dt, step.length() > 0.001)
@@ -3441,7 +3422,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		elif kyubi_legion_pending and special_press and bonk_ready:
 			if cast_kyubi_legion():
 				kyubi_legion_pending = false
+		_special_strike += 1
 		kyubi_legion.step(dt)
+		_special_strike -= 1
 		if not is_kyubi_legion_active():
 			kyubi_sprite.step_combo(dt, attack, yo_taps)
 			kyubi_sprite.step_walk(dt, step.length() > 0.001)
@@ -3476,19 +3459,27 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
 		if is_instance_valid(ctrl):
+			_special_strike += 1
 			ctrl.step(dt)
+			_special_strike -= 1
 	for slot in coop_holy_lights:
 		var ctrl = coop_holy_lights[slot]
 		if is_instance_valid(ctrl):
+			_special_strike += 1
 			ctrl.step(dt)
+			_special_strike -= 1
 	for slot in coop_null_rifts:
 		var ctrl = coop_null_rifts[slot]
 		if is_instance_valid(ctrl):
+			_special_strike += 1
 			ctrl.step(dt)
+			_special_strike -= 1
 	for slot in coop_kyubi_legions:
 		var ctrl = coop_kyubi_legions[slot]
 		if is_instance_valid(ctrl):
+			_special_strike += 1
 			ctrl.step(dt)
+			_special_strike -= 1
 	rival_gate = maxf(0.0, rival_gate - dt)
 	step_daggers(dt)
 	step_burns(dt)
@@ -3561,7 +3552,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				kyubi_sprite.sync_beasts()
 				continue
 			var enemy_dmg: int = damage.enemy + (int(e.damage_bonus) if "damage_bonus" in e else 0)
-			hp -= enemy_dmg
+			hp -= 0 if god_mode else enemy_dmg
 			hurt = 0.88
 			var push_dist: float = float(e.last_hit_push) if "last_hit_push" in e else 0.0
 			if push_dist > 0.0:
@@ -3578,6 +3569,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				refresh()
 				refresh_bonk_rain_homing()
 				return
+	if god_mode:
+		hp = MAX_HP
 	if camera_shake_time > 0.0:
 		camera_shake_time = maxf(0.0, camera_shake_time - dt)
 		var decay := clampf(camera_shake_time / 0.14, 0.0, 1.0)
@@ -3876,7 +3869,7 @@ func boss_hit_player(dmg: int, from_x: float, kind: Variant) -> bool:
 	if not boss_player_hittable():
 		return false
 	var k := str(kind) if kind is String else ("hammer" if bool(kind) else "jab")
-	hp -= maxi(1, dmg)
+	hp -= 0 if god_mode else maxi(1, dmg)
 	_cancel_player_actions()
 	camera_shake_time = maxf(camera_shake_time, 0.14)
 	camera_shake_amp = maxf(camera_shake_amp, 5.0)
@@ -3958,7 +3951,7 @@ func boss_throw_player(boss_facing: int, dmg: int) -> void:
 		hero_react.begin_throw()
 		return
 	boss_release_player()
-	hp -= maxi(1, dmg)
+	hp -= 0 if god_mode else maxi(1, dmg)
 	hurt = 0.88
 	camera_shake_time = maxf(camera_shake_time, 0.2)
 	camera_shake_amp = maxf(camera_shake_amp, 7.0)
@@ -4040,7 +4033,7 @@ func boss_toss_swept(prev: Vector2, cur: Vector2) -> void:
 
 # Floor contact after the throw: the shared player damage, once.
 func boss_toss_landed() -> void:
-	hp -= maxi(1, _toss_dmg)
+	hp -= 0 if god_mode else maxi(1, _toss_dmg)
 	_toss_dmg = 0
 	camera_shake_time = maxf(camera_shake_time, 0.2)
 	camera_shake_amp = maxf(camera_shake_amp, 7.0)

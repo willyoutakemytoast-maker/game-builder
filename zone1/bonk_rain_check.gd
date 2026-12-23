@@ -242,7 +242,7 @@ func enter_wave1_as_mags() -> void:
 	game.select_character("enter2credits")
 	game.feet = Vector2(152, 397)
 	await real_frames(2)
-	await real_tap(KEY_F1)
+	game.get_node("HUD/Display").open_hero_select()   # F2 > HERO > Enter
 	await real_tap(KEY_2)
 	real_key(KEY_D, true)
 	var n := 0

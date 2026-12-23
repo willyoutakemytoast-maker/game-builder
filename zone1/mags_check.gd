@@ -32,12 +32,12 @@ func check_registration_and_selection() -> void:
 	expect(not game.hero.visible and game.mags_sprite.visible, "Mags sprite visible and Panda sprite hidden")
 
 	# F1 character select overlay
-	tap(KEY_F1)
-	expect(hud.selecting_character, "F1 opens character select overlay")
+	hud.open_hero_select()   # F2 > HERO > Enter
+	expect(hud.selecting_character, "the hero picker opens")
 	tap(KEY_1)
 	expect(not hud.selecting_character and game.character_id == "enter2credits", "key 1 selects Enter2Credits")
-	tap(KEY_TAB)
-	expect(game.character_id == "mags_noctis", "Tab quick-switches to Mags Noctis")
+	game.cycle_character()
+	expect(game.character_id == "mags_noctis", "cycling heroes goes to Mags Noctis")
 
 	# Independent multiplayer input configuration
 	var inputs: Array = game.configure_multiplayer_inputs(2)

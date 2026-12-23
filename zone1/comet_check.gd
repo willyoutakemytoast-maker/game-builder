@@ -81,11 +81,8 @@ func _run() -> void:
 
 	# F1 + KEY_3 HUD selection
 	var hud := game.get_node("HUD/Display")
-	var f1 := InputEventKey.new()
-	f1.keycode = KEY_F1
-	f1.pressed = true
-	hud._input(f1)
-	_assert_cond(hud.selecting_character, "F1 should open character select")
+	hud.open_hero_select()   # F2 > HERO > Enter opens the picker
+	_assert_cond(hud.selecting_character, "the hero picker opens")
 	var key3 := InputEventKey.new()
 	key3.keycode = KEY_3
 	key3.pressed = true

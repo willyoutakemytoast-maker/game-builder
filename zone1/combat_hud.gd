@@ -196,7 +196,7 @@ func _draw_miniboss_bar() -> void:
 
 func _draw_keys() -> void:
 	var attack_label := "SLASH" if game.is_mags() else ("BRAWL" if game.is_comet() else ("DAGGER" if game.is_bowman() else ("WHIP" if game.is_eva() else ("ORBIT" if game.is_kyubi() else "YO-YO"))))
-	var keys := [[732, "J", attack_label], [799, "F1", "HERO"], [868, "F2", "TUNE"]]
+	var keys := [[790, "J", attack_label], [868, "F2", "DEBUG"]]
 	for key in keys:
 		var x: int = key[0]
 		var width := 25 if key[1].length() > 1 else 18
@@ -204,26 +204,33 @@ func _draw_keys() -> void:
 		draw_string(body_font, Vector2(x, 26), key[1], HORIZONTAL_ALIGNMENT_CENTER, width, 13, PAPER)
 		label(x + width + 5, 26, key[2], DIM, 12)
 
-const ROWS := ["yoyo", "bonk", "enemy", "toughness", "support"]
+# F2 debug panel. Balance rows work for every hero (labels follow the current
+# hero's weapon and special); tool rows switch hero / zone, give supports,
+# clear the wave, refill, god mode. Enter on HERO opens the full hero picker.
+const ROWS := ["attack", "special", "enemy", "toughness", "support", "hero", "zone", "give", "clear", "refill", "god"]
+const TOOL_START := 5
 var tuning := false
 var selecting_character := false
 var row := 0
 var char_cursor := 0
+var zone_pick := 1
+var give_pick := 0
+
+
+func open_hero_select() -> void:
+	selecting_character = true
+	tuning = false
+	char_cursor = game.Characters.index_of(game.character_id)
+
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_F1:
-		selecting_character = not selecting_character
-		if selecting_character:
-			tuning = false
-			char_cursor = game.Characters.index_of(game.character_id)
-		get_viewport().set_input_as_handled()
-		return
 	if event.keycode == KEY_F2:
-		tuning = not tuning
+		tuning = not (tuning or selecting_character)
+		selecting_character = false
 		if tuning:
-			selecting_character = false
+			zone_pick = int(game.current_zone)
 		get_viewport().set_input_as_handled()
 		return
 	if selecting_character:
@@ -265,127 +272,126 @@ func _input(event: InputEvent) -> void:
 		return
 	if not tuning:
 		return
+	var key: String = ROWS[row]
 	match event.keycode:
-		KEY_ESCAPE, KEY_ENTER:
+		KEY_ESCAPE:
 			tuning = false
 		KEY_BACKSPACE:
-			game.damage = game.DEFAULT_DAMAGE.duplicate()
-			game.set_enemy_hp_bonus(0)
+			game.debug_reset_balance()
 		KEY_UP, KEY_DOWN:
 			row = wrapi(row + (1 if event.keycode == KEY_DOWN else -1), 0, ROWS.size())
 		KEY_LEFT, KEY_RIGHT:
-			var delta_hp := 1 if event.keycode == KEY_RIGHT else -1
-			var key: String = ROWS[row]
-			if key == "toughness":
-				game.set_enemy_hp_bonus(game.enemy_hp_bonus + delta_hp)
-			elif key == "support":
-				game.set_tuner_support(game.get_tuner_support_index() + delta_hp)
-			else:
-				game.damage[key] = clampi(game.damage[key] + delta_hp, 1, game.MAX_HP)
+			var d := 1 if event.keycode == KEY_RIGHT else -1
+			match key:
+				"attack": game.attack_bonus = clampi(game.attack_bonus + d, 0, game.MAX_DEBUG_BONUS)
+				"special": game.special_bonus = clampi(game.special_bonus + d, 0, game.MAX_DEBUG_BONUS)
+				"enemy": game.damage["enemy"] = clampi(game.damage["enemy"] + d, 1, game.MAX_HP)
+				"toughness": game.set_enemy_hp_bonus(game.enemy_hp_bonus + d)
+				"support": game.set_tuner_support(game.get_tuner_support_index() + d)
+				"hero":
+					var roster: Array = game.get_registered_characters()
+					var idx: int = wrapi(game.Characters.index_of(game.character_id) + d, 0, roster.size())
+					game.select_character(roster[idx]["id"])
+				"zone": zone_pick = wrapi(zone_pick - 1 + d, 0, 3) + 1
+				"give": give_pick = wrapi(give_pick + d, 0, game.support_roster().size())
+				"god": game.god_mode = not game.god_mode
+		KEY_ENTER, KEY_SPACE, KEY_J:
+			match key:
+				"hero": open_hero_select()
+				"zone":
+					game.debug_zone(zone_pick)
+					tuning = false
+				"give": game.debug_give_support(give_pick)
+				"clear": game.debug_clear_wave()
+				"refill": game.debug_refill()
+				"god": game.god_mode = not game.god_mode
+				_: tuning = false
 	get_viewport().set_input_as_handled()
 
 func _draw_tuner() -> void:
-	draw_rect(Rect2(0, 44, 960, 496), Color("0c071955"))
-	draw_rect(Rect2(296, 80, 376, 322), Color("0a0618aa"))
-	draw_rect(Rect2(292, 75, 376, 322), INK)
-	draw_rect(Rect2(292, 75, 376, 3), GOLD)
-	draw_string(title, Vector2(314, 105), "BALANCE", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
-	label(595, 104, "PAUSED", DIM)
-	var names := ["YO-YO", "BONK", "THUG HIT", "ENEMY HP", "SUPPORT"]
-	var colors := [MINT, VIOLET, CORAL, GOLD, Color("9ec5ff")]
+	var px := 266.0
+	var pw := 428.0
+	var top := 50.0
+	var pitch := 30.0
+	var first := 60.0
+	var ph := first + ROWS.size() * pitch + 20.0 + 44.0
+	draw_rect(Rect2(0, 44, 960, 496), Color("0c071966"))
+	draw_rect(Rect2(px + 4, top + 4, pw, ph), Color("0a0618aa"))
+	draw_rect(Rect2(px, top, pw, ph), INK)
+	draw_rect(Rect2(px, top, pw, 3), GOLD)
+	draw_string(title, Vector2(px + 20, top + 30), "DEBUG", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
+	label(px + pw - 70, top + 29, "PAUSED", DIM)
+	var info: Dictionary = game.Characters.get_by_id(game.character_id)
+	var supports: Array = game.support_roster()
 	for i in ROWS.size():
-		var y := 120 + i * 39
 		var key: String = ROWS[i]
-		var toughness: bool = key == "toughness"
-		var is_sup: bool = key == "support"
-		var color: Color = colors[i]
-		var value: int = 0
-		var can_down := true
-		var can_up := true
-		if toughness:
-			value = game.enemy_hp_bonus
-			can_down = value > 0
-			can_up = value < game.MAX_ENEMY_BONUS
-		elif is_sup:
-			value = game.get_tuner_support_index()
-			can_down = true
-			can_up = true
-		else:
-			value = game.damage[key]
-			can_down = value > 1
-			can_up = value < game.MAX_HP
-		if i == row:
-			draw_rect(Rect2(305, y, 350, 35), EMPTY)
-			draw_rect(Rect2(305, y, 4, 35), color)
-			label(536 if is_sup else 558, y + 23, "<", GOLD if can_down else EDGE, 16)
-			label(638 if is_sup else 628, y + 23, ">", GOLD if can_up else EDGE, 16)
-		label(318, y + 23, names[i], PAPER if i == row else DIM, 15)
-		if toughness:
-			# Show the bonus over each thug's authored HP, e.g. "+2".
-			label(426, y + 23, "%d / %d HP" % [3 + value, 6 + value], DIM, 12)
-			label(586, y + 23, "+%d HP" % value, color, 14)
-		elif is_sup:
-			var sup_text := "NONE"
-			var sup_col := DIM
-			if value == 1:
-				sup_text = "ROSA x%d" % int(game.support.charges)
-				sup_col = MINT
-			elif value == 2:
-				sup_text = "REAPER x%d" % int(game.lilreaper.charges)
-				sup_col = Color("c4d8ff")
-			elif value == 3:
-				sup_text = "RAELIN x%d" % int(game.raelin.charges)
-				sup_col = Color("ff8a7a")
-			elif value == 4:
-				sup_text = "RAYN x%d" % int(game.rayn.charges)
-				sup_col = Color("8fd8ff")
-			elif value == 5:
-				sup_text = "EXA x%d" % int(game.exa.charges)
-				sup_col = Color("ff9ac2")
-			elif value == 6:
-				sup_text = "SHYVER x%d" % int(game.shyver.charges)
-				sup_col = Color("8ce8ff")
-			elif value == 7:
-				sup_text = "CORA x%d" % int(game.cora.charges)
-				sup_col = Color("e476ff")
-			elif value == 8:
-				sup_text = "SABER x%d" % int(game.saber.charges)
-				sup_col = Color("ffa84e")
-			elif value == 9:
-				sup_text = "J.C. x%d" % int(game.jc.charges)
-				sup_col = Color("ff665e")
-			elif value == 10:
-				sup_text = "JES x%d" % int(game.jes.charges)
-				sup_col = Color("66f0e0")
-			elif value == 11:
-				sup_text = "NOVA x%d" % int(game.nachtnova.charges)
-				sup_col = Color("c284ff")
-			elif value == 12:
-				sup_text = "MANGO x%d" % int(game.mango.charges)
-				sup_col = Color("f4c45c")
-			elif value == 13:
-				sup_text = "BONES x%d" % int(game.bones.charges)
-				sup_col = Color("7eff8e")
-			elif value == 14:
-				sup_text = "TULCA x%d" % int(game.tulcavaryar.charges)
-				sup_col = Color("b0e46e")
-			elif value == 15:
-				sup_text = "SYLAS x%d" % int(game.sylas.charges)
-				sup_col = Color("88ffcf")
-			elif value == 16:
-				sup_text = "EMBER x%d" % int(game.ember_shade.charges)
-				sup_col = Color("ff9a4a")
-			elif value == 17:
-				sup_text = "DRAGONS x%d" % int(game.nodoka.charges)
-				sup_col = Color("e0aaff")
-			label(552, y + 23, sup_text, sup_col, 13)
-		else:
-			for j in game.MAX_HP:
-				slash(426 + j * 18, y + 12, 15, 11, color if j < value else EDGE)
-			label(586, y + 23, "%d HP" % value, color, 14)
-	label(317, 339, "Up / Down   Select        Left / Right   Adjust", PAPER, 14)
-	label(317, 361, "Backspace   Defaults       F2   Resume", DIM)
-	label(317, 381, "Changes last until you close the game.", DIM, 12)
+		var y := top + first + i * pitch + (20.0 if i >= TOOL_START else 0.0)
+		if i == TOOL_START:
+			label(px + 20, y - 5, "TOOLS", Color(GOLD, 0.8), 12)
+		elif i == 0:
+			label(px + 20, y - 5, "BALANCE  (every hero)", Color(GOLD, 0.8), 12)
+		var name := ""
+		var value := ""
+		var col := DIM
+		var arrows := true
+		match key:
+			"attack":
+				name = "%s HIT" % str(info["weapon"])
+				value = "+%d dmg" % game.attack_bonus
+				col = MINT
+			"special":
+				name = game.hero_special_name()
+				value = "+%d dmg" % game.special_bonus
+				col = VIOLET
+			"enemy":
+				name = "THUG HIT"
+				value = "%d dmg" % game.damage["enemy"]
+				col = CORAL
+			"toughness":
+				name = "ENEMY HP"
+				value = "+%d HP" % game.enemy_hp_bonus
+				col = GOLD
+			"support":
+				name = "SUPPORT SLOT"
+				var sv: int = game.get_tuner_support_index()
+				value = "NONE" if sv == 0 else game.support_name(supports[sv - 1])
+				col = Color("9ec5ff")
+			"hero":
+				name = "HERO"
+				value = str(info["hud_name"])
+				col = PAPER
+			"zone":
+				name = "GO TO ZONE"
+				value = "ZONE %d" % zone_pick
+				col = PAPER
+			"give":
+				name = "GIVE SUPPORT"
+				value = game.support_name(supports[give_pick])
+				col = game.support_color(supports[give_pick])
+			"clear":
+				name = "CLEAR WAVE"
+				value = "Enter"
+				arrows = false
+			"refill":
+				name = "REFILL HP + SPECIAL"
+				value = "Enter"
+				arrows = false
+			"god":
+				name = "GOD MODE"
+				value = "ON" if game.god_mode else "OFF"
+				col = MINT if game.god_mode else DIM
+		var sel := i == row
+		if sel:
+			draw_rect(Rect2(px + 12, y, pw - 24, pitch - 4), EMPTY)
+			draw_rect(Rect2(px + 12, y, 4, pitch - 4), col if col != DIM else GOLD)
+			if arrows:
+				label(px + 226, y + 19, "<", GOLD, 15)
+				label(px + pw - 30, y + 19, ">", GOLD, 15)
+		label(px + 26, y + 19, name, PAPER if sel else DIM, 14)
+		label(px + 244, y + 19, value, col if sel else Color(col, 0.75), 14)
+	label(px + 20, top + ph - 30, "Up/Down  Row    Left/Right  Change    Enter  Do", PAPER, 12)
+	label(px + 20, top + ph - 12, "Backspace  Reset balance    F2 / Esc  Close    Enter on HERO: picker", DIM, 11)
+
 
 func _draw_character_select() -> void:
 	var roster: Array = game.get_registered_characters()
@@ -413,7 +419,7 @@ func _draw_character_select() -> void:
 		if active:
 			label(644, y + 25, "ACTIVE", MINT, 13)
 	label(254, panel_y + panel_h - 44, "Up / Down / 1-%d   Choose        Enter / Space   Confirm" % roster.size(), PAPER, 13)
-	label(254, panel_y + panel_h - 22, "Tab   Quick-Switch in Gameplay        F1 / Esc   Close", DIM, 12)
+	label(254, panel_y + panel_h - 22, "F2 / Esc   Close", DIM, 12)
 
 
 # Zone 3: boss name card during her intro, gate prompt, Level 1 results.

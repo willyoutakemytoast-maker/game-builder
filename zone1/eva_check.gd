@@ -73,18 +73,15 @@ func _run() -> void:
 	_assert_cond(wrapped_id == Characters.ENTER2CREDITS_ID, "cycling through remaining roster -> wrap to enter2credits")
 
 	var hud := game.get_node("HUD/Display")
-	var f1 := InputEventKey.new()
-	f1.keycode = KEY_F1
-	f1.pressed = true
-	hud._input(f1)
-	_assert_cond(hud.selecting_character, "F1 should open character select")
+	hud.open_hero_select()   # F2 > HERO > Enter opens the picker
+	_assert_cond(hud.selecting_character, "the hero picker opens")
 	var key5 := InputEventKey.new()
 	key5.keycode = KEY_5
 	key5.pressed = true
 	hud._input(key5)
 	_assert_cond(not hud.selecting_character and game.is_eva(), "KEY_5 should select E-Va and close overlay")
 
-	hud._input(f1)
+	hud.open_hero_select()
 	var key_up := InputEventKey.new()
 	key_up.keycode = KEY_UP
 	key_up.pressed = true
