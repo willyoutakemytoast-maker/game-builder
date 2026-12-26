@@ -269,7 +269,44 @@ const L3_ZONE3_WAVES := [   # The Boiling Lagoon (steam vents)
 # turning lanes; coolers heal 2 HP.
 const L3_PROP_KINDS := ["beach_chair", "cooler", "beach_barrel"]
 const L3_LANE_Y := [399.0, 450.0, 503.0]
-const LAST_LEVEL := 3
+# ---- Level 4 · When Life Gives You Lemons (Lemon kit, res://Level4) ----
+# Three citrus groups per zone from the kit's GROUPS; Zone 1 ends with the
+# six-enemy lemon rush. Zone 2 (freight lift) and Zone 3 (gilded doors) keep
+# their boss slots open. HP: lemon head 2, punk 3, zester 4, pucker 3,
+# rolling 5, squeeze 7, drop 2.
+const L4_ZONE1_WAVES := [   # The Sour Grove (falling fruit)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "lemon_head"], [3, false, "right", 2, "punk"], [2, false, "right", 0, "lemon_head"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[3, false, "right", 1, "pucker"], [2, false, "left", 2, "lemon_head"], [2, false, "right", 0, "drop"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the lemon rush by the truck
+		"thugs": [[2, false, "right", 1, "lemon_head"], [3, false, "right", 2, "punk"], [2, false, "left", 0, "lemon_head"],
+			[2, false, "right", 0, "drop"], [3, false, "bottom", 1, "pucker"], [2, false, "left", 2, "lemon_head"]]},
+]
+const L4_ZONE2_WAVES := [   # The Juice Works (conveyors, the press)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, true, "right", 1, "zester"], [3, false, "right", 2, "punk"], [3, false, "left", 0, "pucker"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[5, true, "right", 0, "rolling"], [4, true, "left", 2, "zester"], [2, false, "right", 1, "lemon_head"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # by the freight lift (mini-boss slot)
+		"thugs": [[7, true, "right", 1, "squeeze"], [3, false, "left", 0, "pucker"], [5, true, "right", 2, "rolling"]]},
+]
+const L4_ZONE3_WAVES := [   # The Citric Palace (acid pipes)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "drop"], [4, true, "right", 2, "zester"], [3, false, "left", 0, "punk"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[7, true, "right", 0, "squeeze"], [5, true, "left", 2, "rolling"], [2, false, "right", 1, "drop"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # by the gilded doors (boss slot)
+		"thugs": [[4, true, "right", 1, "zester"], [3, false, "left", 0, "pucker"], [7, true, "right", 2, "squeeze"], [2, false, "left", 2, "lemon_head"]]},
+]
+# Level 4 props (the kit's layout: six per zone from x 440, 330 apart).
+const L4_PROPS := [["citrus_crate", "lemon_stand", "sugar"], ["acid_barrel", "sugar", "citrus_crate"], ["dispenser", "statue", "acid_barrel"]]
+# Sour (Level 4 acid): 1 damage (the hit's), then 55% walking speed for 2 s.
+# A heavy knockback ends it.
+const SOUR_TIME := 2.0
+const SOUR_SLOW := 0.55
+var sour_t := 0.0
+const LAST_LEVEL := 4
 const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
 const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
 const Level2StreetScript := preload("res://level2/street.gd")
@@ -280,6 +317,8 @@ const SHOCK_DAMAGE := 1
 
 
 func zone_waves(level: int, zone: int) -> Array:
+	if level >= 4:
+		return [L4_ZONE1_WAVES, L4_ZONE2_WAVES, L4_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 3:
 		return [L3_ZONE1_WAVES, L3_ZONE2_WAVES, L3_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 2:
@@ -470,9 +509,12 @@ func is_kyubi() -> bool:
 	return character_id == Characters.DARK_KYUBI_ID
 
 func current_move_speed() -> Vector2:
+	var sp := _base_move_speed()
 	if latch_active():
-		return _base_move_speed() * LATCH_SLOW
-	return _base_move_speed()
+		sp *= LATCH_SLOW
+	if sour_active():
+		sp *= SOUR_SLOW
+	return sp
 
 
 func _base_move_speed() -> Vector2:
@@ -1342,6 +1384,10 @@ func _process(delta: float) -> void:
 	var yo: bool = p1.is_attack_pressed()
 	var bonk: bool = p1.is_special_pressed()
 	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
+	if sour_t > 0.0:
+		sour_t = maxf(0.0, sour_t - delta)
+		if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
+			sour_t = 0.0
 	if latch_active():
 		var lane_edge := absf(move.y) > 0.5 and absf(_latch_prev_y) <= 0.5
 		_latch_prev_y = move.y
@@ -1427,6 +1473,9 @@ func _process(delta: float) -> void:
 			_apply_floor_shock()
 			level2_street.step_coast(delta, wave_active, feet, player_facing())
 			_apply_coast_hazards()
+			level2_street.step_citrus(delta, wave_active, feet, player_facing())
+			_apply_citrus_hazards()
+			_apply_belts(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
@@ -1499,6 +1548,16 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if current_level == 4:
+		for k in 6:
+			var lane4 := (k + current_zone - 1) % 3
+			var kind4: String = L4_PROPS[current_zone - 1][k % 3]
+			var p5: Node2D = Zone2PropScript.new()
+			p5.setup(kind4, Vector2(440.0 + k * 330.0, L3_LANE_Y[lane4]))
+			p5.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p5)
+			zone2_props.append(p5)
+		return
 	if current_level == 3:
 		for k in 6:
 			var lane3 := (k + current_zone - 1) % 3
@@ -1610,8 +1669,13 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 		camera_shake_amp = maxf(camera_shake_amp, 3.0)
 		if not support_drop_pool.is_empty():
 			spawn_prop_support_drop(world_pos, gacha_pick(SupportGachaScript.EPIC))
-	elif kind == "cooler":
+	elif kind == "cooler" or kind == "citrus_crate" or kind == "lemon_stand" or kind == "sugar":
 		hp = mini(MAX_HP, hp + 2)
+	elif kind == "statue":
+		hp = mini(MAX_HP, hp + 3)
+	elif kind == "dispenser" or kind == "acid_barrel":
+		if is_instance_valid(level2_street):
+			level2_street.add_pool(world_pos.x, world_pos.y)
 	elif kind == "trash_can" or kind == "ice_bucket":
 		hp = mini(MAX_HP, hp + 2)
 	elif kind == "brazier":
@@ -1839,6 +1903,7 @@ func update_pose() -> void:
 	hero.frame = int(walk_travel / WALK_STRIDE) % 8
 
 func reset_wave() -> void:
+	sour_t = 0.0
 	if latch_active():
 		end_ankle_latch(false)
 	stop_summon_gates()
@@ -1943,6 +2008,7 @@ func reset_wave() -> void:
 	start_life(0.0)
 
 func defeat(from_x: float = NAN) -> void:
+	sour_t = 0.0
 	if latch_active():
 		end_ankle_latch(false)
 	# Preserve the fight and held input: require a fresh press after respawn.
@@ -3881,9 +3947,66 @@ func _apply_coast_hazards() -> void:
 			break
 
 
+# Level 4 fruit, press, pipe and acid pools: each burst hits each fighter once.
+func _apply_citrus_hazards() -> void:
+	var st = level2_street
+	if st.citrus.is_empty():
+		return
+	for hit in st.citrus_hits(feet):
+		var key := "hero_c%d" % int(hit[0])
+		if _shock_hit_id.has(key):
+			continue
+		_shock_hit_id[key] = true
+		if str(hit[1]) == "press":
+			hazard_hit_player(2, feet.x + 60.0, true)
+		else:
+			hazard_hit_player(1, feet.x + 60.0, false, true)
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if not bool(e.get_meta("entered", false)) or bool(e.get("down")):
+			continue
+		for hit2 in st.citrus_hits(e.position):
+			var key2 := "%d_c%d" % [e.get_instance_id(), int(hit2[0])]
+			if _shock_hit_id.has(key2):
+				continue
+			_shock_hit_id[key2] = true
+			var b := wave_bounds()
+			apply_reaction_strike(e, "knockdown", -1, 2 if str(hit2[1]) == "press" else 1, {
+				"attack_id": next_attack_id("citrus"), "wall": b.x,
+				"duration": 0.8, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+			})
+			break
+
+
+# Level 4 Zone 2 conveyors carry the hero and walking enemies along.
+func _apply_belts(dt: float) -> void:
+	var st = level2_street
+	var b := wave_bounds()
+	var push: float = st.belt_push(feet)
+	if push != 0.0 and not (is_instance_valid(hero_react) and hero_react.carried_or_flying()) and player_launch_time <= 0.0:
+		feet.x = clampf(feet.x + push * dt, b.x, b.y)
+	for e in enemies:
+		if not is_instance_valid(e) or e.has_method("is_boss_body") or str(e.get("rival")) == "drop":
+			continue
+		if bool(e.get("down")) or (e.has_method("_status_busy") and e._status_busy()):
+			continue
+		var ep: float = st.belt_push(e.position)
+		if ep != 0.0:
+			e.position.x = clampf(e.position.x + ep * dt, b.x, b.y)
+
+
+func start_sour() -> void:
+	sour_t = SOUR_TIME
+
+
+func sour_active() -> bool:
+	return sour_t > 0.0
+
+
 # A floor hazard hit (shock tile): a jolt and a short recoil; knockdown for the
-# coast's surf and steam.
-func hazard_hit_player(dmg: int, from_x: float, knockdown: bool = false) -> bool:
+# coast's surf and steam; Sour for Level 4's acid.
+func hazard_hit_player(dmg: int, from_x: float, knockdown: bool = false, sour: bool = false) -> bool:
 	if hurt > 0.0 or respawn_guard > 0.0 or is_reaper_cinematic_protected() or soul_returning():
 		return false
 	hp -= 0 if god_mode else maxi(1, dmg)
@@ -3898,8 +4021,14 @@ func hazard_hit_player(dmg: int, from_x: float, knockdown: bool = false) -> bool
 		for tile in hero_react.TIMELINES["backhand"]["tiles"]:
 			dur += float(tile[1])
 		hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5
+		sour_t = 0.0
 		if latch_active():
 			end_ankle_latch(false)
+		return true
+	if sour:
+		start_sour()
+		if is_instance_valid(hero_react):
+			hero_react.play_hit("sour", from_x)
 		return true
 	if ENEMY_HIT_REACTIONS and is_instance_valid(hero_react):
 		hero_react.play_hit("cross", from_x)
@@ -3920,7 +4049,7 @@ var _latch_prev_y := 0.0
 
 
 func latch_active() -> bool:
-	return is_instance_valid(latch_crab) and latch_t > 0.0
+	return is_instance_valid(latch_crab) and latch_t > 0.0 and enemies.has(latch_crab)
 
 
 func start_ankle_latch(e: Node) -> void:
@@ -3933,6 +4062,9 @@ func start_ankle_latch(e: Node) -> void:
 
 
 func step_ankle_latch(dt: float, shakes: int) -> void:
+	if not latch_crab.is_latched():
+		end_ankle_latch(false)
+		return
 	# Knocked flat by something else: the crab lets go.
 	if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
 		end_ankle_latch(false)
@@ -4294,6 +4426,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				for tile in hero_react.TIMELINES[react]["tiles"]:
 					dur += float(tile[1])
 				hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5   # can't be hit again while down
+				sour_t = 0.0
 				camera_shake_time = maxf(camera_shake_time, 0.14)
 				camera_shake_amp = maxf(camera_shake_amp, 5.0)
 				continue
@@ -4308,6 +4441,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				hero_react.play_hit(react, e.position.x)
 			if str(e.get("last_contact")) == "snapper" and e.has_method("start_latch"):
 				start_ankle_latch(e)
+			if react == "sour" or str(e.get("last_contact")) == "acid":
+				start_sour()
 			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
 			if hit_shake > 0.0:
 				camera_shake_time = maxf(camera_shake_time, hit_shake)
@@ -4594,6 +4729,7 @@ func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 
 func exit_prompt_text() -> String:
 	match current_level:
+		4: return "THE GILDED DOORS  ^"
 		3: return "TO THE WHIRLPOOL  >"
 		2: return "TAKE THE LIFT  v"
 	return "ENTER THE CLUB  ^"
@@ -4605,6 +4741,7 @@ func exit_x() -> float:
 
 func level_tagline() -> String:
 	match current_level:
+		4: return "When life gives you lemons..."
 		3: return "The Crimson Coast is clear"
 		2: return "Going down: the lift to the basement"
 	return "You made it inside Club Tartarus"
@@ -4754,6 +4891,17 @@ func enemy_hit_reaction(e) -> String:
 			return "hammer"
 		"slam", "ghost":
 			return "backhand"
+		# Level 4 citrus
+		"headbutt":
+			return "jab"
+		"grate":
+			return "hammer"
+		"roll":
+			return "backhand"
+		"squeeze":
+			return "bull_rush"
+		"acid":
+			return "sour"
 	if str(e.get("archetype_id")) == "heavy":
 		return "backhand"
 	_light_hit_flip = not _light_hit_flip

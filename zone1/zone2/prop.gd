@@ -38,6 +38,13 @@ const KINDS := {
 	"cooler": {"strip": preload("res://Level3/props/cooler.png"), "hp": 1, "loop": 0.0},
 	"beach_chair": {"strip": preload("res://Level3/props/chair.png"), "hp": 1, "loop": 0.0},
 	"beach_barrel": {"strip": preload("res://Level3/props/barrel.png"), "hp": 1, "loop": 0.0},
+	# Level 4 (Lemon kit): intact, cracked, burst, debris; 160x144, pivot (80,136).
+	"citrus_crate": {"strip": preload("res://Level4/props/crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"lemon_stand": {"strip": preload("res://Level4/props/stand.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"sugar": {"strip": preload("res://Level4/props/sugar.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"statue": {"strip": preload("res://Level4/props/statue.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"dispenser": {"strip": preload("res://Level4/props/dispenser.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"acid_barrel": {"strip": preload("res://Level4/props/barrel.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 }
 const STRIP_CELL := Vector2(96, 96)
 const STRIP_PIVOT := Vector2(48, 88)
@@ -89,7 +96,8 @@ func setup(p_kind: String, pos: Vector2) -> void:
 		sprite.frame = 0
 		sprite.centered = true
 		sprite.scale = Vector2.ONE
-		sprite.offset = STRIP_CELL * 0.5 - STRIP_PIVOT
+		var cell: Vector2 = spec.get("cell", STRIP_CELL)
+		sprite.offset = cell * 0.5 - Vector2(spec.get("pivot", STRIP_PIVOT))
 		sprite.position = Vector2.ZERO
 		sprite.flip_h = false
 		sprite.visible = true
@@ -117,13 +125,13 @@ func is_strip() -> bool:
 
 func intact_half_width() -> float:
 	if is_strip():
-		return 30.0 * absf(scale.x)
+		return (30.0 if not KINDS[kind].has("cell") else 44.0) * absf(scale.x)
 	return float((KINDS[kind]["tex"] as Texture2D).get_width()) * ART_SCALE * 0.5 * absf(scale.x)
 
 
 func intact_height() -> float:
 	if is_strip():
-		return 70.0
+		return 70.0 if not KINDS[kind].has("cell") else 100.0
 	return float((KINDS[kind]["tex"] as Texture2D).get_height()) * ART_SCALE
 
 

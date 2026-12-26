@@ -435,8 +435,24 @@ func _draw_character_select() -> void:
 
 
 # Zone 3: boss name card during her intro, gate prompt, Level 1 results.
+# Sour (Level 4): three stars circle the hero's head while slowed.
+func _draw_sour_stars() -> void:
+	if not game.has_method("sour_active") or not game.sour_active():
+		return
+	var cam_l: float = game.get_node("Camera").position.x - 480.0
+	var sc: float = float(game.actor.scale.y) if "actor" in game and game.actor != null else 1.0
+	var clock := Time.get_ticks_msec() / 1000.0
+	for j in 3:
+		var a := clock * 6.0 + float(j) * TAU / 3.0
+		var x := float(game.feet.x) - cam_l + 26.0 * cos(a)
+		var y := float(game.feet.y) - 112.0 * sc + sin(a) * 7.0
+		draw_rect(Rect2(x - 4, y, 9, 2), Color("ffdf20"))
+		draw_rect(Rect2(x, y - 4, 2, 9), Color("ffffaf"))
+
+
 # Snapper latch (Level 3): the shake-off prompt over the hero.
 func _draw_latch_hint() -> void:
+	_draw_sour_stars()
 	if not game.has_method("latch_active") or not game.latch_active():
 		return
 	var cam_l: float = game.get_node("Camera").position.x - 480.0

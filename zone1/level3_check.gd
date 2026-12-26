@@ -120,6 +120,14 @@ func _run() -> void:
 	for i in int(1.9 / DT):
 		g._process(DT)
 	expect(not g.latch_active(), "the latch lets go after 1.85 s")
+	# A support freezing the latched crab frees the hero as well.
+	e = arena(g, "red_snapper")
+	wait_for_hit(g, e, 8.0)
+	expect(g.latch_active(), "snapper latches (freeze test)")
+	e.apply_freeze("test", 1.0)
+	g._process(DT)
+	g._process(DT)
+	expect(not g.latch_active() and absf(g.current_move_speed().x - g._base_move_speed().x) < 0.01, "a frozen snapper lets go and the hero is free")
 
 	e = arena(g, "blue_shell", 600.0)
 	expect(e.guard_up() or true, "")
@@ -237,7 +245,7 @@ func _run() -> void:
 	for i in 120:
 		g._process(DT)
 	expect(g.gate_state == "complete" and done[0], "Level 3 complete")
-	expect(not g.has_next_level(), "Level 3 is the last level for now")
+	expect(g.has_next_level(), "Level 4 follows Level 3")
 
 	print("level3_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

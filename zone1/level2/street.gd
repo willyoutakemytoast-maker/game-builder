@@ -13,6 +13,13 @@ extends Node2D
 #     the right (390 px/s, 3.25 s). Every 5.3 s during a wave.
 #   Level 3 Zone 3 steam: a patch by the hero is marked for 1 s, then erupts
 #     (live for 0.68 s). Every 3.6 s during a wave.
+#   Level 4 (Lemon kit, res://Level4), a flashing oval marks each one 1.05 s
+#   ahead, by the hero, during waves:
+#     Zone 1 falling fruit (every 4.4 s): Sour on impact (0.23 s).
+#     Zone 2 hydraulic press (every 5.7 s): 2 damage and a knockdown (0.23 s);
+#       four conveyor belts push fighters along at 59 px/s.
+#     Zone 3 dripping pipe (every 4.8 s): an acid pool, Sour for 1.64 s.
+#     Broken dispensers and barrels leave an acid pool too (add_pool).
 
 const WIDTH := 2560
 const LIMIT := WIDTH - 960
@@ -34,7 +41,26 @@ const BACKDROPS := {
 		2: preload("res://Level3/zone2/backdrop.png"),
 		3: preload("res://Level3/zone3/backdrop.png"),
 	},
+	4: {
+		1: preload("res://Level4/zone1/backdrop.png"),
+		2: preload("res://Level4/zone2/backdrop.png"),
+		3: preload("res://Level4/zone3/backdrop.png"),
+	},
 }
+const L4_ART := {
+	"fall": preload("res://Level4/fx/fall.png"),       # 4 x 112x112, pivot (56,104)
+	"splash": preload("res://Level4/fx/splash.png"),   # 4 x 160x126, pivot (80,118)
+	"pool": preload("res://Level4/fx/pool.png"),       # 4 x 160x64, pivot (80,56)
+	"belt": preload("res://Level4/fx/belt.png"),       # 3 x 256x48, pivot (128,24)
+	"press": preload("res://Level4/fx/press.png"),     # 3 x 160x240, pivot (80,232)
+	"pipe": preload("res://Level4/fx/pipe.png"),       # 3 x 160x240, pivot (108,232)
+}
+const L4_EVERY := {1: 4.4, 2: 5.7, 3: 4.8}
+const L4_WARN := 1.05
+const LANE_Y := [399.0, 450.0, 503.0]
+# Zone 2 conveyors: [x, lane, direction]
+const BELTS := [[470.0, 1, 1], [1020.0, 0, -1], [1450.0, 2, 1], [2060.0, 1, -1]]
+const BELT_SPEED := 59.0
 const SHOCK_TEX := preload("res://level2/zone1/shock_tile.png")
 const SHOCK_EVERY := 3.2            # seconds between discharges while a wave is on
 const PATTERNS := ["lane", "checker", "columns"]
@@ -55,6 +81,11 @@ var level := 2
 var zone := 1
 var backdrop: Sprite2D
 var tiles_layer: Node2D           # above the backdrop, below the fighters
+var top_layer: Node2D             # the press, the pipe, falling fruit: over the fighters
+var clock := 0.0
+# Level 4 hazards: {"type": fall/press/pipe/pool, "x", "y", "t" (from -warn), "id"}
+var citrus: Array = []
+var citrus_wait := 3.0
 var _view_left := 0.0
 var rng := RandomNumberGenerator.new()
 
@@ -83,11 +114,17 @@ func _ready() -> void:
 	tiles_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tiles_layer.draw.connect(_draw_tiles)
 	add_child(tiles_layer)
+	top_layer = Node2D.new()
+	top_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	top_layer.z_as_relative = false
+	top_layer.z_index = 4
+	top_layer.draw.connect(_draw_top)
+	add_child(top_layer)
 	set_zone(zone)
 
 
 func set_level_zone(lv: int, z: int) -> void:
-	level = clampi(lv, 2, 3)
+	level = clampi(lv, 2, 4)
 	set_zone(z)
 
 
@@ -100,6 +137,8 @@ func set_zone(z: int) -> void:
 	shock_wait = 1.6
 	coast.clear()
 	coast_wait = 3.0
+	citrus.clear()
+	citrus_wait = 3.0
 	_redraw_tiles()
 
 
@@ -233,12 +272,128 @@ func coast_hits(p: Vector2) -> Array:
 	return out
 
 
+# ------------------------------------------------------- Level 4 hazards
+
+func step_citrus(dt: float, live: bool, hero: Vector2, facing: int) -> void:
+	clock += dt
+	for h in citrus.duplicate():
+		h["t"] = float(h["t"]) + dt
+		var life := 1.65 if (h["type"] == "pipe" or h["type"] == "pool") else 0.54
+		if float(h["t"]) > life:
+			citrus.erase(h)
+	if level == 4 and live:
+		citrus_wait -= dt
+		if citrus_wait <= 0.0:
+			citrus_wait = float(L4_EVERY[zone])
+			var x := clampf(hero.x + facing * 36.0, _view_left + 68.0, _view_left + 892.0)
+			_add_citrus(["fall", "press", "pipe"][zone - 1], x, hero.y, L4_WARN)
+	_redraw_tiles()
+
+
+func add_pool(x: float, y: float) -> void:
+	_add_citrus("pool", x, y, 0.32)
+
+
+func _add_citrus(kind: String, x: float, y: float, delay: float) -> void:
+	coast_id += 1
+	citrus.append({"type": kind, "x": x, "y": y, "t": -delay, "id": coast_id})
+
+
+# Live Level 4 hazards at p: [[id, kind]] (kind "press" hits hard; the rest are Sour).
+func citrus_hits(p: Vector2) -> Array:
+	var out := []
+	for h in citrus:
+		var t: float = h["t"]
+		if t < 0.0:
+			continue
+		var liquid: bool = h["type"] == "pipe" or h["type"] == "pool"
+		if t >= (1.64 if liquid else 0.23):
+			continue
+		var w := 62.0 if h["type"] == "press" else (54.0 if liquid else 45.0)
+		if absf(p.x - float(h["x"])) < w and absf(p.y - float(h["y"])) < 26.0:
+			out.append([int(h["id"]), str(h["type"])])
+	return out
+
+
+# Zone 2 conveyor push at p (px/s along x).
+func belt_push(p: Vector2) -> float:
+	if level != 4 or zone != 2:
+		return 0.0
+	for b in BELTS:
+		if absf(p.x - float(b[0])) < 117.0 and absf(p.y - LANE_Y[int(b[1])]) < 22.0:
+			return float(b[2]) * BELT_SPEED
+	return 0.0
+
+
 func _redraw_tiles() -> void:
 	if is_instance_valid(tiles_layer):
 		tiles_layer.queue_redraw()
+	if is_instance_valid(top_layer):
+		top_layer.queue_redraw()
+
+
+func _oval(cx: float, y: float, w: float) -> void:
+	for i in 42:
+		var a := float(i) * TAU / 42.0
+		var col := Color("ffef4a") if int(clock * 8.0) % 2 else Color("f15a11")
+		tiles_layer.draw_rect(Rect2(cx + cos(a) * w, y + 13.0 * sin(a), 5, 3), col)
+
+
+func _draw_citrus_floor() -> void:
+	if level == 4 and zone == 2:
+		for b in BELTS:
+			var bx: float = b[0]
+			var by: float = LANE_Y[int(b[1])] + 7.0
+			var d: int = int(b[2])
+			var f := int(clock * 8.0) % 3
+			tiles_layer.draw_set_transform(Vector2(bx, by), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
+			tiles_layer.draw_texture_rect_region(L4_ART["belt"], Rect2(Vector2(-128, -24), Vector2(256, 48)), Rect2(f * 256, 0, 256, 48))
+			tiles_layer.draw_set_transform(Vector2.ZERO)
+			for j in 8:
+				var mx := bx + float(posmod(j * 28 + int(clock * BELT_SPEED) * d + 2800, 224)) - 112.0
+				tiles_layer.draw_rect(Rect2(mx, by - 18.0, 6, 2), Color("ffdb62"))
+	for h in citrus:
+		var t: float = h["t"]
+		var x: float = h["x"]
+		var y: float = h["y"]
+		if t < 0.0:
+			_oval(x, y, 62.0 if h["type"] == "press" else 46.0)
+		match str(h["type"]):
+			"fall":
+				if t >= 0.0:
+					tiles_layer.draw_texture_rect_region(L4_ART["splash"], Rect2(Vector2(x - 80, y - 118), Vector2(160, 126)), Rect2(mini(3, int(t * 8.0)) * 160, 0, 160, 126))
+			"pipe", "pool":
+				if t >= 0.0:
+					tiles_layer.draw_texture_rect_region(L4_ART["pool"], Rect2(Vector2(x - 80, y + 9 - 56), Vector2(160, 64)), Rect2((int(t * 9.0) % 4) * 160, 0, 160, 64))
+
+
+func _draw_top() -> void:
+	for h in citrus:
+		var t: float = h["t"]
+		var x: float = h["x"]
+		var y: float = h["y"]
+		match str(h["type"]):
+			"fall":
+				if t < 0.0:
+					var fy := y - 477.0 * minf(1.0, absf(t) / 0.72)
+					top_layer.draw_texture_rect_region(L4_ART["fall"], Rect2(Vector2(x - 56, fy - 104), Vector2(112, 112)), Rect2((int(clock * 9.0) % 4) * 112, 0, 112, 112))
+			"press":
+				var dist := clampf(maxf((-t - 0.01) * 3.5, (t - 0.21) * 3.4), 0.0, 1.0)
+				var v := y - 217.0 * dist
+				top_layer.draw_rect(Rect2(x - 15, 44, 30, maxf(0.0, v - 93.0)), Color("41233a"))
+				top_layer.draw_rect(Rect2(x - 8, 44, 10, maxf(0.0, v - 93.0)), Color("9e6f5c"))
+				var pf := 2 - roundi(dist * 2.0)
+				top_layer.draw_texture_rect_region(L4_ART["press"], Rect2(Vector2(x - 80, v - 232), Vector2(160, 240)), Rect2(pf * 160, 0, 160, 240))
+			"pipe":
+				if t < 0.72:
+					top_layer.draw_rect(Rect2(x - 70, 44, 27, maxf(0.0, y - 263.0)), Color("162b23"))
+					top_layer.draw_rect(Rect2(x - 64, 44, 6, maxf(0.0, y - 263.0)), Color("588531"))
+					var qf := 0 if t < -0.69 else (1 if t < 0.0 or t > 0.54 else 2)
+					top_layer.draw_texture_rect_region(L4_ART["pipe"], Rect2(Vector2(x - 108, y - 232), Vector2(160, 240)), Rect2(qf * 160, 0, 160, 240))
 
 
 func _draw_tiles() -> void:
+	_draw_citrus_floor()
 	var f := frame()
 	if f >= 0 and f <= 7:
 		for tl in shock_tiles:
