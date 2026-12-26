@@ -510,7 +510,7 @@ func _draw_zone3_story() -> void:
 			draw_string(body_font, Vector2(0, 460), next, HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
 
 
-# Fail screen: all lives gone. CONTINUE restarts this level at Zone 1.
+# Fail screen: all lives gone. CONTINUE follows demo.continue_from (spot / zone / level).
 func _draw_game_over() -> void:
 	if not game.game_over:
 		return
@@ -524,7 +524,7 @@ func _draw_game_over() -> void:
 		return
 	var unlimited: bool = int(game.START_CONTINUES) < 0
 	var left: int = 99 if unlimited else int(game.continues_left)
-	var line := "Continue from Zone 1 with %d lives?" % game.START_LIVES
+	var line: String = game.continue_rule_text()
 	if not unlimited:
 		line += "   Continues left: %d" % left
 	if left <= 0:

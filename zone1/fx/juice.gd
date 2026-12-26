@@ -164,5 +164,27 @@ func afterimage(src: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55), life: 
 	_spawned.append([a, life + 0.1])
 
 
+# An expanding gold ring on the floor (the continue burst).
+func shockwave(pos: Vector2, radius: float = 300.0, life: float = 0.45) -> void:
+	var ring := Node2D.new()
+	ring.position = pos
+	ring.set_meta("r", 10.0)
+	ring.set_meta("a", 1.0)
+	ring.draw.connect(func():
+		var r: float = ring.get_meta("r")
+		var a: float = ring.get_meta("a")
+		ring.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.32))
+		ring.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(1.0, 0.8, 0.45, a), 6.0)
+		ring.draw_arc(Vector2.ZERO, r * 0.82, 0.0, TAU, 48, Color(1.0, 1.0, 0.85, a * 0.6), 2.0)
+		ring.draw_set_transform(Vector2.ZERO))
+	add_child(ring)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_method(func(v: float):
+		ring.set_meta("r", v)
+		ring.queue_redraw(), 10.0, radius, life).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float): ring.set_meta("a", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
+	_spawned.append([ring, life + 0.1])
+
+
 func live_count() -> int:
 	return _spawned.size()

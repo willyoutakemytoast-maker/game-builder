@@ -156,7 +156,15 @@ const START_LIVES := 3
 var lives := START_LIVES
 # Continues: each one restarts the level at Zone 1 with full lives. When they
 # run out, the fail screen only offers the title: the run is over.
-const START_CONTINUES := 2        # -1: unlimited continues (old feel)
+const START_CONTINUES := 2
+# Where CONTINUE puts you back (fail screen):
+#   "spot"  right where you fell: the fight, its enemies and any boss damage
+#           stay; a clearing burst knocks nearby enemies back (arcade style)
+#   "zone"  the start of the zone you fell in (bosses start fresh)
+#   "level" Zone 1 of the level (the old rule)
+const CONTINUE_FROM := "spot"
+var continue_from: String = CONTINUE_FROM   # tests and the F2 panel may change it
+const CONTINUE_BURST_RADIUS := 300.0        # -1: unlimited continues (old feel)
 const BONUS_ROUND := true         # false: straight to the results after the boss (old feel)
 var continues_left := START_CONTINUES
 
@@ -2101,9 +2109,71 @@ func resolve_game_over(choice: int) -> void:
 	if choice == 1:
 		get_tree().change_scene_to_file("res://menu/menu.tscn")
 		return
-	load_zone(1)
-	start_life(1.25)
+	match continue_from:
+		"spot":
+			_continue_on_the_spot()
+		"zone":
+			load_zone(current_zone, true)
+			lives = START_LIVES
+			start_life(1.25)
+		_:
+			load_zone(1)
+			start_life(1.25)
 	respawn_guard = RESPAWN_GUARD
+
+
+# CONTINUE on the spot: full lives, health and specials, the fight as it was
+# (its enemies, any boss damage), and a burst that knocks nearby enemies back
+# and clears thrown things, so you don't land in a crowd.
+func _continue_on_the_spot() -> void:
+	lives = START_LIVES
+	start_life(0.6)
+	hurt = 0.0
+	if is_instance_valid(actor):
+		actor.modulate.a = 1.0
+	continue_burst()
+	refresh()
+
+
+func continue_burst() -> void:
+	var b := wave_bounds()
+	for e in enemies.duplicate():
+		if not is_instance_valid(e):
+			continue
+		if e.has_method("clear_hazards"):
+			e.clear_hazards()
+		if e.has_method("release_latch"):
+			e.release_latch()
+		var d: Vector2 = e.position - feet
+		if d.length() > CONTINUE_BURST_RADIUS:
+			continue
+		var away := 1 if d.x >= 0.0 else -1
+		if e.has_method("is_boss_body"):
+			# Bosses keep their health; they're just shoved back a step.
+			e.position.x = clampf(e.position.x + away * 140.0, b.x, b.y)
+			continue
+		apply_reaction_strike(e, "knockdown", away, 0, {
+			"attack_id": next_attack_id("continue"), "wall": b.y if away > 0 else b.x,
+			"duration": 1.0, "fall_duration": 0.14, "allow_grounded": true, "breaks_armor": true,
+		})
+	if is_instance_valid(level2_street):
+		level2_street.coast.clear()
+		level2_street.citrus.clear()
+		level2_street.shock_t = -1.0
+		level2_street.shock_tiles.clear()
+	if is_instance_valid(fx):
+		fx.shockwave(feet)
+		fx.dust(feet, true)
+		fx.sparks(feet - Vector2(0, 50), Color("ffcb78"), true)
+	camera_shake_time = maxf(camera_shake_time, 0.2)
+	camera_shake_amp = maxf(camera_shake_amp, 6.0)
+
+
+func continue_rule_text() -> String:
+	match continue_from:
+		"spot": return "Get back up right here with %d lives?" % START_LIVES
+		"zone": return "Restart this zone with %d lives?" % START_LIVES
+	return "Continue from Zone 1 with %d lives?" % START_LIVES
 
 
 func step_game_over(delta: float, p1) -> void:
