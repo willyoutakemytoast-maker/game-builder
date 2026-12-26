@@ -154,6 +154,10 @@ static func pad_name(binding: String) -> String:
 
 # Short hint for the HUD, e.g. "J" or "E / RT".
 static func hint(action: String, with_pad := false) -> String:
+	# Android branch: with the touch controls on, name the on-screen button.
+	var touch = Engine.get_main_loop().root.get_node_or_null("/root/TouchControls") if Engine.get_main_loop() is SceneTree else null
+	if touch != null and bool(touch.get("enabled")) and touch.BUTTONS.has(action):
+		return str(touch.BUTTONS[action]["label"])
 	var ks := keys_for(action)
 	var s := key_name(ks[0]) if not ks.is_empty() else "-"
 	if with_pad:

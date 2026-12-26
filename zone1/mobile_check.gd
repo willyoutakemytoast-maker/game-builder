@@ -102,5 +102,12 @@ func _run() -> void:
 	touch(4, tc.BUTTONS["back"]["pos"], false)
 	await frames(1)
 
+	# On-screen prompts name the touch buttons, not keyboard keys.
+	var Controls = load("res://controls.gd")
+	expect(Controls.hint("attack") == "ATK" and Controls.hint("support") == "SUP", "prompts name the touch buttons (%s)" % Controls.hint("attack"))
+	tc.enabled = false
+	expect(Controls.hint("attack") != "ATK", "keyboard names come back without touch")
+	tc.enabled = true
+
 	print("mobile_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
