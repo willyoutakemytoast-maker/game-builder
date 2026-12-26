@@ -361,10 +361,11 @@ func _draw_citrus_floor() -> void:
 		match str(h["type"]):
 			"fall":
 				if t >= 0.0:
-					tiles_layer.draw_texture_rect_region(L4_ART["splash"], Rect2(Vector2(x - 80, y - 118), Vector2(160, 126)), Rect2(mini(3, int(t * 8.0)) * 160, 0, 160, 126))
+					tiles_layer.draw_texture_rect_region(L4_ART["splash"], Rect2(Vector2(x - 80, y - 118), Vector2(160, 126)), Rect2(mini(3, int(t * 8.0)) * 160, 0, 160, 126), Color(1, 1, 1, clampf((0.54 - t) / 0.2, 0.0, 1.0)))
 			"pipe", "pool":
 				if t >= 0.0:
-					tiles_layer.draw_texture_rect_region(L4_ART["pool"], Rect2(Vector2(x - 80, y + 9 - 56), Vector2(160, 64)), Rect2((int(t * 9.0) % 4) * 160, 0, 160, 64))
+					var pa := clampf(t / 0.1, 0.0, 1.0) * clampf((1.65 - t) / 0.3, 0.0, 1.0)
+					tiles_layer.draw_texture_rect_region(L4_ART["pool"], Rect2(Vector2(x - 80, y + 9 - 56), Vector2(160, 64)), Rect2((int(t * 9.0) % 4) * 160, 0, 160, 64), Color(1, 1, 1, pa))
 
 
 func _draw_top() -> void:
@@ -414,7 +415,8 @@ func _draw_tiles() -> void:
 						tiles_layer.draw_rect(Rect2(j + a * 2, y + a * 2, 3, 3), Color("87f5fe"))
 			else:
 				var wf := int(t * 9.0) % 4
-				tiles_layer.draw_texture_rect_region(WAVE_TEX, Rect2(Vector2(x - 112, y - 136), Vector2(224, 144)), Rect2(wf * 224, 0, 224, 144))
+				var wa := clampf(t / 0.12, 0.0, 1.0) * clampf((SURF_LIFE - t) / 0.4, 0.0, 1.0)
+				tiles_layer.draw_texture_rect_region(WAVE_TEX, Rect2(Vector2(x - 112, y - 136), Vector2(224, 144)), Rect2(wf * 224, 0, 224, 144), Color(1, 1, 1, wa))
 		else:
 			if t < 0.0:
 				var col := Color("ffbd59") if int(t * 8.0) % 2 == 0 else Color("f25520")
@@ -422,4 +424,5 @@ func _draw_tiles() -> void:
 					var a2 := float(i) * TAU / 30.0
 					tiles_layer.draw_rect(Rect2(x + cos(a2) * 41.0, y + 12.0 * sin(a2), 4, 2), col)
 			var sf := 0 if t < 0.0 else (1 if t < 0.16 else (2 if t < STEAM_LIVE else 3))
-			tiles_layer.draw_texture_rect_region(STEAM_TEX, Rect2(Vector2(x - 72, y - 184), Vector2(144, 192)), Rect2(sf * 144, 0, 144, 192))
+			var sa := clampf((STEAM_LIFE - t) / 0.3, 0.0, 1.0)
+			tiles_layer.draw_texture_rect_region(STEAM_TEX, Rect2(Vector2(x - 72, y - 184), Vector2(144, 192)), Rect2(sf * 144, 0, 144, 192), Color(1, 1, 1, sa))

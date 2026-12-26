@@ -100,6 +100,16 @@ var nut_from := Vector2.ZERO
 var nut_at := Vector2.ZERO
 var nut_crack := -1.0
 var latch_follow := Vector2.ZERO
+var _trail_t := 0.0
+
+
+# Effects pass: fast movers leave fading afterimages (host fx_afterimage).
+func _trail(dt: float, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> void:
+	_trail_t -= dt
+	if _trail_t <= 0.0:
+		_trail_t = 0.035
+		if host != null and host.has_method("fx_afterimage"):
+			host.fx_afterimage(self, tint)
 const COOLDOWN := 1.5
 const LANE_ALIGN := 10.0
 const KNIFE_SPEED := 550.0
@@ -484,6 +494,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		"blue_shell":
 			_set_pose(2)
 			if r_time < 0.17:
+				_trail(dt, Color(0.7, 0.85, 1.0, 0.5))
 				position.x = clampf(position.x + r_dir * SHELL_LUNGE * dt, bounds.x, bounds.y)
 			var fwd2 := (player - position).x * r_dir
 			if not r_hit and absf(gap.y) < 22.0 and fwd2 >= -10.0 and fwd2 < 85.0:
@@ -528,6 +539,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		"ghost":
 			_set_pose(2)
 			if r_time < GHOST_DASH_TIME:
+				_trail(dt, Color(0.75, 0.9, 1.0, 0.5))
 				position.x = clampf(position.x + r_dir * GHOST_DASH * dt, bounds.x, bounds.y)
 			gap = player - position
 			if not r_hit and absf(gap.y) < 24.0 and absf(gap.x) < 54.0:
@@ -539,6 +551,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		"lemon_head":
 			_set_pose(2)
 			if r_time < 0.24:
+				_trail(dt, Color(1.0, 0.95, 0.5, 0.5))
 				position.x = clampf(position.x + r_dir * HEADBUTT_SPEED * dt, bounds.x, bounds.y)
 			gap = player - position
 			if not r_hit and absf(gap.y) < 26.0 and absf(gap.x) < 58.0 and gap.x * r_dir > -36.0:
@@ -562,6 +575,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		"rolling":
 			_set_pose(1 + int(r_time * 17.0) % 2 if r_time < ROLL_TIME else 3)
 			if r_time < ROLL_TIME:
+				_trail(dt, Color(1.0, 0.95, 0.5, 0.5))
 				position.x = clampf(position.x + r_dir * ROLL_SPEED * dt, bounds.x, bounds.y)
 			gap = player - position
 			if not r_hit and absf(gap.y) < 26.0 and absf(gap.x) < 59.0:
@@ -597,6 +611,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 				_recover()
 		"charger":
 			_set_pose(2)
+			_trail(dt)
 			position.x += r_dir * RUSH_SPEED * dt
 			gap = player - position
 			if not r_hit and absf(gap.y) < RUSH_HIT.y and absf(gap.x) < RUSH_HIT.x:

@@ -98,6 +98,11 @@ var zone1_waves: Array = []
 var _prop_hit_cd := 0.0
 
 const Zone3StreetScript := preload("res://zone3/street.gd")
+# Effects pass (fx/juice.gd): hit-stop, sparks, dust, droplets, embers,
+# afterimages, glow. Switches live in that script.
+const JuiceScript := preload("res://fx/juice.gd")
+var fx: Node2D = null
+var _hero_mode_seen := ""
 const MenogaScript := preload("res://Menoga/menoga_boss.gd")
 const BreakerScript := preload("res://Breaker/breaker_boss.gd")
 var breaker: Sprite2D = null
@@ -387,6 +392,9 @@ func _ready() -> void:
 	level2_street.z_index = -10
 	level2_street.visible = false
 	add_child(level2_street)
+	fx = JuiceScript.new()
+	fx.z_index = 2
+	add_child(fx)
 	silver.contact.connect(silver_hit)
 	add_child(support)
 	add_child(lilreaper)
@@ -1343,6 +1351,8 @@ func _collect_p1_taps() -> void:
 		p1.support_tapped = false
 
 func _process(delta: float) -> void:
+	if is_instance_valid(fx):
+		fx.step(delta)
 	var menu_paused: bool = $HUD/Display.tuning or $HUD/Display.selecting_character
 	if is_instance_valid(lilreaper) and lilreaper.requiem != null and is_instance_valid(lilreaper.requiem.audio):
 		lilreaper.requiem.audio.stream_paused = menu_paused
@@ -1384,6 +1394,11 @@ func _process(delta: float) -> void:
 	var yo: bool = p1.is_attack_pressed()
 	var bonk: bool = p1.is_special_pressed()
 	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
+	if is_instance_valid(hero_react) and is_instance_valid(fx):
+		var hm := str(hero_react.mode) if hero_react.active() else ""
+		if hm == "down" and _hero_mode_seen != "down":
+			fx.dust(feet, true)
+		_hero_mode_seen = hm
 	if sour_t > 0.0:
 		sour_t = maxf(0.0, sour_t - delta)
 		if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
@@ -1660,7 +1675,14 @@ func hero_reaches_prop(p: Node2D) -> bool:
 	return hero_reaches(feet, player_facing(), tip, PROP_LANE, p, half)
 
 
+func _prop_fx(world_pos: Vector2) -> void:
+	if is_instance_valid(fx):
+		fx.dust(world_pos, true)
+		fx.sparks(world_pos - Vector2(0, 30), Color("e8c08a"))
+
+
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
+	_prop_fx(world_pos)
 	if kind == "newspaper_box" or kind == "gold_urn":
 		if not support_drop_pool.is_empty():
 			spawn_prop_support_drop(world_pos, gacha_pick())
@@ -2250,6 +2272,11 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 		entry = "left"
 	spawn_thug(Vector2(x, lane_y(x, lane)), lane, life, tough, entry)
 
+func _hook_fx(e: Node) -> void:
+	if "reaction" in e and e.reaction != null and not e.reaction.landed.is_connected(fx_landed.bind(e)):
+		e.reaction.landed.connect(fx_landed.bind(e))
+
+
 func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
 	var arch := archetype if not archetype.is_empty() else "standard"
 	var is_rival := EnemyArchetypesRef.is_rival(arch)
@@ -2301,6 +2328,7 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, a
 	$Actors.add_child(e)
 	enemies.append(e)
 	apply_depth_scale(e, e.position.y)
+	_hook_fx(e)
 	return e
 
 # --- F2 debug panel: balance for every hero, and tools ----------------------
@@ -2540,8 +2568,10 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	var life: int = e.get_meta("life") - amount
 	if life > 0:
 		e.set_meta("life", life)
+		fx_enemy_hit(e, false)
 		return false
 	e.set_meta("life", 0)
+	fx_enemy_hit(e, true)
 	if e.is_in_group(&"enemies"):
 		e.remove_from_group(&"enemies")
 	if e.has_method("clear_hazards"):
@@ -2578,6 +2608,45 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	note_kill(e.get_meta("tough", false))
 	roll_support_drop(drop_at, SupportGachaScript.EPIC if str(e.get_meta("rank", "normal")) == "miniboss" else 0)
 	return true
+
+# Effects for a landed hit on an enemy. Sparks every time (one burst per enemy
+# per 0.08 s); hit-stop for kills, boss hits and the hero's own attacks, never
+# for damage that ticks on its own.
+func fx_enemy_hit(e: Node2D, killed: bool) -> void:
+	if not is_instance_valid(fx) or not is_instance_valid(e):
+		return
+	var now := Time.get_ticks_msec()
+	if not killed and now - int(e.get_meta("fx_spark_ms", -1000)) < 80:
+		return
+	e.set_meta("fx_spark_ms", now)
+	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
+	fx.sparks(e.position - Vector2(0, 46.0 * sc), JuiceScript.SPARK, killed)
+	if e.has_method("is_boss_body"):
+		fx.hit_stop(0.09 if killed else 0.06)
+	elif killed:
+		fx.hit_stop(0.07)
+	elif player_attacking():
+		fx.hit_stop(0.04)
+
+
+# The hero gets hit: a short stop and a burst; heavier for knockdowns.
+func fx_hero_hit(heavy: bool) -> void:
+	if not is_instance_valid(fx):
+		return
+	var sc: float = absf(actor.scale.y) if actor != null and actor.scale.y != 0.0 else 1.0
+	fx.sparks(feet - Vector2(0, 50.0 * sc), Color("ff8a7a"), heavy)
+	fx.hit_stop(0.08 if heavy else 0.05)
+
+
+func fx_afterimage(s: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> void:
+	if is_instance_valid(fx):
+		fx.afterimage(s, tint)
+
+
+func fx_landed(e: Node2D) -> void:
+	if is_instance_valid(fx) and is_instance_valid(e):
+		fx.dust(e.position, bool(e.get_meta("tough", false)))
+
 
 # Reusable enemy-agnostic reaction strike resolver. Works for Thug and any future
 # enemy Sprite2D that owns an EnemyReaction child named/bound as `reaction`.
@@ -3928,7 +3997,8 @@ func _apply_coast_hazards() -> void:
 		var key := "hero_%d" % int(id)
 		if not _shock_hit_id.has(key):
 			_shock_hit_id[key] = true
-			hazard_hit_player(1, feet.x + 60.0, true)
+			if hazard_hit_player(1, feet.x + 60.0, true) and is_instance_valid(fx):
+				fx.droplets(feet, Color("7fe8ff"))
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
 			continue
@@ -3939,6 +4009,8 @@ func _apply_coast_hazards() -> void:
 			if _shock_hit_id.has(key2):
 				continue
 			_shock_hit_id[key2] = true
+			if is_instance_valid(fx):
+				fx.droplets(e.position, Color("7fe8ff"))
 			var b := wave_bounds()
 			apply_reaction_strike(e, "knockdown", -1, 1, {
 				"attack_id": next_attack_id("coast"), "wall": b.x,
@@ -3971,6 +4043,11 @@ func _apply_citrus_hazards() -> void:
 			if _shock_hit_id.has(key2):
 				continue
 			_shock_hit_id[key2] = true
+			if is_instance_valid(fx):
+				if str(hit2[1]) == "press":
+					fx.dust(e.position, true)
+				else:
+					fx.droplets(e.position, Color("d7e94a"))
 			var b := wave_bounds()
 			apply_reaction_strike(e, "knockdown", -1, 2 if str(hit2[1]) == "press" else 1, {
 				"attack_id": next_attack_id("citrus"), "wall": b.x,
@@ -4009,6 +4086,9 @@ func sour_active() -> bool:
 func hazard_hit_player(dmg: int, from_x: float, knockdown: bool = false, sour: bool = false) -> bool:
 	if hurt > 0.0 or respawn_guard > 0.0 or is_reaper_cinematic_protected() or soul_returning():
 		return false
+	fx_hero_hit(knockdown or dmg >= 2)
+	if sour and is_instance_valid(fx):
+		fx.droplets(feet, Color("d7e94a"))
 	hp -= 0 if god_mode else maxi(1, dmg)
 	hurt = 0.6
 	break_player_combo()
@@ -4427,6 +4507,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 					dur += float(tile[1])
 				hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5   # can't be hit again while down
 				sour_t = 0.0
+				fx_hero_hit(true)
 				camera_shake_time = maxf(camera_shake_time, 0.14)
 				camera_shake_amp = maxf(camera_shake_amp, 5.0)
 				continue
@@ -4439,6 +4520,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			# Light hits recoil from where the enemy's push left the hero.
 			if react != "" and is_instance_valid(hero_react):
 				hero_react.play_hit(react, e.position.x)
+			fx_hero_hit(false)
 			if str(e.get("last_contact")) == "snapper" and e.has_method("start_latch"):
 				start_ankle_latch(e)
 			if react == "sour" or str(e.get("last_contact")) == "acid":
@@ -4944,6 +5026,7 @@ func _cancel_player_actions() -> void:
 func boss_hit_player(dmg: int, from_x: float, kind: Variant) -> bool:
 	if not boss_player_hittable():
 		return false
+	fx_hero_hit(true)
 	var k := str(kind) if kind is String else ("hammer" if bool(kind) else "jab")
 	hp -= 0 if god_mode else maxi(1, dmg)
 	_cancel_player_actions()
@@ -5332,11 +5415,17 @@ func burn_getup_time(e: Node) -> float:
 
 
 # One fire hit: damage plus the burn reaction. Returns true if it KO'd.
+func _fire_fx(e: Node2D) -> void:
+	if is_instance_valid(fx) and is_instance_valid(e):
+		fx.embers(e.position)
+
+
 func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, attack_id: Variant = null) -> bool:
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
 	var rank := str(e.get_meta("rank", "normal"))
 	var aid: Variant = attack_id if attack_id != null else next_attack_id("fire")
+	_fire_fx(e)
 	if is_burning(e):
 		return hit_enemy(e, dmg, false) if dmg > 0 else false
 	if rank == "boss" or rank == "miniboss" or e.has_method("is_boss_body"):
