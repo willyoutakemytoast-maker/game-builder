@@ -33,7 +33,15 @@ const KINDS := {
 	"hydrant": {"tex": preload("res://props/hydrant.png"), "brk": preload("res://props/hydrant_break.png"), "hp": 1, "loop": 1.6},
 	"fusebox": {"tex": preload("res://props/fusebox.png"), "brk": preload("res://props/fusebox_break.png"), "hp": 1, "loop": 0.75},
 	"brazier": {"tex": preload("res://props/brazier.png"), "brk": preload("res://props/brazier_break.png"), "hp": 1, "loop": 3.0},
+	# Level 3 (Crimson Coast kit): 4-frame strips (intact, then breaking), 96x96
+	# cells, pivot (48,88), at the kit's 1:1 scale. One hit breaks them.
+	"cooler": {"strip": preload("res://Level3/props/cooler.png"), "hp": 1, "loop": 0.0},
+	"beach_chair": {"strip": preload("res://Level3/props/chair.png"), "hp": 1, "loop": 0.0},
+	"beach_barrel": {"strip": preload("res://Level3/props/barrel.png"), "hp": 1, "loop": 0.0},
 }
+const STRIP_CELL := Vector2(96, 96)
+const STRIP_PIVOT := Vector2(48, 88)
+const STRIP_FPS := 9.0
 const DEBRIS_HOLD := 1.6
 const DEBRIS_FADE := 0.6
 
@@ -74,6 +82,21 @@ func setup(p_kind: String, pos: Vector2) -> void:
 		fx_overlay.z_index = 2
 		fx_overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(fx_overlay)
+	if spec.has("strip"):
+		sprite.texture = spec["strip"]
+		sprite.hframes = 4
+		sprite.vframes = 1
+		sprite.frame = 0
+		sprite.centered = true
+		sprite.scale = Vector2.ONE
+		sprite.offset = STRIP_CELL * 0.5 - STRIP_PIVOT
+		sprite.position = Vector2.ZERO
+		sprite.flip_h = false
+		sprite.visible = true
+		sprite.modulate = Color.WHITE
+		queue_redraw()
+		return
+	sprite.scale = Vector2(ART_SCALE, ART_SCALE)
 	var tex: Texture2D = spec["tex"]
 	sprite.texture = tex
 	sprite.hframes = 1
@@ -88,11 +111,19 @@ func setup(p_kind: String, pos: Vector2) -> void:
 	queue_redraw()
 
 
+func is_strip() -> bool:
+	return KINDS[kind].has("strip")
+
+
 func intact_half_width() -> float:
+	if is_strip():
+		return 30.0 * absf(scale.x)
 	return float((KINDS[kind]["tex"] as Texture2D).get_width()) * ART_SCALE * 0.5 * absf(scale.x)
 
 
 func intact_height() -> float:
+	if is_strip():
+		return 70.0
 	return float((KINDS[kind]["tex"] as Texture2D).get_height()) * ART_SCALE
 
 
@@ -106,6 +137,12 @@ func take_hit(from_x: float) -> bool:
 		intact = false
 		fx_timer = float(KINDS[kind]["loop"])
 		break_t = 0.0
+		if is_strip():
+			sprite.frame = 1
+			sprite.flip_h = _jet_dir < 0
+			broken.emit(self, kind, position)
+			queue_redraw()
+			return true
 		sprite.texture = KINDS[kind]["brk"]
 		sprite.hframes = 4
 		sprite.vframes = 3
@@ -128,6 +165,11 @@ func step(dt: float) -> void:
 		return
 	fx_timer = maxf(0.0, fx_timer - dt)
 	break_t += dt
+	if is_strip():
+		sprite.frame = mini(3, 1 + int(break_t * STRIP_FPS))
+		sprite.modulate.a = clampf(1.0 - (break_t - 3.0 / STRIP_FPS - DEBRIS_HOLD) / DEBRIS_FADE, 0.0, 1.0)
+		queue_redraw()
+		return
 	var f := floori(break_t * FPS)
 	var looping := float(KINDS[kind]["loop"]) > 0.0
 	if f >= 12:

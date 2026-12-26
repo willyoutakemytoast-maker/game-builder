@@ -61,6 +61,7 @@ func _draw() -> void:
 		_draw_miniboss_bar()
 		_draw_go_prompt()
 		_draw_zone3_story()
+	_draw_latch_hint()
 	_draw_game_over()
 	if tuning:
 		_draw_tuner()
@@ -434,6 +435,19 @@ func _draw_character_select() -> void:
 
 
 # Zone 3: boss name card during her intro, gate prompt, Level 1 results.
+# Snapper latch (Level 3): the shake-off prompt over the hero.
+func _draw_latch_hint() -> void:
+	if not game.has_method("latch_active") or not game.latch_active():
+		return
+	var cam_l: float = game.get_node("Camera").position.x - 480.0
+	var hx: float = float(game.feet.x) - cam_l
+	var hy: float = float(game.feet.y) - 150.0
+	var left: int = maxi(0, int(game.LATCH_SHAKES) - int(game.latch_shakes))
+	var msg := "TAP %s TO SHAKE  (%d)" % [Controls.hint("attack"), left]
+	draw_rect(Rect2(hx - 90, hy - 18, 180, 24), Color(0.06, 0.04, 0.12, 0.85))
+	draw_string(title, Vector2(hx - 90, hy), msg, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("ffcb78"))
+
+
 func _draw_zone3_story() -> void:
 	if not ("current_zone" in game) or int(game.current_zone) != 3:
 		return
@@ -449,7 +463,7 @@ func _draw_zone3_story() -> void:
 			draw_string(body_font, Vector2(0, 520), Controls.hint("attack") + "  skip", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * a))
 	if game.gate_prompt_visible() and sin(Time.get_ticks_msec() * 0.008) > -0.2:
 		var cam_left: float = game.get_node("Camera").position.x - 480.0
-		var gx: float = 2080.0 - cam_left
+		var gx: float = float(game.exit_x()) - cam_left
 		draw_rect(Rect2(gx - 92, 70, 184, 30), Color(0.06, 0.04, 0.12, 0.8))
 		draw_rect(Rect2(gx - 92, 70, 184, 30), MINT, false, 2.0)
 		draw_string(title, Vector2(gx - 92, 92), game.exit_prompt_text(), HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
@@ -458,7 +472,7 @@ func _draw_zone3_story() -> void:
 		draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
 		var c := Color(1, 1, 1, k)
 		draw_string(title, Vector2(0, 190), "LEVEL %d COMPLETE" % int(game.current_level), HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
-		var tagline := "You made it inside Club Tartarus" if int(game.current_level) == 1 else "Going down: the lift to the basement"
+		var tagline: String = game.level_tagline()
 		draw_string(title, Vector2(0, 226), tagline, HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
 		var secs := int(game.level_time)
 		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]

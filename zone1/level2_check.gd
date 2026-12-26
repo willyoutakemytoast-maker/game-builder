@@ -58,7 +58,7 @@ func _run() -> void:
 	expect(g.equipped_support == sup and sup != null, "the support slot carries into Level 2")
 	expect(g.gate_state == "closed", "Level 2 starts with no exit open")
 	expect(g.level2_street.visible and not g.get_node("Street").visible and not g.zone2_street.visible and not g.zone3_street.visible, "only the Level 2 backdrop shows")
-	expect(g.level2_street.backdrop.texture == L2Street.BACKDROPS[1], "Zone 1 shows the dance floor backdrop")
+	expect(g.level2_street.backdrop.texture == L2Street.BACKDROPS[2][1], "Zone 1 shows the dance floor backdrop")
 	expect(g.waves.size() == 6 and g.waves[0]["trigger"] == 340.0, "Level 2 Zone 1 has its own 6 waves")
 	expect(g.street_max_x() == g.ZONE2_STREET_MAX_X, "Level 2 zones are the full 2560 wide")
 
@@ -74,7 +74,7 @@ func _run() -> void:
 	g.refresh()
 	expect(asked[0], "Zone 1 ends at the VIP door")
 	g.load_zone(2, true)
-	expect(g.level2_street.backdrop.texture == L2Street.BACKDROPS[2], "Zone 2 shows the VIP lounge backdrop")
+	expect(g.level2_street.backdrop.texture == L2Street.BACKDROPS[2][2], "Zone 2 shows the VIP lounge backdrop")
 	expect(g.rival_turn_limit() == 2, "two rivals may attack at once in Level 2")
 
 	# --- Zone 2: the last wave brings the stand-in mini-boss.
@@ -86,7 +86,7 @@ func _run() -> void:
 	if is_instance_valid(g.breaker):
 		g.breaker.queue_free()
 	g.load_zone(3, true)
-	expect(g.level2_street.backdrop.texture == L2Street.BACKDROPS[3], "Zone 3 shows the boiler room backdrop")
+	expect(g.level2_street.backdrop.texture == L2Street.BACKDROPS[2][3], "Zone 3 shows the boiler room backdrop")
 	expect(g.waves.size() == 5, "Zone 3 has 5 waves; the arena is left empty for the boss")
 	for w in g.waves:
 		expect(not w.has("boss"), "no boss in Level 2 Zone 3 yet")
@@ -104,10 +104,14 @@ func _run() -> void:
 	expect(g.gate_state == "entering" and not g.bonus_active(), "into the lift, with no bonus round in Level 2")
 	steps(g, 100)
 	expect(g.gate_state == "complete" and done[0], "Level 2 complete")
-	expect(not g.has_next_level(), "Level 2 is the last level for now")
+	expect(g.has_next_level(), "Level 3 follows Level 2")
 	g.gate_t = 1.2
 	g.step_zone3_story(DT, true)
-	expect(g.current_level == 1 and g.current_zone == 1 and g.lives == g.START_LIVES and g.continues_left == g.START_CONTINUES, "after the last level, attack starts a new run on Level 1")
+	expect(g.current_level == 3 and g.current_zone == 1, "the Level 2 results lead on to Level 3")
+	g.current_level = 1
+	g.continues_left = g.START_CONTINUES
+	g.load_zone(1)
+	expect(g.current_level == 1 and g.current_zone == 1 and g.lives == g.START_LIVES, "a new run starts on Level 1")
 	expect(g.get_node("Street").visible and not g.level2_street.visible, "Level 1 looks as before")
 	expect(g.zone_waves(1, 1).size() == 6 and g.street_max_x() == g.STREET_MAX_X, "Level 1 Zone 1 is unchanged")
 
