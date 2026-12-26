@@ -119,7 +119,9 @@ func _run() -> void:
 	g.debug_goto(2, 3)
 	expect(g.current_level == 2 and g.current_zone == 3, "F2 can jump to Level 2 zones")
 	g.continues_left = 2
+	g.continue_from = "level"         # the "level" rule (continue_check covers the default)
 	g.resolve_game_over(0)
+	g.continue_from = g.CONTINUE_FROM
 	expect(g.current_level == 2 and g.current_zone == 1 and g.lives == g.START_LIVES, "CONTINUE restarts Level 2 at Zone 1 with full lives")
 
 	# --- The shock floor.

@@ -56,7 +56,7 @@ func _run() -> void:
 	game.game_over_choice = 1
 	game.game_over_choice = 0
 
-	# CONTINUE: back to Zone 1 of this level, full lives and health.
+	# CONTINUE (default "spot" rule): back up in the same zone, full lives and health.
 	game.yo_taps = 1
 	game._process(DT)
 	expect(game.game_over and game.game_over_stage == "pick", "J on CONTINUE opens the fighter picker")
@@ -65,7 +65,7 @@ func _run() -> void:
 	game.yo_taps = 1
 	game._process(DT)
 	expect(not game.game_over, "J confirms the fighter")
-	expect(game.current_zone == 1, "continue goes back to Zone 1 (got %d)" % game.current_zone)
+	expect(game.current_zone == 2, "continue gets back up in the same zone (got %d)" % game.current_zone)
 	expect(game.lives == 3 and game.hp == game.MAX_HP, "continue gives full lives and health")
 
 	# Continues are limited: two, then the run is over.
@@ -101,7 +101,7 @@ func _run() -> void:
 	game.continue_pick = 3
 	game.yo_taps = 1
 	game._process(DT)
-	expect(not game.game_over and game.character_id == "bowman" and game.continues_left == 1 and game.lives == 3 and game.current_zone == 1, "continuing as Bowman (%s)" % game.character_id)
+	expect(not game.game_over and game.character_id == "bowman" and game.continues_left == 1 and game.lives == 3 and game.current_zone == 2, "continuing as Bowman (%s)" % game.character_id)
 	# The quit option is wired to the title screen.
 	expect(game.has_method("resolve_game_over"), "quit to title is available")
 
