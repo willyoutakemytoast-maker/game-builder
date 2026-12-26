@@ -187,6 +187,85 @@ const ZONE2_WAVES := [
 		"thugs": [[2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
 ]
 
+# ---- Level 2 (Club Tartarus inside; art: level2/, Level-2-Backdrops kit) ----
+# PLACEHOLDER waves: Level 2's enemies, mini-boss and boss are not picked yet,
+# so these use Level 1's enemies in harder mixes, and Axel Graves stands in as
+# the Zone 2 mini-boss. Zone 3's final arena is left empty; the level ends at
+# the freight lift. Swap the archetype names (and "boss") when the real cast
+# arrives. All three zones are 2560 wide: camera 0 -> 1600 in 320 px steps.
+const L2_ZONE1_WAVES := [   # Dance floor (shock floor live during waves)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [3, false, "right", 1, "standard"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[3, false, "right", 0, "knife"], [2, false, "left", 2, "speed"], [3, false, "bottom", 1, "standard"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[5, true, "left", 1, "blocker"], [3, false, "right", 0, "acrobat"], [3, false, "bottom", 2, "standard"], [2, false, "left", 0, "speed"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 2, "bottle"], [3, false, "bottom", 0, "standard"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[3, false, "left", 0, "knife"], [5, true, "right", 1, "charger"], [3, false, "bottom", 2, "standard"], [2, false, "left", 2, "speed"]]},
+	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the crowd in front of the DJ booth
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 1, "knife"], [3, false, "right", 2, "acrobat"], [3, false, "bottom", 1, "standard"], [2, false, "left", 2, "speed"]]},
+]
+const L2_ZONE2_WAVES := [   # VIP lounge and bar
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "left", 0, "standard"], [2, false, "bottom", 2, "speed"], [3, false, "right", 2, "standard"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[3, false, "right", 0, "bottle"], [3, false, "left", 2, "bottle"], [6, true, "bottom", 1, "heavy"], [2, false, "right", 1, "speed"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[5, true, "left", 1, "charger"], [3, false, "right", 0, "knife"], [3, false, "bottom", 2, "acrobat"], [3, false, "left", 2, "standard"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[5, true, "right", 1, "blocker"], [6, true, "left", 0, "heavy"], [3, false, "bottom", 2, "bottle"], [3, false, "right", 2, "knife"]]},
+	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # mini-boss (placeholder: Axel Graves)
+		"thugs": [[3, false, "left", 0, "knife"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
+]
+const L2_ZONE3_WAVES := [   # Service stairs and boiler room
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[5, true, "right", 1, "charger"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "standard"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [3, false, "bottom", 1, "bottle"], [3, false, "right", 1, "standard"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[5, true, "left", 1, "blocker"], [5, true, "right", 1, "charger"], [3, false, "bottom", 0, "knife"], [2, false, "left", 2, "speed"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [3, false, "right", 2, "bottle"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "acrobat"], [5, true, "left", 1, "blocker"], [3, false, "right", 2, "bottle"]]},
+	# The final arena (camera 1600) is open for Level 2's boss, still to come.
+]
+const LAST_LEVEL := 2
+const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
+const Level2StreetScript := preload("res://level2/street.gd")
+var level2_street: Node2D = null
+var _keep_lives_once := false
+var _shock_hit_id := {}               # fighter -> last floor discharge that shocked it
+const SHOCK_DAMAGE := 1
+
+
+func zone_waves(level: int, zone: int) -> Array:
+	if level >= 2:
+		return [L2_ZONE1_WAVES, L2_ZONE2_WAVES, L2_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
+	match zone:
+		3: return ZONE3_WAVES.duplicate(true)
+		2: return ZONE2_WAVES.duplicate(true)
+	return zone1_waves.duplicate(true)
+
+
+# From the results screen: on to the next level, keeping lives, continues,
+# the hero and the support slot.
+func start_level(level: int) -> void:
+	current_level = clampi(level, 1, LAST_LEVEL)
+	_keep_lives_once = true
+	load_zone(1, true)
+
+
+func debug_goto(level: int, zone: int) -> void:
+	current_level = clampi(level, 1, LAST_LEVEL)
+	_keep_lives_once = true
+	load_zone(clampi(zone, 1, 3), true)
+
+
 # Six camera-locked waves along zone 1, four thugs each, no reinforcements.
 # camera is the locked left edge and moves 256 px per wave from 0 to 1280.
 # Each thug is [life, tough, entry, lane, archetype]: entry is "left", "right" or "bottom".
@@ -227,6 +306,10 @@ func _ready() -> void:
 	zone3_street.z_index = -10
 	zone3_street.visible = false
 	add_child(zone3_street)
+	level2_street = Level2StreetScript.new()
+	level2_street.z_index = -10
+	level2_street.visible = false
+	add_child(level2_street)
 	silver.contact.connect(silver_hit)
 	add_child(support)
 	add_child(lilreaper)
@@ -719,7 +802,7 @@ const ZONE2_STREET_MAX_X := 2506.0
 
 # Right edge of the walkable street for the current zone (Zone 2 is 2560 px wide).
 func street_max_x() -> float:
-	return ZONE2_STREET_MAX_X if current_zone >= 2 else STREET_MAX_X
+	return ZONE2_STREET_MAX_X if (current_zone >= 2 or current_level >= 2) else STREET_MAX_X
 
 var support_drop_pool: Array = []
 var support_drops: Array[Sprite2D] = []
@@ -1246,7 +1329,7 @@ func _process(delta: float) -> void:
 		bonk_tapped = false
 		support_tapped = false
 		return
-	if current_zone == 3:
+	if (current_zone == 3 and current_level == 1) or (current_level >= 2 and gate_state != "closed"):
 		if step_zone3_story(delta, yo):
 			move = Vector2.ZERO
 			yo = false
@@ -1283,8 +1366,11 @@ func _process(delta: float) -> void:
 	step_summon_depth()
 	step_support_drops(delta)
 	if true:
-		if current_zone == 2 and is_instance_valid(zone2_street):
+		if current_zone == 2 and current_level == 1 and is_instance_valid(zone2_street):
 			zone2_street.step_fx(delta)
+		if current_level >= 2 and is_instance_valid(level2_street):
+			level2_street.step_shock(delta, wave_active)
+			_apply_floor_shock()
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
@@ -1311,24 +1397,27 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 	bonus_layer = null
 	if current_zone == 1:
 		bonus_result = ""
-	if current_zone == 3:
-		waves = ZONE3_WAVES.duplicate(true)
-	elif current_zone == 2:
-		waves = ZONE2_WAVES.duplicate(true)
-	else:
-		waves = zone1_waves.duplicate(true)
+	waves = zone_waves(current_level, current_zone)
+	if current_zone == 1:
 		level_time = 0.0
 		level_kos = 0
 		level_falls = 0
-		lives = START_LIVES
+		if not _keep_lives_once:
+			lives = START_LIVES
+	_keep_lives_once = false
+	var l1 := current_level == 1
 	if has_node("Street"):
-		$Street.visible = (current_zone == 1)
+		$Street.visible = l1 and current_zone == 1
 	if is_instance_valid(zone2_street):
-		zone2_street.visible = (current_zone == 2)
+		zone2_street.visible = l1 and current_zone == 2
 	if is_instance_valid(zone3_street):
-		zone3_street.visible = (current_zone == 3)
+		zone3_street.visible = l1 and current_zone == 3
+	if is_instance_valid(level2_street):
+		level2_street.visible = not l1
+		level2_street.set_zone(current_zone)
+	_shock_hit_id.clear()
 	reset_wave()
-	feet = Vector2(152, 430) if current_zone >= 2 else Vector2(152, 397)
+	feet = Vector2(152, 430) if (current_zone >= 2 or not l1) else Vector2(152, 397)
 	if carried != null and carried_charges > 0:
 		set_support_charges(carried, carried_charges)
 		equip_support(carried)
@@ -1353,6 +1442,8 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if current_level >= 2:
+		return      # Level 2 tables and bottles come later as their own actors
 	var zone_specs := {
 		# Zone 1 city street: trash cans heal, the newspaper box gives a support.
 		1: [["trash_can", Vector2(470.0, 400.0)], ["newspaper_box", Vector2(1010.0, 392.0)],
@@ -1503,7 +1594,7 @@ func refresh() -> void:
 		var wave: Dictionary = waves[wave_index]
 		feet.x = clampf(feet.x, wave.min_x, wave.max_x)
 	var max_street_x: float = street_max_x()
-	var max_cam_left: float = 1600.0 if current_zone >= 2 else 1280.0
+	var max_cam_left: float = 1600.0 if (current_zone >= 2 or current_level >= 2) else 1280.0
 	feet.x = clampf(feet.x, 54.0, max_street_x)
 	feet.y = clampf(feet.y, 373.0, 520.0)
 	actor.position = feet.round()
@@ -1517,13 +1608,20 @@ func refresh() -> void:
 	else:
 		left = move_toward($Camera.position.x - 480.0, left, ceilf(follow_step))
 	$Camera.position.x = left + 480.0
-	if current_zone == 2 and is_instance_valid(zone2_street):
+	if current_level >= 2 and is_instance_valid(level2_street):
+		level2_street.set_view(left)
+	elif current_zone == 2 and is_instance_valid(zone2_street):
 		zone2_street.set_view(left)
 	elif current_zone == 3 and is_instance_valid(zone3_street):
 		zone3_street.set_view(left)
 	else:
 		$Street.set_view(left)
-	if current_zone == 1 and wave_index >= waves.size() and feet.x >= 2180.0 and not reached:
+	# Level 2 Zone 3: the last wave is done, the freight lift is the way out.
+	if current_level >= 2 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed":
+		gate_state = "open"
+		gate_t = 0.0
+	var zone1_exit := 2180.0 if current_level == 1 else 2440.0
+	if current_zone == 1 and wave_index >= waves.size() and feet.x >= zone1_exit and not reached:
 		reached = true
 		zone_two_requested.emit()
 		if DisplayServer.get_name() != "headless":
@@ -2130,6 +2228,7 @@ func debug_refill() -> void:
 
 
 func debug_zone(zone_num: int) -> void:
+	_keep_lives_once = true
 	load_zone(clampi(zone_num, 1, 3), true)
 
 
@@ -2159,6 +2258,8 @@ var rival_gate := 0.0
 
 
 func rival_turn_limit() -> int:
+	if current_level >= 2:
+		return 2
 	return 1 if current_zone == 1 else 2
 
 
@@ -3654,6 +3755,43 @@ func set_player_special_charges(count: int) -> void:
 func refill_player_special_meter() -> void:
 	set_player_special_charges(MAX_BONKS)
 
+# Level 2 dance floor: a discharge shocks everyone standing on a lit tile, once.
+func _apply_floor_shock() -> void:
+	var st = level2_street
+	if not st.discharging():
+		return
+	var id: int = st.shock_id
+	if st.shocks_at(feet) and int(_shock_hit_id.get(&"hero", -1)) != id:
+		_shock_hit_id[&"hero"] = id
+		hazard_hit_player(SHOCK_DAMAGE, feet.x)
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if not bool(e.get_meta("entered", false)):
+			continue
+		if st.shocks_at(e.position) and int(_shock_hit_id.get(e.get_instance_id(), -1)) != id:
+			_shock_hit_id[e.get_instance_id()] = id
+			hit_enemy(e, SHOCK_DAMAGE, false)
+			if is_instance_valid(e) and enemies.has(e) and e.has_method("apply_shock"):
+				e.apply_shock(e.position.x < feet.x, true)
+
+
+# A floor hazard hit (shock tile): a jolt and a short recoil, never a knockdown.
+func hazard_hit_player(dmg: int, from_x: float) -> bool:
+	if hurt > 0.0 or respawn_guard > 0.0 or is_reaper_cinematic_protected() or soul_returning():
+		return false
+	hp -= 0 if god_mode else maxi(1, dmg)
+	hurt = 0.6
+	break_player_combo()
+	if hp <= 0:
+		defeat(from_x)
+		refresh()
+		return true
+	if ENEMY_HIT_REACTIONS and is_instance_valid(hero_react):
+		hero_react.play_hit("cross", from_x)
+	return true
+
+
 # Shared by every support whose attack can hit the player (Raelin's stomp, Ember's bombs).
 func apply_support_friendly_fire(center: Vector2, dmg: int) -> void:
 	apply_raelin_friendly_fire(center, dmg)
@@ -4194,6 +4332,8 @@ func boss_intro_card_alpha() -> float:
 # Called every frame in Zone 3 before input is used. Returns true while the
 # story (intro, being carried, walking into the gate, results) owns the controls.
 func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
+	if current_level >= 2:
+		return _step_level2_exit(dt, attack_pressed)
 	if is_instance_valid(zone3_street):
 		zone3_street.step_fx(dt)
 	if boss_intro_active():
@@ -4237,12 +4377,48 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 				gate_t = 0.0
 			return true
 		"complete":
-			gate_t += dt
-			if gate_t > 1.0 and attack_pressed:
-				continues_left = START_CONTINUES   # a new run
-				load_zone(1)
-			return true
+			return _step_results(dt, attack_pressed)
 	return false
+
+
+func _step_results(dt: float, attack_pressed: bool) -> bool:
+	gate_t += dt
+	if gate_t > 1.0 and attack_pressed:
+		if has_next_level():
+			start_level(current_level + 1)
+		else:
+			current_level = 1
+			continues_left = START_CONTINUES   # a new run
+			load_zone(1)
+	return true
+
+
+func has_next_level() -> bool:
+	return current_level < LAST_LEVEL
+
+
+# Level 2 has no gate: after Zone 3's last wave the hero walks into the
+# freight lift (same spot as Level 1's doors) and the results follow.
+func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
+	match gate_state:
+		"open":
+			if current_zone == 3 and absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0:
+				gate_state = "entering"
+				gate_t = 0.0
+		"entering":
+			gate_t += dt
+			feet = feet.move_toward(Vector2(LEVEL_EXIT_X, STREET_TOP_Y), 120.0 * dt)
+			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
+			if gate_t >= 1.5:
+				_finish_level()
+			return true
+		"complete":
+			return _step_results(dt, attack_pressed)
+	return false
+
+
+func exit_prompt_text() -> String:
+	return "TAKE THE LIFT  v" if current_level >= 2 else "ENTER THE CLUB  ^"
 
 
 # --- Bonus round (bonus/balloon_bonus.gd) -----------------------------------

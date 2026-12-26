@@ -241,7 +241,7 @@ func _input(event: InputEvent) -> void:
 		tuning = not (tuning or selecting_character)
 		selecting_character = false
 		if tuning:
-			zone_pick = int(game.current_zone)
+			zone_pick = (int(game.current_level) - 1) * 3 + int(game.current_zone)
 		get_viewport().set_input_as_handled()
 		return
 	if selecting_character:
@@ -303,14 +303,14 @@ func _input(event: InputEvent) -> void:
 					var roster: Array = game.get_registered_characters()
 					var idx: int = wrapi(game.Characters.index_of(game.character_id) + d, 0, roster.size())
 					game.select_character(roster[idx]["id"])
-				"zone": zone_pick = wrapi(zone_pick - 1 + d, 0, 3) + 1
+				"zone": zone_pick = wrapi(zone_pick - 1 + d, 0, 3 * int(game.LAST_LEVEL)) + 1
 				"give": give_pick = wrapi(give_pick + d, 0, game.support_roster().size())
 				"god": game.god_mode = not game.god_mode
 		KEY_ENTER, KEY_SPACE, KEY_J:
 			match key:
 				"hero": open_hero_select()
 				"zone":
-					game.debug_zone(zone_pick)
+					game.debug_goto((zone_pick - 1) / 3 + 1, (zone_pick - 1) % 3 + 1)
 					tuning = false
 				"give": game.debug_give_support(give_pick)
 				"clear": game.debug_clear_wave()
@@ -373,7 +373,7 @@ func _draw_tuner() -> void:
 				col = PAPER
 			"zone":
 				name = "GO TO ZONE"
-				value = "ZONE %d" % zone_pick
+				value = "LEVEL %d  ZONE %d" % [(zone_pick - 1) / 3 + 1, (zone_pick - 1) % 3 + 1]
 				col = PAPER
 			"give":
 				name = "GIVE SUPPORT"
@@ -452,13 +452,14 @@ func _draw_zone3_story() -> void:
 		var gx: float = 2080.0 - cam_left
 		draw_rect(Rect2(gx - 92, 70, 184, 30), Color(0.06, 0.04, 0.12, 0.8))
 		draw_rect(Rect2(gx - 92, 70, 184, 30), MINT, false, 2.0)
-		draw_string(title, Vector2(gx - 92, 92), "ENTER THE CLUB  ^", HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
+		draw_string(title, Vector2(gx - 92, 92), game.exit_prompt_text(), HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
 	if str(game.gate_state) == "complete":
 		var k: float = clampf(float(game.gate_t) / 0.8, 0.0, 1.0)
 		draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
 		var c := Color(1, 1, 1, k)
-		draw_string(title, Vector2(0, 190), "LEVEL 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
-		draw_string(title, Vector2(0, 226), "You made it inside Club Tartarus", HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
+		draw_string(title, Vector2(0, 190), "LEVEL %d COMPLETE" % int(game.current_level), HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
+		var tagline := "You made it inside Club Tartarus" if int(game.current_level) == 1 else "Going down: the lift to the basement"
+		draw_string(title, Vector2(0, 226), tagline, HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
 		var secs := int(game.level_time)
 		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]
 		match str(game.bonus_result):
@@ -471,7 +472,8 @@ func _draw_zone3_story() -> void:
 			draw_string(body_font, Vector2(330, y2), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.9, k))
 			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
 		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
-			draw_string(body_font, Vector2(0, 460), "Press %s to play again" % Controls.hint("attack"), HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
+			var next := ("Press %s for Level %d" % [Controls.hint("attack"), int(game.current_level) + 1]) if game.has_next_level() else ("Press %s to play again" % Controls.hint("attack"))
+			draw_string(body_font, Vector2(0, 460), next, HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
 
 
 # Fail screen: all lives gone. CONTINUE restarts this level at Zone 1.
