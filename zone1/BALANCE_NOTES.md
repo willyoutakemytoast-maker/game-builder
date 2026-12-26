@@ -30,14 +30,14 @@ All in `demo.gd` unless noted.
 | `HIT_FLINCH` | `0.28` | (in the playtest build already) flinch after an enemy hit |
 | `burn/burn.gd` `FPS` | `18.0` | `12.0`: slower burn, more time to juggle a burning enemy |
 | `Breaker/breaker_boss.gd` `BASE_LIFE` | `36` | `24` |
-| `BONUS_ROUND` | `true` | `false`: no bonus round, straight to the results after Menoga |
+| `BONUS_ROUND` | `true` | `false`: no bonus round, straight through the doors after Menoga |
 | `bonus/balloon_bonus.gd` rival `"pace"` | Axel 4.6, Menoga 5.2 presses/s | (new) raise to make the bonus round harder |
 
 ## Changes, newest first
 
 | Commit | Change | Why | Watch for | Undo |
 | --- | --- | --- | --- | --- |
-| (newest) | Bonus round after each level: a balloon pump race against the level's mini-boss and boss; winning gives +1 life | A reward between levels (idea from classic arcade bonus stages) | Too easy or too hard to win; button mashing tiring on phones | `BONUS_ROUND = false`, or change the rivals' `"pace"` |
+| (newest) | Bonus round at the club doors after each level's boss (before going in): a balloon pump race against the level's mini-boss and boss, art from the Club-Tartarus-Bonus kit; winning gives +1 life, one race per level | A reward between levels (idea from classic arcade bonus stages) | Too easy or too hard to win; button mashing tiring on phones | `BONUS_ROUND = false`, or change the rivals' `"pace"` |
 | (this) | Nodoka & Sayoko hold their spot on the street during the cast (they followed the camera) | They slid along when the player walked | Walking right brings new enemies into the fire | revert this change in `nodoka/support.gd` |
 | (this) | Lil Reaper appears and reappears at least 170 px from the hero (was about 57) and stays put on the street | He overlapped the hero and slid along when the camera scrolled | He lands on top of enemies more often | `HERO_CLEAR` in `lilreaper/support.gd` |
 | (this) | Mags' BONK Rain: always 8 rocks (4 aimed at the nearest enemies, 4 random), 2 damage each, up to 4 per enemy; rocks 43 -> 60 px, hit radius 52 -> 64 | It did 1 damage per enemy while the other specials do 2 to 4 | Too strong against one or two enemies; a 5th enemy on screen only gets hit by luck | `BONK_RAIN_*` in `demo.gd`, `RADIUS` in `BonkRain/rain.gd`, `ROCK_SCALE` / `ROCK_SIZE` in `BonkRain/bonk_rain_fx.gd` |

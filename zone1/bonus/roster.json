@@ -1,0 +1,178 @@
+{
+  "Enter2Credits": {
+    "cell": [
+      192,
+      160
+    ],
+    "pivot": [
+      96,
+      144
+    ],
+    "pump_base": [
+      28,
+      0
+    ],
+    "balloon_knot": [
+      58,
+      -143
+    ],
+    "nozzle": [
+      58,
+      -71
+    ]
+  },
+  "Mags": {
+    "cell": [
+      192,
+      160
+    ],
+    "pivot": [
+      96,
+      144
+    ],
+    "pump_base": [
+      26,
+      0
+    ],
+    "balloon_knot": [
+      56,
+      -143
+    ],
+    "nozzle": [
+      56,
+      -71
+    ]
+  },
+  "E-Va": {
+    "cell": [
+      192,
+      160
+    ],
+    "pivot": [
+      96,
+      144
+    ],
+    "pump_base": [
+      26,
+      0
+    ],
+    "balloon_knot": [
+      56,
+      -143
+    ],
+    "nozzle": [
+      56,
+      -71
+    ]
+  },
+  "Kyubi": {
+    "cell": [
+      192,
+      160
+    ],
+    "pivot": [
+      96,
+      144
+    ],
+    "pump_base": [
+      26,
+      0
+    ],
+    "balloon_knot": [
+      56,
+      -143
+    ],
+    "nozzle": [
+      56,
+      -71
+    ]
+  },
+  "Bowman": {
+    "cell": [
+      192,
+      160
+    ],
+    "pivot": [
+      96,
+      144
+    ],
+    "pump_base": [
+      30,
+      0
+    ],
+    "balloon_knot": [
+      60,
+      -143
+    ],
+    "nozzle": [
+      60,
+      -71
+    ]
+  },
+  "Comet-Eclipse": {
+    "cell": [
+      192,
+      160
+    ],
+    "pivot": [
+      96,
+      144
+    ],
+    "pump_base": [
+      29,
+      0
+    ],
+    "balloon_knot": [
+      59,
+      -143
+    ],
+    "nozzle": [
+      59,
+      -71
+    ]
+  },
+  "Axel": {
+    "cell": [
+      224,
+      192
+    ],
+    "pivot": [
+      112,
+      178
+    ],
+    "pump_base": [
+      33,
+      0
+    ],
+    "balloon_knot": [
+      63,
+      -143
+    ],
+    "nozzle": [
+      63,
+      -71
+    ]
+  },
+  "Menoga": {
+    "cell": [
+      224,
+      192
+    ],
+    "pivot": [
+      112,
+      178
+    ],
+    "pump_base": [
+      35,
+      0
+    ],
+    "balloon_knot": [
+      65,
+      -143
+    ],
+    "nozzle": [
+      65,
+      -71
+    ]
+  }
+}

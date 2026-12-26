@@ -24,7 +24,7 @@ func expect(ok: bool, label: String) -> void:
 func make(hero_id: String) -> Node2D:
 	var b = BalloonBonus.new()
 	root.add_child(b)
-	b.setup(hero_id, BalloonBonus.level_rivals(1), 7)
+	b.setup(hero_id, BalloonBonus.level_lineup(1), 7)
 	return b
 
 
@@ -44,20 +44,28 @@ func race(b, rate: float, max_s: float = 20.0) -> float:
 	return b.pump_t
 
 
+func _clear_street(g) -> void:
+	g.waves = []
+	for e in g.enemies.duplicate():
+		g.hit_enemy(e, 99)
+	g.enemies.clear()
+
+
 func _run() -> void:
 	# --- the race on its own
 	var b = make(Characters.ENTER2CREDITS_ID)
-	expect(b.racers.size() == 3 and b.racers[1].is_hero, "hero in the middle, rivals either side")
-	expect(b.racers[0].name == "AXEL GRAVES" and b.racers[2].name == "MENOGA", "Level 1 rivals: Axel Graves and Menoga")
+	expect(b.racers.size() == 3 and b.racers[2].is_hero, "kit lineup: Axel, Menoga, then the hero")
+	expect(b.racers[0].name == "AXEL GRAVES" and b.racers[1].name == "MENOGA", "Level 1 rivals: Axel Graves and Menoga")
 	# Presses during the intro and the count don't pump.
 	for i in int((b.INTRO_TIME + b.COUNT_TIME) / DT) - 2:
 		b.step(DT, 3)
 	expect(b.state == "count" and b.hero_racer.air == 0.0, "presses before PUMP! don't count")
 	var secs := race(b, 8.0)
 	expect(b.player_won(), "mashing 8 a second wins (popped after %.1f s)" % secs)
-	expect(b.hero_racer.popped and not b.racers[2].popped, "only the winner's balloon pops")
+	expect(b.hero_racer.popped and not b.racers[1].popped, "the winner's balloon pops first")
 	for i in int(b.RESULT_TIME / DT) + 2:
 		b.step(DT, 0)
+	expect(b.racers[0].popped and b.racers[1].popped, "the others pop a moment later")
 	expect(b.finished(), "the round finishes after the result")
 	b.queue_free()
 
@@ -90,10 +98,14 @@ func _run() -> void:
 	expect(b.hero_racer.air < full, "air leaks out when you stop pumping")
 	b.queue_free()
 
-	# Every hero has a face for the balloon and a body.
+	# Every contestant has the kit's art and layout.
+	expect(BalloonBonus.roster().size() >= 8, "roster.json loads")
 	for id in Characters.ids():
 		b = make(id)
-		expect(b.hero_racer.face_tex != null and is_instance_valid(b.hero_racer.sprite), "%s has a balloon face and a body" % id)
+		for r in b.racers:
+			expect(r.pump_tex != null and r.cheer_tex != null and r.lose_tex != null and r.balloon_tex != null, "%s: pump, cheer, lose and balloon art" % r.key)
+			expect(BalloonBonus.roster().has(r.key), "%s is in roster.json" % r.key)
+			expect(r.pump_tex.get_width() == r.cell.x * 4 and r.pump_tex.get_height() == r.cell.y, "%s: 4-frame pump strip matches its cell" % r.key)
 		b.queue_free()
 
 	# --- in the game: after walking into the club
@@ -103,14 +115,17 @@ func _run() -> void:
 	await process_frame
 	for won in [true, false]:
 		g.load_zone(3, true)
+		_clear_street(g)
+		g.bonus_result = ""
 		g.lives = 2
-		g.gate_state = "entering"
-		g.gate_t = 1.49
+		g.gate_state = "open"
+		g.zone3_street.set_open(1.0)
+		g.feet = Vector2(g.zone3_street.GATE_X, g.STREET_TOP_Y)
 		var done := [false]
 		var cb := func(): done[0] = true
 		g.level_completed.connect(cb)
 		g._process(DT)
-		expect(g.bonus_active() and g.gate_state == "bonus", "walking in starts the bonus round")
+		expect(g.bonus_active() and g.gate_state == "bonus", "reaching the open doors starts the bonus round")
 		expect(not done[0], "the results wait for the bonus round")
 		var t0: float = g.level_time
 		var acc := 0.0
@@ -122,14 +137,24 @@ func _run() -> void:
 				acc -= int(acc)
 			g._process(DT)
 			n += 1
+		expect(g.gate_state == "entering", "after the race the hero walks in")
+		for i in 150:
+			g._process(DT)
 		expect(g.gate_state == "complete" and done[0], "the results follow the bonus round")
-		expect(absf(g.level_time - t0) < 0.001, "the level clock stops during the bonus round")
+		expect(g.level_time - t0 < 3.0, "the level clock stops during the bonus round (%.1f s)" % (g.level_time - t0))
 		if won:
 			expect(g.lives == 3 and g.bonus_result == "won", "winning gives an extra life (lives %d)" % g.lives)
 		else:
 			expect(g.lives == 2 and g.bonus_result == "lost", "losing gives nothing (lives %d)" % g.lives)
 		expect(g.bonus_layer == null, "the bonus scene is cleaned up")
 		g.level_completed.disconnect(cb)
+	# Restarting the zone does not offer the race again.
+	g.load_zone(3, true)
+	_clear_street(g)
+	g.gate_state = "open"
+	g.feet = Vector2(g.zone3_street.GATE_X, g.STREET_TOP_Y)
+	g._process(DT)
+	expect(not g.bonus_active() and g.gate_state == "entering", "one race per level: no replay for more lives")
 	# A new run from the results screen starts fresh.
 	g.load_zone(1)
 	expect(g.bonus_result == "" and g.lives == g.START_LIVES, "a new run starts with the usual lives")

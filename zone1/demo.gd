@@ -1239,6 +1239,13 @@ func _process(delta: float) -> void:
 			support_pressed = false
 			yo_taps = 0
 			bonk_tapped = false
+	if bonus_active():
+		# The street waits while the bonus round is on screen.
+		step_zone3_story(delta, yo)
+		yo_taps = 0
+		bonk_tapped = false
+		support_tapped = false
+		return
 	if current_zone == 3:
 		if step_zone3_story(delta, yo):
 			move = Vector2.ZERO
@@ -4208,17 +4215,17 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 				gate_t = 0.0
 		"open":
 			if absf(feet.x - zone3_street.GATE_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0:
-				gate_state = "entering"
-				gate_t = 0.0
+				if BONUS_ROUND and bonus_result == "":
+					start_bonus_round()     # at the doors, before going in
+				else:
+					gate_state = "entering"
+					gate_t = 0.0
 		"entering":
 			gate_t += dt
 			feet = feet.move_toward(Vector2(zone3_street.GATE_X, STREET_TOP_Y), 120.0 * dt)
 			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
 			if gate_t >= 1.5:
-				if BONUS_ROUND:
-					start_bonus_round()
-				else:
-					_finish_level()
+				_finish_level()
 			return true
 		"bonus":
 			if is_instance_valid(bonus):
@@ -4226,7 +4233,8 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 				if bonus.finished():
 					_end_bonus_round()
 			else:
-				_finish_level()
+				gate_state = "entering"
+				gate_t = 0.0
 			return true
 		"complete":
 			gate_t += dt
@@ -4238,8 +4246,8 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 
 
 # --- Bonus round (bonus/balloon_bonus.gd) -----------------------------------
-# After each level's boss: a balloon pump race against that level's mini-boss
-# and boss. Winning gives one extra life (it carries into the next level; a
+# At the club doors once each level's boss has fallen, before the hero goes
+# in: a balloon pump race against that level's mini-boss and boss. Winning gives one extra life (it carries into the next level; a
 # new run from the results screen starts at START_LIVES as always).
 const BalloonBonus := preload("res://bonus/balloon_bonus.gd")
 const BONUS_LIFE_CAP := 9
@@ -4258,7 +4266,7 @@ func start_bonus_round() -> void:
 	add_child(bonus_layer)
 	bonus = BalloonBonus.new()
 	bonus_layer.add_child(bonus)
-	bonus.setup(character_id, BalloonBonus.level_rivals(current_level))
+	bonus.setup(character_id, BalloonBonus.level_lineup(current_level))
 	yo_taps = 0
 	bonk_tapped = false
 
@@ -4276,7 +4284,9 @@ func _end_bonus_round() -> void:
 		bonus_layer.queue_free()
 	bonus = null
 	bonus_layer = null
-	_finish_level()
+	# Then through the doors to the results.
+	gate_state = "entering"
+	gate_t = 0.0
 	refresh()
 
 
