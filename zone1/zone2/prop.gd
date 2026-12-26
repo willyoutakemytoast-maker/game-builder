@@ -45,6 +45,13 @@ const KINDS := {
 	"statue": {"strip": preload("res://Level4/props/statue.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	"dispenser": {"strip": preload("res://Level4/props/dispenser.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	"acid_barrel": {"strip": preload("res://Level4/props/barrel.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	# Level 5 (Butter kit)
+	"milk": {"strip": preload("res://Level5/props/milk.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"butter_crate": {"strip": preload("res://Level5/props/crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"churn": {"strip": preload("res://Level5/props/churn.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"cream_drum": {"strip": preload("res://Level5/props/drum.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"toast_stack": {"strip": preload("res://Level5/props/toast.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"golden_cow": {"strip": preload("res://Level5/props/cow.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 }
 const STRIP_CELL := Vector2(96, 96)
 const STRIP_PIVOT := Vector2(48, 88)

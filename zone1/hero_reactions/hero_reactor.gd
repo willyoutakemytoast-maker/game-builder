@@ -30,6 +30,10 @@ const TIMELINES := {
 	# Level 4 (Lemon kit): the Sour reaction, each hero's own 4-frame strip
 	# (Level4/heroes/<Hero>.png) played once at 8.33 fps. Negative tiles = sour frames.
 	"sour": {"tiles": [[-1, 0.12], [-2, 0.12], [-3, 0.12], [-4, 0.12]], "push": 0.0, "arc": 0.0, "down": false},
+	# Level 5 (Butter kit): skid on a slick (0.64 s) and the slip (1 s), from each
+	# hero's Level5/heroes/<Hero>.png (4 x 2). Tiles -11..-18 = butter frames 0..7.
+	"skid": {"tiles": [[-11, 0.107], [-12, 0.107], [-11, 0.107], [-12, 0.107], [-11, 0.107], [-12, 0.107]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
+	"slip": {"tiles": [[-11, 0.111], [-12, 0.111], [-13, 0.111], [-14, 0.111], [-15, 0.222], [-16, 0.111], [-17, 0.111], [-18, 0.111]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 }
 const SOUR_CELL := Vector2(192, 160)
 const DOWN_HOLD := 0.45
@@ -84,6 +88,7 @@ func _ensure_frames() -> bool:
 	if not _frames_cache.has(k):
 		_frames_cache[k] = R.build(k)
 		_add_sour(_frames_cache[k], k)
+		_add_butter(_frames_cache[k], k)
 	if hero_key != k:
 		hero_key = k
 		sprite_frames = _frames_cache[k]
@@ -91,6 +96,21 @@ func _ensure_frames() -> bool:
 	var sc := float(vs.get(str(game.character_id), 1.0))
 	scale = Vector2(sc, sc)
 	return true
+
+
+func _add_butter(frames: SpriteFrames, k: String) -> void:
+	var path := "res://Level5/heroes/%s.png" % k
+	if not ResourceLoader.exists(path) or frames.has_animation(&"butter"):
+		return
+	var sheet: Texture2D = load(path)
+	frames.add_animation(&"butter")
+	frames.set_animation_loop(&"butter", false)
+	for i in 8:
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(i % 4 * SOUR_CELL.x, floori(i / 4.0) * SOUR_CELL.y, SOUR_CELL.x, SOUR_CELL.y)
+		at.filter_clip = true
+		frames.add_frame(&"butter", at)
 
 
 func _add_sour(frames: SpriteFrames, k: String) -> void:
@@ -111,6 +131,11 @@ func _add_sour(frames: SpriteFrames, k: String) -> void:
 # Show one source tile (0..11) using whichever generated clip contains it;
 # -1..-4 are the Sour strip's frames.
 func _tile(tile: int) -> void:
+	if tile <= -11:
+		if sprite_frames != null and sprite_frames.has_animation(&"butter"):
+			animation = &"butter"
+			frame = -tile - 11
+		return
 	if tile < 0:
 		if sprite_frames != null and sprite_frames.has_animation(&"sour"):
 			animation = &"sour"
@@ -273,7 +298,8 @@ func _step_hit() -> void:
 	_tile(shown)
 	var u := clampf(t / total, 0.0, 1.0)
 	var bounds: Vector2 = game.wave_bounds()
-	game.feet.x = clampf(_start_x + dir * float(tl["push"]) * u, bounds.x, bounds.y)
+	if not bool(tl.get("free", false)):      # skid/slip: the game moves the feet
+		game.feet.x = clampf(_start_x + dir * float(tl["push"]) * u, bounds.x, bounds.y)
 	var lift := 4.0 * float(tl["arc"]) * u * (1.0 - u)
 	position = Vector2(0, -64 - lift / maxf(0.2, get_parent().scale.y if get_parent() else 1.0))
 	if t >= total:

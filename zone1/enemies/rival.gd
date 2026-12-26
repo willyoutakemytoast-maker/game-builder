@@ -27,6 +27,15 @@ extends "res://thug.gd"
 #   rolling     rolls down the lane, knocks you back
 #   squeeze     grabs, squeezes, throws for 2
 #   drop        hovers, marks a landing spot, dives (Sour)
+# Level 5 dairy (Butter kit; numbers from its butter.gd preview):
+#   stick      slide tackle, knocks down (a fiery KO leaves a butter slick: host)
+#   toast      fires toast from a backpack at your spot
+#   spreader   sweeps a butter knife for 2
+#   whip       sprays cream down the lane: 1 damage and blinded (host)
+#   belle      Hell Belle: locks her lane (0.5 s), charges 324 px, knocks down
+#              anyone in her path (host belle_trample); ice stops her
+#   bruiser    rushes into an overhead blow for 2, knocks down
+#   croissant  flies, marks a spot and dives; slicks and floor hazards miss it
 # Attacks are rationed by the host (attack turns): demo.rival_can_start.
 # Numbers follow the kit's Street Trials (street.gd) and are tunable here.
 
@@ -49,7 +58,25 @@ const KIND := {
 	"rolling":      {"standoff": 240.0, "range": 248.0, "warn": 0.33},
 	"squeeze":      {"standoff": 80.0,  "range": 89.0,  "warn": 0.38},
 	"drop":         {"standoff": 95.0,  "range": 102.0, "warn": 0.53},
+	"stick":        {"standoff": 100.0, "range": 110.0, "warn": 0.34},
+	"toast":        {"standoff": 300.0, "range": 316.0, "warn": 0.40},
+	"spreader":     {"standoff": 88.0,  "range": 96.0,  "warn": 0.52},
+	"whip":         {"standoff": 250.0, "range": 260.0, "warn": 0.40},
+	"belle":        {"standoff": 238.0, "range": 248.0, "warn": 0.50},
+	"bruiser":      {"standoff": 145.0, "range": 154.0, "warn": 0.28},
+	"croissant":    {"standoff": 95.0,  "range": 102.0, "warn": 0.53},
 }
+const BUTTER_IDS_LOCAL := ["stick", "toast", "spreader", "whip", "belle", "bruiser", "croissant"]
+const BUTTER_ART := {
+	"toast": preload("res://Level5/fx/toast.png"),     # 4 x 48x48, pivot (24,24)
+	"cream": preload("res://Level5/fx/cream.png"),     # 4 x 80x64, pivot (40,32)
+}
+const STICK_SLIDE := 399.0
+const BELLE_CHARGE := 540.0
+const BELLE_TIME := 0.6
+const BRUISER_RUSH := 234.0
+const CREAM_SPEED := 405.0
+var belle_target := Vector2.ZERO
 const CITRUS_IDS_LOCAL := ["lemon_head", "punk", "zester", "pucker", "rolling", "squeeze", "drop"]
 const CITRUS_ART := {
 	"fruit": preload("res://Level4/fx/fruit.png"),     # 4 x 40x40, pivot (20,20)
@@ -171,9 +198,9 @@ func configure_rival(id: String, slot: int) -> void:
 	home = slot
 	r_cd = 0.48 * float(slot)
 	# Kit enemies (Level 3 crabs, Level 4 citrus) carry their own status strips.
-	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id)
+	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id)
 	if crab:
-		for k in ["burn", "rosa_burn", "freeze", "extra"]:
+		for k in ["burn", "rosa_burn", "freeze", "extra", "attack"]:
 			var path := "res://enemies/%s/%s.png" % [id, k]
 			if ResourceLoader.exists(path):
 				crab_sheets[k] = load(path)
@@ -190,7 +217,12 @@ func untargetable() -> bool:
 
 # Extra damage on top of the host's enemy damage for this contact.
 func contact_bonus() -> int:
-	return 1 if last_contact in ["fiddler", "slam", "grate", "squeeze"] else 0
+	return 1 if last_contact in ["fiddler", "slam", "grate", "squeeze", "knife", "churn"] else 0
+
+
+# Flying enemies (croissant, lemon drop) skip slicks and floor hazards.
+func is_flying() -> bool:
+	return rival == "croissant" or rival == "drop"
 
 
 # Fire on a crab: the knockdown is the host's; the crab shows its own burn loop.
@@ -358,7 +390,7 @@ func _crab_overlay(dt: float) -> void:
 	elif crab_hot > 0.0:
 		key = "rosa_burn" if crab_hot_green else "burn"
 	if key == "" or not crab_sheets.has(key):
-		if rival == "drop" and r_mode != "attack" and not _status_busy():
+		if (rival == "drop" or rival == "croissant") and r_mode != "attack" and not _status_busy():
 			offset.y = lay_walk[2].y - (DROP_HOVER + sin(r_clock * 5.0) * 6.0) / maxf(0.1, absf(scale.y))
 		return
 	texture = crab_sheets[key]
@@ -411,10 +443,18 @@ func _warn(dt: float, player: Vector2) -> void:
 			position = position.move_toward(r_target, DIG_SPEED * dt)
 		"ghost":
 			self_modulate.a = 0.38
-		"drop":
+		"drop", "croissant":
 			# Flies over the marked spot, still up high.
 			position = position.move_toward(r_target, DROP_SPEED * dt)
 			r_lift = DROP_HOVER
+		"belle":
+			# Horns down, lane locked: she'll charge straight along it.
+			if crab_sheets.has("attack"):
+				texture = crab_sheets["attack"]
+				hframes = 4
+				vframes = 1
+				frame = 0
+			r_lift = float(int(r_clock * 10.0) % 2) * 2.0
 	r_time -= dt
 	if r_time <= 0.0:
 		r_mode = "attack"
@@ -430,11 +470,19 @@ func _warn(dt: float, player: Vector2) -> void:
 				bottle_pos = position
 			"sand_creeper", "ghost":
 				self_modulate.a = 1.0
-			"punk":
+			"punk", "toast":
 				fruit_on = true
 				fruit_t = 0.0
 				fruit_from = position + Vector2(41.0 * r_dir, 0.0)
 				fruit_at = r_target
+			"whip":
+				spit_on = true
+				spit_t = 0.0
+				spit_dir = r_dir
+				spit_pos = position + Vector2(41.0 * r_dir, 0.0)
+			"belle":
+				r_lift = 0.0
+				set_meta("charge_id", int(get_meta("charge_id", 0)) + 1)
 			"pucker":
 				spit_on = true
 				spit_t = 0.0
@@ -609,6 +657,76 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if r_time > 0.3:
 				r_lift = 0.0
 				_recover()
+		"stick":
+			_set_pose(2 if r_time < 0.24 else 3)
+			if r_time < 0.24:
+				_trail(dt, Color(1.0, 0.95, 0.6, 0.5))
+				position.x = clampf(position.x + r_dir * STICK_SLIDE * dt, bounds.x, bounds.y)
+			gap = player - position
+			if not r_hit and absf(gap.y) < 26.0 and absf(gap.x) < 58.0 and gap.x * r_dir > -36.0:
+				r_hit = true
+				hit = true
+				last_contact = "tackle"
+			if r_time > 0.48:
+				_recover()
+		"toast", "whip":
+			_set_pose(2 if r_time < 0.2 else 3)
+			if r_time >= 0.42:
+				_recover()
+		"spreader":
+			_set_pose(2 if r_time < 0.16 else 3)
+			if not r_hit and absf(gap.y) < 26.0 and absf(gap.x) < 105.0 and gap.x * r_dir > -36.0:
+				r_hit = true
+				hit = true
+				last_contact = "knife"
+			if r_time > 0.3:
+				_recover()
+		"belle":
+			if crab_sheets.has("attack"):
+				texture = crab_sheets["attack"]
+				hframes = 4
+				vframes = 1
+				frame = (1 + int(r_time * 10.0) % 2) if r_time < BELLE_TIME else 3
+			if r_time < BELLE_TIME:
+				_trail(dt, Color(1.0, 0.6, 0.45, 0.5))
+				var nx := clampf(position.x + r_dir * BELLE_CHARGE * dt, bounds.x, bounds.y)
+				var blocked := nx == position.x
+				if host != null and host.has_method("ice_blocks") and host.ice_blocks(position, nx):
+					blocked = true
+				if blocked:
+					r_time = BELLE_TIME
+				else:
+					position.x = nx
+					if host != null and host.has_method("belle_trample"):
+						host.belle_trample(self)
+			gap = player - position
+			if not r_hit and r_time < BELLE_TIME and absf(gap.y) < 26.0 and absf(gap.x) < 78.0 and gap.x * r_dir > -36.0:
+				r_hit = true
+				hit = true
+				last_contact = "charge"
+			if r_time > BELLE_TIME + 0.8:
+				_recover()
+		"bruiser":
+			_set_pose(2 if r_time < 0.25 else 3)
+			if r_time < 0.25:
+				position.x = clampf(position.x + r_dir * BRUISER_RUSH * dt, bounds.x, bounds.y)
+			gap = player - position
+			if not r_hit and r_time >= 0.2 and absf(gap.y) < 26.0 and absf(gap.x) < 109.0 and gap.x * r_dir > -36.0:
+				r_hit = true
+				hit = true
+				last_contact = "churn"
+			if r_time > 0.54:
+				_recover()
+		"croissant":
+			_set_pose(2 if r_time < 0.14 else 3)
+			r_lift = DROP_HOVER * maxf(0.0, 1.0 - r_time / 0.14)
+			if not r_hit and r_time >= 0.1 and absf(gap.y) < 26.0 and absf(gap.x) < 60.0:
+				r_hit = true
+				hit = true
+				last_contact = "dive"
+			if r_time > 0.3:
+				r_lift = 0.0
+				_recover()
 		"charger":
 			_set_pose(2)
 			_trail(dt)
@@ -659,7 +777,7 @@ func _step_hazards(dt: float, player: Vector2, bounds: Vector2) -> bool:
 		var fp := fruit_from.lerp(fruit_at, minf(1.0, fruit_t / FRUIT_TIME))
 		if fruit_t > 0.51 and absf(fp.x - player.x) < 31.0 and absf(fp.y - player.y) < 26.0:
 			hit = true
-			last_contact = "acid"
+			last_contact = "toast_hit" if rival == "toast" else "acid"
 			fruit_on = false
 			_splash(fp)
 		elif fruit_t >= FRUIT_TIME:
@@ -667,10 +785,10 @@ func _step_hazards(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			_splash(fp)
 	if spit_on:
 		spit_t += dt
-		spit_pos.x += spit_dir * SPIT_SPEED * dt
+		spit_pos.x += spit_dir * (CREAM_SPEED if rival == "whip" else SPIT_SPEED) * dt
 		if absf(spit_pos.x - player.x) < 31.0 and absf(spit_pos.y - player.y) < 26.0:
 			hit = true
-			last_contact = "acid"
+			last_contact = "cream" if rival == "whip" else "acid"
 			spit_on = false
 			_splash(spit_pos)
 		elif spit_t >= SPIT_TIME:
@@ -755,7 +873,12 @@ func _splash(at: Vector2) -> void:
 
 
 func _draw_citrus_fx(sc: float) -> void:
-	if rival == "drop" and r_mode == "warn":
+	if rival == "belle" and r_mode == "warn":
+		for i in 42:
+			var a0 := float(i) * TAU / 42.0
+			var c0 := Color("ffef4a") if int(r_clock * 8.0) % 2 else Color("f15a11")
+			_fx.draw_rect(Rect2(r_target + Vector2(cos(a0) * 41.0, 13.0 * sin(a0)) * sc, Vector2(5, 3) * sc), c0)
+	if (rival == "drop" or rival == "croissant") and r_mode == "warn":
 		for i in 42:
 			var a := float(i) * TAU / 42.0
 			var col := Color("ffef4a") if int(r_clock * 8.0) % 2 else Color("f15a11")
@@ -765,11 +888,17 @@ func _draw_citrus_fx(sc: float) -> void:
 		var p := fruit_from.lerp(fruit_at, u)
 		var y := p.y - (84.0 + 89.0 * sin(u * PI) - fruit_t * 85.0) * sc
 		var f := int(fruit_t * 10.0) % 4
-		_fx.draw_texture_rect_region(CITRUS_ART["fruit"], Rect2(Vector2(p.x, y) - Vector2(20, 20) * sc, Vector2(40, 40) * sc), Rect2(f * 40, 0, 40, 40))
+		if rival == "toast":
+			_fx.draw_texture_rect_region(BUTTER_ART["toast"], Rect2(Vector2(p.x, y) - Vector2(24, 24) * sc, Vector2(48, 48) * sc), Rect2(f * 48, 0, 48, 48))
+		else:
+			_fx.draw_texture_rect_region(CITRUS_ART["fruit"], Rect2(Vector2(p.x, y) - Vector2(20, 20) * sc, Vector2(40, 40) * sc), Rect2(f * 40, 0, 40, 40))
 	if spit_on:
 		var f2 := int(spit_t * 14.0) % 4
 		_fx.draw_set_transform(spit_pos - Vector2(0.0, 43.0 * sc), 0.0, Vector2(-1.0 if spit_dir < 0 else 1.0, 1.0) * sc)
-		_fx.draw_texture_rect_region(CITRUS_ART["spit"], Rect2(Vector2(-36, -16), Vector2(72, 32)), Rect2(f2 * 72, 0, 72, 32))
+		if rival == "whip":
+			_fx.draw_texture_rect_region(BUTTER_ART["cream"], Rect2(Vector2(-40, -32), Vector2(80, 64)), Rect2(f2 * 80, 0, 80, 64))
+		else:
+			_fx.draw_texture_rect_region(CITRUS_ART["spit"], Rect2(Vector2(-36, -16), Vector2(72, 32)), Rect2(f2 * 72, 0, 72, 32))
 		_fx.draw_set_transform(Vector2.ZERO)
 	if splash_t >= 0.0:
 		var f3 := mini(3, int(splash_t * 10.0))
@@ -777,7 +906,7 @@ func _draw_citrus_fx(sc: float) -> void:
 
 
 func _draw_crab_fx(sc: float) -> void:
-	if CITRUS_IDS_LOCAL.has(rival):
+	if CITRUS_IDS_LOCAL.has(rival) or BUTTER_IDS_LOCAL.has(rival):
 		_draw_citrus_fx(sc)
 		return
 	if rival == "sand_creeper" and r_mode == "warn":

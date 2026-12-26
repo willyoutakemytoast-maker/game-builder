@@ -20,6 +20,15 @@ extends Node2D
 #       four conveyor belts push fighters along at 59 px/s.
 #     Zone 3 dripping pipe (every 4.8 s): an acid pool, Sour for 1.64 s.
 #     Broken dispensers and barrels leave an acid pool too (add_pool).
+#   Level 5 (Butter kit, res://Level5), marked 0.82 s ahead by the hero:
+#     butter slicks (5.2 s): the host makes fighters skid or trip on them;
+#       Bowman's Holy Light freezes the slicks on screen into ice (freeze_view),
+#       which blocks the way for 4.1 s, then melts back into butter;
+#     Zone 1 drops slicks (every 5 s);
+#     Zone 2 alternates mixer blades (roll 189 px/s for 1.7 s, 1 damage and a
+#       knockdown) and cream pours (0.73 s: 1 damage and blinded);
+#     Zone 3 hot spots drift 94 px/s for 2.25 s (1 damage, set enemies
+#       alight), melt ice they pass and leave a slick behind.
 
 const WIDTH := 2560
 const LIMIT := WIDTH - 960
@@ -46,7 +55,27 @@ const BACKDROPS := {
 		2: preload("res://Level4/zone2/backdrop.png"),
 		3: preload("res://Level4/zone3/backdrop.png"),
 	},
+	5: {
+		1: preload("res://Level5/zone1/backdrop.png"),
+		2: preload("res://Level5/zone2/backdrop.png"),
+		3: preload("res://Level5/zone3/backdrop.png"),
+	},
 }
+const L5_ART := {
+	"pool": preload("res://Level5/fx/pool.png"),       # 4 x 160x60, pivot (80,52)
+	"ice": preload("res://Level5/fx/ice.png"),         # 4 x 160x96, pivot (80,88)
+	"splash": preload("res://Level5/fx/splash.png"),   # 4 x 160x112, pivot (80,104)
+	"heat": preload("res://Level5/fx/heat.png"),       # 4 x 176x96, pivot (88,88)
+	"blade": preload("res://Level5/fx/blade.png"),     # 4 x 128x104, pivot (64,96)
+	"pipe": preload("res://Level5/fx/pipe.png"),       # 4 x 208x220, pivot (151,211)
+	"lens": preload("res://Level5/fx/lens.png"),       # 4 x 320x216, pivot (160,108)
+	"cream": preload("res://Level5/fx/cream.png"),     # 4 x 80x64, pivot (40,32)
+}
+const L5_EVERY := {1: 5.0, 2: 4.65, 3: 4.35}
+const L5_WARN := 0.82
+const POOL_LIFE := 5.2
+const ICE_LIFE := 4.1
+const BLIND_TIME := 1.28
 const L4_ART := {
 	"fall": preload("res://Level4/fx/fall.png"),       # 4 x 112x112, pivot (56,104)
 	"splash": preload("res://Level4/fx/splash.png"),   # 4 x 160x126, pivot (80,118)
@@ -86,6 +115,12 @@ var clock := 0.0
 # Level 4 hazards: {"type": fall/press/pipe/pool, "x", "y", "t" (from -warn), "id"}
 var citrus: Array = []
 var citrus_wait := 3.0
+# Level 5: {"type": pool/ice/blade/pour/heat/splash, "x", "y", "t", "id", "dir"}
+var butter: Array = []
+var butter_wait := 3.0
+var _butter_turn := 0
+var blind_t := 0.0                # set by the host: cream in the eyes
+var blind_at := Vector2.ZERO
 var _view_left := 0.0
 var rng := RandomNumberGenerator.new()
 
@@ -124,7 +159,7 @@ func _ready() -> void:
 
 
 func set_level_zone(lv: int, z: int) -> void:
-	level = clampi(lv, 2, 4)
+	level = clampi(lv, 2, 5)
 	set_zone(z)
 
 
@@ -139,6 +174,10 @@ func set_zone(z: int) -> void:
 	coast_wait = 3.0
 	citrus.clear()
 	citrus_wait = 3.0
+	butter.clear()
+	butter_wait = 3.0
+	_butter_turn = 0
+	blind_t = 0.0
 	_redraw_tiles()
 
 
@@ -325,6 +364,184 @@ func belt_push(p: Vector2) -> float:
 	return 0.0
 
 
+# --------------------------------------------------------- Level 5 hazards
+
+func step_butter(dt: float, live: bool, hero: Vector2, facing: int) -> void:
+	for h in butter.duplicate():
+		h["t"] = float(h["t"]) + dt
+		var t: float = h["t"]
+		if t < 0.0:
+			continue
+		match str(h["type"]):
+			"splash":
+				if t > 0.42:
+					butter.erase(h)
+			"pool":
+				if t > POOL_LIFE:
+					butter.erase(h)
+			"ice":
+				if t > ICE_LIFE:
+					melt(h)
+			"blade", "heat":
+				var blade: bool = h["type"] == "blade"
+				h["x"] = float(h["x"]) + float(h["dir"]) * (189.0 if blade else 94.0) * dt
+				if not blade:
+					for piece in butter.duplicate():
+						if piece["type"] == "ice" and absf(float(piece["x"]) - float(h["x"])) < 82.0 and absf(float(piece["y"]) - float(h["y"])) < 23.0:
+							melt(piece)
+				if t > (1.7 if blade else 2.25):
+					butter.erase(h)
+					if not blade:
+						add_slick(float(h["x"]), float(h["y"]))
+			"pour":
+				if t > 0.73:
+					butter.erase(h)
+	if level == 5 and live:
+		butter_wait -= dt
+		if butter_wait <= 0.0:
+			butter_wait = float(L5_EVERY[zone])
+			var x := clampf(hero.x + facing * (36.0 if zone == 1 else 85.0), _view_left + 76.0, _view_left + 884.0)
+			var kind: String = ["pool", "blade" if _butter_turn % 2 == 0 else "pour", "heat"][zone - 1]
+			_butter_turn += 1
+			add_butter_hazard(kind, x, hero.y, L5_WARN)
+	blind_t = maxf(0.0, blind_t - dt)
+	_redraw_tiles()
+
+
+func add_butter_hazard(kind: String, x: float, y: float, delay: float) -> void:
+	coast_id += 1
+	butter.append({"type": kind, "x": x, "y": y, "t": -delay, "id": coast_id,
+		"dir": 1.0 if x < _view_left + 480.0 else -1.0})
+
+
+# A butter slick (or a fresh one where one already lies).
+func add_slick(x: float, y: float) -> void:
+	for h in butter:
+		if h["type"] == "pool" and absf(x - float(h["x"])) < 56.0 and absf(y - float(h["y"])) < 25.0:
+			h["t"] = 0.0
+			return
+	add_butter_hazard("pool", x, y, 0.0)
+	add_butter_hazard("splash", x, y, 0.0)
+
+
+func melt(h: Dictionary) -> void:
+	h["type"] = "pool"
+	h["t"] = 0.0
+	coast_id += 1
+	h["id"] = coast_id               # a fresh slick: anyone can slip on it again
+	add_butter_hazard("splash", float(h["x"]), float(h["y"]), 0.0)
+
+
+# Bowman's Holy Light: slicks on screen freeze into ice. Returns how many.
+func freeze_view() -> int:
+	var n := 0
+	for h in butter:
+		if h["type"] == "pool" and float(h["t"]) >= 0.0 and absf(float(h["x"]) - _view_left - 480.0) < 485.0:
+			h["type"] = "ice"
+			h["t"] = 0.0
+			n += 1
+	return n
+
+
+# Fire near ice melts it back into butter.
+func melt_near(p: Vector2, radius: float = 82.0) -> void:
+	for h in butter.duplicate():
+		if h["type"] == "ice" and absf(float(h["x"]) - p.x) < radius and absf(float(h["y"]) - p.y) < 26.0:
+			melt(h)
+
+
+# The slick under feet at p (id), or -1. Enemies use a slightly smaller patch.
+func pool_at(p: Vector2, hero: bool = true) -> int:
+	for h in butter:
+		if h["type"] == "pool" and float(h["t"]) >= 0.0:
+			if absf(p.x - float(h["x"])) < (58.0 if hero else 52.0) and absf(p.y - float(h["y"])) < (20.0 if hero else 22.0):
+				return int(h["id"])
+	return -1
+
+
+# Would moving from `from` to x `to_x` walk into ice? (Ice blocks the way.)
+func ice_blocks(from: Vector2, to_x: float) -> bool:
+	for h in butter:
+		if h["type"] != "ice" or absf(float(h["y"]) - from.y) > 22.0:
+			continue
+		var ix: float = h["x"]
+		if absf(to_x - ix) < 57.0 and absf(to_x - ix) < absf(from.x - ix):
+			return true
+	return false
+
+
+# Live blades, pours and hot spots at p: [[id, kind]].
+func butter_hits(p: Vector2) -> Array:
+	var out := []
+	for h in butter:
+		var t: float = h["t"]
+		var kind: String = h["type"]
+		if t < 0.0 or not kind in ["blade", "pour", "heat"]:
+			continue
+		var w := 54.0 if kind == "blade" else (59.0 if kind == "heat" else 36.0)
+		if absf(p.x - float(h["x"])) < w and absf(p.y - float(h["y"])) < 24.0:
+			out.append([int(h["id"]), kind])
+	return out
+
+
+func blind(at: Vector2) -> void:
+	blind_t = BLIND_TIME
+	blind_at = at
+
+
+func _draw_butter_floor() -> void:
+	for h in butter:
+		var t: float = h["t"]
+		var x: float = h["x"]
+		var y: float = h["y"]
+		if t < 0.0 and h["type"] != "splash":
+			_oval(x, y, 56.0)
+			continue
+		match str(h["type"]):
+			"pool":
+				var pa := clampf(t / 0.1, 0.0, 1.0) * clampf((POOL_LIFE - t) / 0.4, 0.0, 1.0)
+				tiles_layer.draw_texture_rect_region(L5_ART["pool"], Rect2(Vector2(x - 80, y + 8 - 52), Vector2(160, 60)), Rect2((int(t * 7.0) % 4) * 160, 0, 160, 60), Color(1, 1, 1, pa))
+			"ice":
+				tiles_layer.draw_texture_rect_region(L5_ART["ice"], Rect2(Vector2(x - 80, y - 88), Vector2(160, 96)), Rect2((int(t * 7.0) % 4) * 160, 0, 160, 96))
+				if t < 0.4:
+					for k in 11:
+						var j := t * 160.0
+						tiles_layer.draw_rect(Rect2(x + cos(k * 2.4) * j, y - 36.0 + sin(k * 2.4) * j, 5, 4), Color("c7ffff"))
+			"splash":
+				tiles_layer.draw_texture_rect_region(L5_ART["splash"], Rect2(Vector2(x - 80, y - 104), Vector2(160, 112)), Rect2(mini(3, int(t * 10.0)) * 160, 0, 160, 112), Color(1, 1, 1, clampf((0.42 - t) / 0.15, 0.0, 1.0)))
+			"heat":
+				tiles_layer.draw_texture_rect_region(L5_ART["heat"], Rect2(Vector2(x - 88, y + 12 - 88), Vector2(176, 96)), Rect2((int(t * 9.0) % 4) * 176, 0, 176, 96), Color(1, 1, 1, clampf((2.25 - t) / 0.3, 0.0, 1.0)))
+			"blade":
+				tiles_layer.draw_texture_rect_region(L5_ART["blade"], Rect2(Vector2(x - 64, y - 96), Vector2(128, 104)), Rect2((int(t * 15.0) % 4) * 128, 0, 128, 104), Color(1, 1, 1, clampf((1.7 - t) / 0.25, 0.0, 1.0)))
+
+
+func _draw_butter_top() -> void:
+	for h in butter:
+		if h["type"] != "pour":
+			continue
+		var t: float = h["t"]
+		var x: float = h["x"]
+		var y: float = h["y"]
+		top_layer.draw_rect(Rect2(x - 177, y - 167, 56, 51), Color("301025"))
+		top_layer.draw_rect(Rect2(x - 175, y - 164, 53, 46), Color("a55a2e"))
+		top_layer.draw_rect(Rect2(x - 175, y - 157, 53, 7), Color("ffdb92"))
+		var pf := 0 if t < -0.53 else (1 if t < 0.0 else (2 if t < 0.16 else 3))
+		top_layer.draw_texture_rect_region(L5_ART["pipe"], Rect2(Vector2(x - 151, y - 211), Vector2(208, 220)), Rect2(pf * 208, 0, 208, 220))
+	if blind_t > 0.0:
+		# Cream on the lens: blobs slide down over the top of the screen.
+		var edge := clampf(minf((BLIND_TIME - blind_t) * 7.0, blind_t * 4.0), 0.0, 1.0)
+		for j in 4:
+			var lx := _view_left + 65.0 + j * 280.0
+			var ly := float(roundi(-142.0 + edge * (247.0 + (j % 2) * 39.0)))
+			top_layer.draw_set_transform(Vector2(lx, ly), 0.0, Vector2(-1.0 if j % 2 == 1 else 1.0, 1.0))
+			top_layer.draw_texture_rect_region(L5_ART["lens"], Rect2(Vector2(-160, -108), Vector2(320, 216)), Rect2((3 if j % 2 == 0 else 2) * 320, 0, 320, 216))
+			top_layer.draw_set_transform(Vector2.ZERO)
+		for j in 8:
+			var k := Vector2.from_angle(j * 2.4)
+			var c := blind_at + Vector2(175.0 * k.x, -119.0 + 90.0 * k.y + 56.0 * (1.0 - blind_t))
+			top_layer.draw_texture_rect_region(L5_ART["cream"], Rect2(c - Vector2(40, 32), Vector2(80, 64)), Rect2((1 + j % 2) * 80, 0, 80, 64))
+
+
 func _redraw_tiles() -> void:
 	if is_instance_valid(tiles_layer):
 		tiles_layer.queue_redraw()
@@ -369,6 +586,7 @@ func _draw_citrus_floor() -> void:
 
 
 func _draw_top() -> void:
+	_draw_butter_top()
 	for h in citrus:
 		var t: float = h["t"]
 		var x: float = h["x"]
@@ -395,6 +613,7 @@ func _draw_top() -> void:
 
 func _draw_tiles() -> void:
 	_draw_citrus_floor()
+	_draw_butter_floor()
 	var f := frame()
 	if f >= 0 and f <= 7:
 		for tl in shock_tiles:
