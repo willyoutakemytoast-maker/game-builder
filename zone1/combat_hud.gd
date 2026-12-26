@@ -461,12 +461,17 @@ func _draw_zone3_story() -> void:
 		draw_string(title, Vector2(0, 226), "You made it inside Club Tartarus", HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
 		var secs := int(game.level_time)
 		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]
+		match str(game.bonus_result):
+			"won":
+				rows.append(["BONUS ROUND", "WON  +1 LIFE"])
+			"lost":
+				rows.append(["BONUS ROUND", "LOST"])
 		for i in rows.size():
 			var y2 := 290.0 + i * 34.0
 			draw_string(body_font, Vector2(330, y2), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.9, k))
 			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
 		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
-			draw_string(body_font, Vector2(0, 440), "Press J to play again", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
+			draw_string(body_font, Vector2(0, 460), "Press %s to play again" % Controls.hint("attack"), HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
 
 
 # Fail screen: all lives gone. CONTINUE restarts this level at Zone 1.

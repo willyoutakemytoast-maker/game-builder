@@ -320,6 +320,8 @@ func _run() -> void:
 	var done := [false]
 	demo.level_completed.connect(func(): done[0] = true)
 	_step(demo, 2.0)
+	expect(demo.bonus_active(), "walking in starts the bonus round")
+	demo.finish_bonus(false)
 	expect(done[0] and demo.gate_state == "complete", "Level 1 complete")
 	expect(demo.level_kos > 0, "results count KOs")
 

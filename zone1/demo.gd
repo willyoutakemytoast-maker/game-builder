@@ -152,6 +152,7 @@ var lives := START_LIVES
 # Continues: each one restarts the level at Zone 1 with full lives. When they
 # run out, the fail screen only offers the title: the run is over.
 const START_CONTINUES := 2        # -1: unlimited continues (old feel)
+const BONUS_ROUND := true         # false: straight to the results after the boss (old feel)
 var continues_left := START_CONTINUES
 
 
@@ -1185,6 +1186,8 @@ func _process(delta: float) -> void:
 	if game_over:
 		step_game_over(delta, player_inputs[0])
 		return
+	if restart_tapped and gate_state == "bonus":
+		restart_tapped = false
 	if restart_tapped:
 		reset_wave()
 		feet = Vector2(152,397)
@@ -1212,7 +1215,7 @@ func _process(delta: float) -> void:
 	var yo: bool = p1.is_attack_pressed()
 	var bonk: bool = p1.is_special_pressed()
 	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
-	if gate_state != "complete":
+	if gate_state != "complete" and gate_state != "bonus":
 		level_time += delta
 	if soul_returning():
 		soul.step(delta)
@@ -1295,6 +1298,12 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 			if is_instance_valid(drop) and drop.get_meta("support") != null:
 				carried_drops.append(drop.get_meta("support"))
 	current_zone = clampi(zone_num, 1, 3)
+	if is_instance_valid(bonus_layer):
+		bonus_layer.queue_free()
+	bonus = null
+	bonus_layer = null
+	if current_zone == 1:
+		bonus_result = ""
 	if current_zone == 3:
 		waves = ZONE3_WAVES.duplicate(true)
 	elif current_zone == 2:
@@ -4206,9 +4215,18 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 			feet = feet.move_toward(Vector2(zone3_street.GATE_X, STREET_TOP_Y), 120.0 * dt)
 			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
 			if gate_t >= 1.5:
-				gate_state = "complete"
-				gate_t = 0.0
-				level_completed.emit()
+				if BONUS_ROUND:
+					start_bonus_round()
+				else:
+					_finish_level()
+			return true
+		"bonus":
+			if is_instance_valid(bonus):
+				bonus.step(dt, yo_taps + (1 if bonk_tapped else 0))
+				if bonus.finished():
+					_end_bonus_round()
+			else:
+				_finish_level()
 			return true
 		"complete":
 			gate_t += dt
@@ -4217,6 +4235,62 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 				load_zone(1)
 			return true
 	return false
+
+
+# --- Bonus round (bonus/balloon_bonus.gd) -----------------------------------
+# After each level's boss: a balloon pump race against that level's mini-boss
+# and boss. Winning gives one extra life (it carries into the next level; a
+# new run from the results screen starts at START_LIVES as always).
+const BalloonBonus := preload("res://bonus/balloon_bonus.gd")
+const BONUS_LIFE_CAP := 9
+var bonus: Node2D = null
+var bonus_layer: CanvasLayer = null
+var bonus_result := ""          # "", "won", "lost"
+var current_level := 1
+
+
+func start_bonus_round() -> void:
+	gate_state = "bonus"
+	gate_t = 0.0
+	bonus_result = ""
+	bonus_layer = CanvasLayer.new()
+	bonus_layer.layer = 50          # above the HUD, below the touch controls
+	add_child(bonus_layer)
+	bonus = BalloonBonus.new()
+	bonus_layer.add_child(bonus)
+	bonus.setup(character_id, BalloonBonus.level_rivals(current_level))
+	yo_taps = 0
+	bonk_tapped = false
+
+
+func bonus_active() -> bool:
+	return gate_state == "bonus" and is_instance_valid(bonus)
+
+
+func _end_bonus_round() -> void:
+	var won: bool = bonus.player_won()
+	bonus_result = "won" if won else "lost"
+	if won:
+		lives = mini(lives + 1, BONUS_LIFE_CAP)
+	if is_instance_valid(bonus_layer):
+		bonus_layer.queue_free()
+	bonus = null
+	bonus_layer = null
+	_finish_level()
+	refresh()
+
+
+# Test helper: end the bonus round at once.
+func finish_bonus(hero_wins: bool) -> void:
+	if bonus_active():
+		bonus.force_result(hero_wins)
+		_end_bonus_round()
+
+
+func _finish_level() -> void:
+	gate_state = "complete"
+	gate_t = 0.0
+	level_completed.emit()
 
 
 func gate_prompt_visible() -> bool:
