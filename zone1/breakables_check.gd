@@ -40,6 +40,8 @@ func _run() -> void:
 
 	# Art and break timing for every kind.
 	for kind in Prop.KINDS:
+		if Prop.KINDS[kind].has("strip"):
+			continue      # Level 3's 4-frame strips: level3_check
 		var p: Node2D = Prop.new()
 		p.setup(kind, Vector2(500, 420))
 		root.add_child(p)

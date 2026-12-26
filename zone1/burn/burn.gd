@@ -61,8 +61,25 @@ var kind:=&"Standard"
 var green:=false
 var age:=0.0
 var touching:=false
+var glow:Node2D=null
 func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+ # Effects pass: a soft additive copy of the flames makes them glow (fx/juice.gd).
+ if preload("res://fx/juice.gd").glow:
+  glow=Node2D.new()
+  glow.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+  var m:=CanvasItemMaterial.new()
+  m.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+  glow.material=m
+  glow.draw.connect(_draw_glow)
+  add_child(glow)
+func _draw_glow():
+ if getup_frame()>=0:
+  return
+ var k=mini(23,floori(age*FPS))
+ var fire_tex=GREEN_FIRE[kind] if green else SETS[kind][0]
+ var fade=clampf((DURATION-age)/0.4,0.0,1.0)
+ glow.draw_texture_rect_region(fire_tex,Rect2(-106,-218,212,240),Rect2(k%6*192,floori(k/6)*224,192,224),Color(1,1,1,0.38*fade))
 func _process(delta):
  age+=delta
  if age>=AIR_TIME and not touching:
@@ -72,6 +89,8 @@ func _process(delta):
   set_process(false)
   completed.emit()
  queue_redraw()
+ if glow!=null:
+  glow.queue_redraw()
 func getup_frame():
  if not getup or age<DURATION:
   return -1

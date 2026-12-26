@@ -57,7 +57,7 @@ func _run() -> void:
 	demo.load_zone(2)
 
 	# Art: every rival loads its own full sheet set at the rivals' layout.
-	for id in demo.EnemyArchetypesRef.RIVAL_IDS:
+	for id in demo.EnemyArchetypesRef.RIVAL_IDS.filter(func(x): return not demo.EnemyArchetypesRef.is_kit_enemy(x)):   # Level 1 rivals (crabs: level3_check)
 		_clear()
 		var e := _rival(id, Vector2(600, 447))
 		expect(e.has_method("rival_is_active"), "%s spawns as a rival" % id)

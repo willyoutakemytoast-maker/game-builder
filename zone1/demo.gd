@@ -9,7 +9,13 @@ var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
 const BonkRainFx := preload("res://BonkRain/bonk_rain_fx.gd")
-const BONK_RAIN_DAMAGE := 1
+# Every BONK Rain drops 8 rocks: 4 homing on the nearest enemies (sharing when
+# there are fewer) and 4 on random spots of the street. A lone rock matches
+# Credits' BONK; stacked hits top out at Bowman's and E-Va's 4 per cast.
+const BONK_RAIN_DAMAGE := 2
+const BONK_RAIN_MAX_PER_ENEMY := 4
+const BONK_RAIN_LOCKED := 4
+const BONK_RAIN_RANDOM := 4
 const BOSS_BONK_CAPS := {"miniboss": 0.15, "boss": 0.05}
 var mags_sprite := preload("res://Mags/mags.gd").new()
 var mags_bonk_rain = BonkRainFx.new()
@@ -17,8 +23,6 @@ var coop_bonk_rains: Dictionary = {}
 var _bonk_rain_cast_counter := 0
 var _bonk_rain_cast_id := ""
 var _bonk_rain_cast_damage: Dictionary = {}
-# cast_id -> {enemy instance id: true}; each enemy is hit once per rain.
-var _bonk_rain_cast_hit: Dictionary = {}
 var comet_sprite := preload("res://Comet/comet.gd").new()
 const CometBeastFx := preload("res://Comet/beast_fx.gd")
 var comet_beast = CometBeastFx.new()
@@ -94,6 +98,11 @@ var zone1_waves: Array = []
 var _prop_hit_cd := 0.0
 
 const Zone3StreetScript := preload("res://zone3/street.gd")
+# Effects pass (fx/juice.gd): hit-stop, sparks, dust, droplets, embers,
+# afterimages, glow. Switches live in that script.
+const JuiceScript := preload("res://fx/juice.gd")
+var fx: Node2D = null
+var _hero_mode_seen := ""
 const MenogaScript := preload("res://Menoga/menoga_boss.gd")
 const BreakerScript := preload("res://Breaker/breaker_boss.gd")
 var breaker: Sprite2D = null
@@ -148,6 +157,7 @@ var lives := START_LIVES
 # Continues: each one restarts the level at Zone 1 with full lives. When they
 # run out, the fail screen only offers the title: the run is over.
 const START_CONTINUES := 2        # -1: unlimited continues (old feel)
+const BONUS_ROUND := true         # false: straight to the results after the boss (old feel)
 var continues_left := START_CONTINUES
 
 
@@ -181,6 +191,162 @@ const ZONE2_WAVES := [
 	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
 		"thugs": [[2, false, "left", 0, "speed"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
 ]
+
+# ---- Level 2 (Club Tartarus inside; art: level2/, Level-2-Backdrops kit) ----
+# PLACEHOLDER waves: Level 2's enemies, mini-boss and boss are not picked yet,
+# so these use Level 1's enemies in harder mixes, and Axel Graves stands in as
+# the Zone 2 mini-boss. Zone 3's final arena is left empty; the level ends at
+# the freight lift. Swap the archetype names (and "boss") when the real cast
+# arrives. All three zones are 2560 wide: camera 0 -> 1600 in 320 px steps.
+const L2_ZONE1_WAVES := [   # Dance floor (shock floor live during waves)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [3, false, "right", 1, "standard"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[3, false, "right", 0, "knife"], [2, false, "left", 2, "speed"], [3, false, "bottom", 1, "standard"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[5, true, "left", 1, "blocker"], [3, false, "right", 0, "acrobat"], [3, false, "bottom", 2, "standard"], [2, false, "left", 0, "speed"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 2, "bottle"], [3, false, "bottom", 0, "standard"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[3, false, "left", 0, "knife"], [5, true, "right", 1, "charger"], [3, false, "bottom", 2, "standard"], [2, false, "left", 2, "speed"]]},
+	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the crowd in front of the DJ booth
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 1, "knife"], [3, false, "right", 2, "acrobat"], [3, false, "bottom", 1, "standard"], [2, false, "left", 2, "speed"]]},
+]
+const L2_ZONE2_WAVES := [   # VIP lounge and bar
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "left", 0, "standard"], [2, false, "bottom", 2, "speed"], [3, false, "right", 2, "standard"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[3, false, "right", 0, "bottle"], [3, false, "left", 2, "bottle"], [6, true, "bottom", 1, "heavy"], [2, false, "right", 1, "speed"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[5, true, "left", 1, "charger"], [3, false, "right", 0, "knife"], [3, false, "bottom", 2, "acrobat"], [3, false, "left", 2, "standard"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[5, true, "right", 1, "blocker"], [6, true, "left", 0, "heavy"], [3, false, "bottom", 2, "bottle"], [3, false, "right", 2, "knife"]]},
+	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # mini-boss (placeholder: Axel Graves)
+		"thugs": [[3, false, "left", 0, "knife"], [2, false, "bottom", 2, "speed"]], "boss": "breaker"},
+]
+const L2_ZONE3_WAVES := [   # Service stairs and boiler room
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[5, true, "right", 1, "charger"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "standard"], [2, false, "right", 2, "speed"]]},
+	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
+		"thugs": [[6, true, "right", 0, "heavy"], [3, false, "left", 2, "acrobat"], [3, false, "bottom", 1, "bottle"], [3, false, "right", 1, "standard"]]},
+	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
+		"thugs": [[5, true, "left", 1, "blocker"], [5, true, "right", 1, "charger"], [3, false, "bottom", 0, "knife"], [2, false, "left", 2, "speed"]]},
+	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
+		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "speed"], [3, false, "right", 2, "bottle"]]},
+	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
+		"thugs": [[6, true, "right", 1, "heavy"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "acrobat"], [5, true, "left", 1, "blocker"], [3, false, "right", 2, "bottle"]]},
+	# The final arena (camera 1600) is open for Level 2's boss, still to come.
+]
+# ---- Level 3 · The Crimson Coast (Crimson Coast kit, res://Level3) ----
+# Three crab groups per zone, from the kit's GROUPS, each camera-locked.
+# Zone 1 ends with the six-crab swarm. Zone 2 (cave) and Zone 3 (whirlpool)
+# keep their boss slots open: add {"boss": ...} waves after the last group.
+# Crab HP follows the kit: snapper 2, shell 4, creeper 3, coconut 6,
+# fiddler 5, ghost 2.
+const L3_ZONE1_WAVES := [   # Devil's Boardwalk
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "red_snapper"], [3, false, "right", 2, "sand_creeper"], [2, false, "right", 0, "red_snapper"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[4, true, "right", 1, "blue_shell"], [3, false, "left", 2, "sand_creeper"], [2, false, "right", 0, "red_snapper"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the crab swarm
+		"thugs": [[3, false, "right", 1, "sand_creeper"], [2, false, "right", 2, "red_snapper"], [2, false, "left", 0, "red_snapper"],
+			[4, true, "right", 0, "blue_shell"], [2, false, "bottom", 1, "red_snapper"], [2, false, "left", 2, "red_snapper"]]},
+]
+const L3_ZONE2_WAVES := [   # Shipwreck Beach (the surf rolls in)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[5, true, "right", 1, "fiddler"], [2, false, "right", 2, "red_snapper"], [4, true, "left", 0, "blue_shell"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[6, true, "right", 0, "coconut"], [2, false, "left", 2, "red_snapper"], [5, true, "right", 1, "fiddler"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # by the cave (mini-boss slot)
+		"thugs": [[4, true, "right", 1, "blue_shell"], [6, true, "right", 0, "coconut"], [5, true, "left", 2, "fiddler"]]},
+]
+const L3_ZONE3_WAVES := [   # The Boiling Lagoon (steam vents)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "ghost"], [3, false, "right", 2, "sand_creeper"], [2, false, "left", 0, "red_snapper"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[2, false, "right", 0, "ghost"], [5, true, "left", 1, "fiddler"], [6, true, "right", 2, "coconut"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # by the whirlpool (boss slot)
+		"thugs": [[3, false, "right", 1, "sand_creeper"], [4, true, "left", 0, "blue_shell"], [2, false, "right", 2, "ghost"], [6, true, "left", 2, "coconut"]]},
+]
+# Level 3 props, as the kit lays them out: six per zone from x 440, 330 apart,
+# turning lanes; coolers heal 2 HP.
+const L3_PROP_KINDS := ["beach_chair", "cooler", "beach_barrel"]
+const L3_LANE_Y := [399.0, 450.0, 503.0]
+# ---- Level 4 · When Life Gives You Lemons (Lemon kit, res://Level4) ----
+# Three citrus groups per zone from the kit's GROUPS; Zone 1 ends with the
+# six-enemy lemon rush. Zone 2 (freight lift) and Zone 3 (gilded doors) keep
+# their boss slots open. HP: lemon head 2, punk 3, zester 4, pucker 3,
+# rolling 5, squeeze 7, drop 2.
+const L4_ZONE1_WAVES := [   # The Sour Grove (falling fruit)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "lemon_head"], [3, false, "right", 2, "punk"], [2, false, "right", 0, "lemon_head"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[3, false, "right", 1, "pucker"], [2, false, "left", 2, "lemon_head"], [2, false, "right", 0, "drop"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the lemon rush by the truck
+		"thugs": [[2, false, "right", 1, "lemon_head"], [3, false, "right", 2, "punk"], [2, false, "left", 0, "lemon_head"],
+			[2, false, "right", 0, "drop"], [3, false, "bottom", 1, "pucker"], [2, false, "left", 2, "lemon_head"]]},
+]
+const L4_ZONE2_WAVES := [   # The Juice Works (conveyors, the press)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, true, "right", 1, "zester"], [3, false, "right", 2, "punk"], [3, false, "left", 0, "pucker"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[5, true, "right", 0, "rolling"], [4, true, "left", 2, "zester"], [2, false, "right", 1, "lemon_head"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # by the freight lift (mini-boss slot)
+		"thugs": [[7, true, "right", 1, "squeeze"], [3, false, "left", 0, "pucker"], [5, true, "right", 2, "rolling"]]},
+]
+const L4_ZONE3_WAVES := [   # The Citric Palace (acid pipes)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "drop"], [4, true, "right", 2, "zester"], [3, false, "left", 0, "punk"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[7, true, "right", 0, "squeeze"], [5, true, "left", 2, "rolling"], [2, false, "right", 1, "drop"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # by the gilded doors (boss slot)
+		"thugs": [[4, true, "right", 1, "zester"], [3, false, "left", 0, "pucker"], [7, true, "right", 2, "squeeze"], [2, false, "left", 2, "lemon_head"]]},
+]
+# Level 4 props (the kit's layout: six per zone from x 440, 330 apart).
+const L4_PROPS := [["citrus_crate", "lemon_stand", "sugar"], ["acid_barrel", "sugar", "citrus_crate"], ["dispenser", "statue", "acid_barrel"]]
+# Sour (Level 4 acid): 1 damage (the hit's), then 55% walking speed for 2 s.
+# A heavy knockback ends it.
+const SOUR_TIME := 2.0
+const SOUR_SLOW := 0.55
+var sour_t := 0.0
+const LAST_LEVEL := 4
+const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
+const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
+const Level2StreetScript := preload("res://level2/street.gd")
+var level2_street: Node2D = null
+var _keep_lives_once := false
+var _shock_hit_id := {}               # fighter -> last floor discharge that shocked it
+const SHOCK_DAMAGE := 1
+
+
+func zone_waves(level: int, zone: int) -> Array:
+	if level >= 4:
+		return [L4_ZONE1_WAVES, L4_ZONE2_WAVES, L4_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
+	if level >= 3:
+		return [L3_ZONE1_WAVES, L3_ZONE2_WAVES, L3_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
+	if level >= 2:
+		return [L2_ZONE1_WAVES, L2_ZONE2_WAVES, L2_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
+	match zone:
+		3: return ZONE3_WAVES.duplicate(true)
+		2: return ZONE2_WAVES.duplicate(true)
+	return zone1_waves.duplicate(true)
+
+
+# From the results screen: on to the next level, keeping lives, continues,
+# the hero and the support slot.
+func start_level(level: int) -> void:
+	current_level = clampi(level, 1, LAST_LEVEL)
+	_keep_lives_once = true
+	load_zone(1, true)
+
+
+func debug_goto(level: int, zone: int) -> void:
+	current_level = clampi(level, 1, LAST_LEVEL)
+	_keep_lives_once = true
+	load_zone(clampi(zone, 1, 3), true)
+
 
 # Six camera-locked waves along zone 1, four thugs each, no reinforcements.
 # camera is the locked left edge and moves 256 px per wave from 0 to 1280.
@@ -222,6 +388,13 @@ func _ready() -> void:
 	zone3_street.z_index = -10
 	zone3_street.visible = false
 	add_child(zone3_street)
+	level2_street = Level2StreetScript.new()
+	level2_street.z_index = -10
+	level2_street.visible = false
+	add_child(level2_street)
+	fx = JuiceScript.new()
+	fx.z_index = 2
+	add_child(fx)
 	silver.contact.connect(silver_hit)
 	add_child(support)
 	add_child(lilreaper)
@@ -325,6 +498,7 @@ func _ready() -> void:
 	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
 	_put_summons_on_street()
 	support_rng.randomize()
+	bonk_rain_rng.randomize()
 	refresh()
 
 func is_mags() -> bool:
@@ -343,6 +517,15 @@ func is_kyubi() -> bool:
 	return character_id == Characters.DARK_KYUBI_ID
 
 func current_move_speed() -> Vector2:
+	var sp := _base_move_speed()
+	if latch_active():
+		sp *= LATCH_SLOW
+	if sour_active():
+		sp *= SOUR_SLOW
+	return sp
+
+
+func _base_move_speed() -> Vector2:
 	if is_comet() and is_comet_beast_active():
 		return PLAYER_SPEED * CometBeastFx.SPEED_MULT
 	if is_eva():
@@ -368,6 +551,12 @@ func configure_multiplayer_inputs(player_count: int = 2) -> Array:
 func select_character(next_id: String) -> bool:
 	if not Characters.is_registered(next_id):
 		return false
+	# End a Soul Return first: it hides the hero and puts the old visibility back
+	# when it stops, which would hide the new fighter and show the old one.
+	if soul_returning():
+		if not game_over:
+			finish_soul_return()
+		soul.stop()
 	if is_instance_valid(hero_react):
 		hero_react.cancel()
 	cancel_support_toss()
@@ -707,7 +896,7 @@ const ZONE2_STREET_MAX_X := 2506.0
 
 # Right edge of the walkable street for the current zone (Zone 2 is 2560 px wide).
 func street_max_x() -> float:
-	return ZONE2_STREET_MAX_X if current_zone >= 2 else STREET_MAX_X
+	return ZONE2_STREET_MAX_X if (current_zone >= 2 or current_level >= 2) else STREET_MAX_X
 
 var support_drop_pool: Array = []
 var support_drops: Array[Sprite2D] = []
@@ -1162,6 +1351,8 @@ func _collect_p1_taps() -> void:
 		p1.support_tapped = false
 
 func _process(delta: float) -> void:
+	if is_instance_valid(fx):
+		fx.step(delta)
 	var menu_paused: bool = $HUD/Display.tuning or $HUD/Display.selecting_character
 	if is_instance_valid(lilreaper) and lilreaper.requiem != null and is_instance_valid(lilreaper.requiem.audio):
 		lilreaper.requiem.audio.stream_paused = menu_paused
@@ -1174,6 +1365,8 @@ func _process(delta: float) -> void:
 	if game_over:
 		step_game_over(delta, player_inputs[0])
 		return
+	if restart_tapped and gate_state == "bonus":
+		restart_tapped = false
 	if restart_tapped:
 		reset_wave()
 		feet = Vector2(152,397)
@@ -1201,7 +1394,26 @@ func _process(delta: float) -> void:
 	var yo: bool = p1.is_attack_pressed()
 	var bonk: bool = p1.is_special_pressed()
 	var support_pressed: bool = support_tapped or p1.consume_support_pressed()
-	if gate_state != "complete":
+	if is_instance_valid(hero_react) and is_instance_valid(fx):
+		var hm := str(hero_react.mode) if hero_react.active() else ""
+		if hm == "down" and _hero_mode_seen != "down":
+			fx.dust(feet, true)
+		_hero_mode_seen = hm
+	if sour_t > 0.0:
+		sour_t = maxf(0.0, sour_t - delta)
+		if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
+			sour_t = 0.0
+	if latch_active():
+		var lane_edge := absf(move.y) > 0.5 and absf(_latch_prev_y) <= 0.5
+		_latch_prev_y = move.y
+		var shakes := yo_taps + (1 if bonk_tapped else 0) + (1 if lane_edge else 0)
+		yo = false
+		bonk = false
+		support_pressed = false
+		yo_taps = 0
+		bonk_tapped = false
+		step_ankle_latch(delta, shakes)
+	if gate_state != "complete" and gate_state != "bonus":
 		level_time += delta
 	if soul_returning():
 		soul.step(delta)
@@ -1225,7 +1437,14 @@ func _process(delta: float) -> void:
 			support_pressed = false
 			yo_taps = 0
 			bonk_tapped = false
-	if current_zone == 3:
+	if bonus_active():
+		# The street waits while the bonus round is on screen.
+		step_zone3_story(delta, yo)
+		yo_taps = 0
+		bonk_tapped = false
+		support_tapped = false
+		return
+	if (current_zone == 3 and current_level == 1) or (current_level >= 2 and gate_state != "closed"):
 		if step_zone3_story(delta, yo):
 			move = Vector2.ZERO
 			yo = false
@@ -1262,8 +1481,16 @@ func _process(delta: float) -> void:
 	step_summon_depth()
 	step_support_drops(delta)
 	if true:
-		if current_zone == 2 and is_instance_valid(zone2_street):
+		if current_zone == 2 and current_level == 1 and is_instance_valid(zone2_street):
 			zone2_street.step_fx(delta)
+		if current_level >= 2 and is_instance_valid(level2_street):
+			level2_street.step_shock(delta, wave_active)
+			_apply_floor_shock()
+			level2_street.step_coast(delta, wave_active, feet, player_facing())
+			_apply_coast_hazards()
+			level2_street.step_citrus(delta, wave_active, feet, player_facing())
+			_apply_citrus_hazards()
+			_apply_belts(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
@@ -1284,24 +1511,34 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 			if is_instance_valid(drop) and drop.get_meta("support") != null:
 				carried_drops.append(drop.get_meta("support"))
 	current_zone = clampi(zone_num, 1, 3)
-	if current_zone == 3:
-		waves = ZONE3_WAVES.duplicate(true)
-	elif current_zone == 2:
-		waves = ZONE2_WAVES.duplicate(true)
-	else:
-		waves = zone1_waves.duplicate(true)
+	if is_instance_valid(bonus_layer):
+		bonus_layer.queue_free()
+	bonus = null
+	bonus_layer = null
+	if current_zone == 1:
+		bonus_result = ""
+	waves = zone_waves(current_level, current_zone)
+	if current_zone == 1:
 		level_time = 0.0
 		level_kos = 0
 		level_falls = 0
-		lives = START_LIVES
+		if not _keep_lives_once:
+			lives = START_LIVES
+	_keep_lives_once = false
+	var l1 := current_level == 1
 	if has_node("Street"):
-		$Street.visible = (current_zone == 1)
+		$Street.visible = l1 and current_zone == 1
 	if is_instance_valid(zone2_street):
-		zone2_street.visible = (current_zone == 2)
+		zone2_street.visible = l1 and current_zone == 2
 	if is_instance_valid(zone3_street):
-		zone3_street.visible = (current_zone == 3)
+		zone3_street.visible = l1 and current_zone == 3
+	if is_instance_valid(level2_street):
+		level2_street.visible = not l1
+		if not l1:
+			level2_street.set_level_zone(current_level, current_zone)
+	_shock_hit_id.clear()
 	reset_wave()
-	feet = Vector2(152, 430) if current_zone >= 2 else Vector2(152, 397)
+	feet = Vector2(152, 430) if (current_zone >= 2 or not l1) else Vector2(152, 397)
 	if carried != null and carried_charges > 0:
 		set_support_charges(carried, carried_charges)
 		equip_support(carried)
@@ -1326,6 +1563,28 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if current_level == 4:
+		for k in 6:
+			var lane4 := (k + current_zone - 1) % 3
+			var kind4: String = L4_PROPS[current_zone - 1][k % 3]
+			var p5: Node2D = Zone2PropScript.new()
+			p5.setup(kind4, Vector2(440.0 + k * 330.0, L3_LANE_Y[lane4]))
+			p5.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p5)
+			zone2_props.append(p5)
+		return
+	if current_level == 3:
+		for k in 6:
+			var lane3 := (k + current_zone - 1) % 3
+			var kind3: String = L3_PROP_KINDS[(k + current_zone - 1) % 3]
+			var p4: Node2D = Zone2PropScript.new()
+			p4.setup(kind3, Vector2(440.0 + k * 330.0, L3_LANE_Y[lane3]))
+			p4.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p4)
+			zone2_props.append(p4)
+		return
+	if current_level >= 2:
+		return      # Level 2 tables and bottles come later as their own actors
 	var zone_specs := {
 		# Zone 1 city street: trash cans heal, the newspaper box gives a support.
 		1: [["trash_can", Vector2(470.0, 400.0)], ["newspaper_box", Vector2(1010.0, 392.0)],
@@ -1416,7 +1675,14 @@ func hero_reaches_prop(p: Node2D) -> bool:
 	return hero_reaches(feet, player_facing(), tip, PROP_LANE, p, half)
 
 
+func _prop_fx(world_pos: Vector2) -> void:
+	if is_instance_valid(fx):
+		fx.dust(world_pos, true)
+		fx.sparks(world_pos - Vector2(0, 30), Color("e8c08a"))
+
+
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
+	_prop_fx(world_pos)
 	if kind == "newspaper_box" or kind == "gold_urn":
 		if not support_drop_pool.is_empty():
 			spawn_prop_support_drop(world_pos, gacha_pick())
@@ -1425,6 +1691,13 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 		camera_shake_amp = maxf(camera_shake_amp, 3.0)
 		if not support_drop_pool.is_empty():
 			spawn_prop_support_drop(world_pos, gacha_pick(SupportGachaScript.EPIC))
+	elif kind == "cooler" or kind == "citrus_crate" or kind == "lemon_stand" or kind == "sugar":
+		hp = mini(MAX_HP, hp + 2)
+	elif kind == "statue":
+		hp = mini(MAX_HP, hp + 3)
+	elif kind == "dispenser" or kind == "acid_barrel":
+		if is_instance_valid(level2_street):
+			level2_street.add_pool(world_pos.x, world_pos.y)
 	elif kind == "trash_can" or kind == "ice_bucket":
 		hp = mini(MAX_HP, hp + 2)
 	elif kind == "brazier":
@@ -1476,7 +1749,7 @@ func refresh() -> void:
 		var wave: Dictionary = waves[wave_index]
 		feet.x = clampf(feet.x, wave.min_x, wave.max_x)
 	var max_street_x: float = street_max_x()
-	var max_cam_left: float = 1600.0 if current_zone >= 2 else 1280.0
+	var max_cam_left: float = 1600.0 if (current_zone >= 2 or current_level >= 2) else 1280.0
 	feet.x = clampf(feet.x, 54.0, max_street_x)
 	feet.y = clampf(feet.y, 373.0, 520.0)
 	actor.position = feet.round()
@@ -1490,13 +1763,20 @@ func refresh() -> void:
 	else:
 		left = move_toward($Camera.position.x - 480.0, left, ceilf(follow_step))
 	$Camera.position.x = left + 480.0
-	if current_zone == 2 and is_instance_valid(zone2_street):
+	if current_level >= 2 and is_instance_valid(level2_street):
+		level2_street.set_view(left)
+	elif current_zone == 2 and is_instance_valid(zone2_street):
 		zone2_street.set_view(left)
 	elif current_zone == 3 and is_instance_valid(zone3_street):
 		zone3_street.set_view(left)
 	else:
 		$Street.set_view(left)
-	if current_zone == 1 and wave_index >= waves.size() and feet.x >= 2180.0 and not reached:
+	# Level 2 Zone 3: the last wave is done, the freight lift is the way out.
+	if current_level >= 2 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed":
+		gate_state = "open"
+		gate_t = 0.0
+	var zone1_exit := 2180.0 if current_level == 1 else 2440.0
+	if current_zone == 1 and wave_index >= waves.size() and feet.x >= zone1_exit and not reached:
 		reached = true
 		zone_two_requested.emit()
 		if DisplayServer.get_name() != "headless":
@@ -1577,6 +1857,40 @@ func use_sheet(sheet: Texture2D, columns: int, rows: int) -> void:
 	hero.vframes = rows
 	hero.frame = 0
 	hero.position = Vector2(-170 if hero.flip_h else 170, -93) if sheet == BONK_SHEET else Vector2(0, -52)
+	if sheet != BONK_SHEET:
+		for beam in bonk_fan:
+			beam.hide()
+
+# BONK fans out: a side beam above and below the main blast points into the next
+# lane each way, so the art covers the lanes the burst already hits. The beam is
+# the letterless blast from cell 4 of the BONK sheet, hinged at the mouth.
+const BONK_FAN_REGION := Rect2(640, 278, 195, 118)
+const BONK_FAN_MOUTH := Vector2(-128, 16)       # in the hero's centered 512 x 208 cell
+const BONK_FAN_ANGLE := 16.0                    # degrees
+const BONK_FAN_SCALE := {3: 0.6, 4: 1.0, 5: 1.4, 6: 1.5, 7: 1.5, 8: 1.4, 9: 0.9}   # by blast pose
+var bonk_fan: Array[Sprite2D] = []
+
+func update_bonk_fan() -> void:
+	if bonk_fan.is_empty():
+		for i in 2:
+			var beam := Sprite2D.new()
+			beam.texture = BONK_SHEET
+			beam.region_enabled = true
+			beam.region_rect = BONK_FAN_REGION
+			beam.centered = false
+			beam.offset = Vector2(0, -58)
+			beam.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			beam.show_behind_parent = true
+			hero.add_child(beam)
+			bonk_fan.append(beam)
+	var size: float = BONK_FAN_SCALE.get(hero.frame, 0.0)
+	var side := -1.0 if hero.flip_h else 1.0
+	for i in 2:
+		var beam := bonk_fan[i]
+		beam.visible = size > 0.0
+		beam.position = BONK_FAN_MOUTH * Vector2(side, 1.0)
+		beam.rotation = deg_to_rad(BONK_FAN_ANGLE) * side * (-1.0 if i == 0 else 1.0)
+		beam.scale = Vector2(maxf(size, 0.01) * side, maxf(size, 0.01))
 
 func guard_pose() -> void:
 	use_sheet(THROW_SHEET, 3, 4)
@@ -1589,6 +1903,7 @@ func update_bonk_pose() -> void:
 	hero.position = Vector2(-170 if hero.flip_h else 170, -93)
 	var t := 1.0 - special_wind / SPECIAL_WIND
 	hero.frame = clampi(floori(t * 12.0), 0, 11)
+	update_bonk_fan()
 
 
 func update_pose() -> void:
@@ -1610,6 +1925,9 @@ func update_pose() -> void:
 	hero.frame = int(walk_travel / WALK_STRIDE) % 8
 
 func reset_wave() -> void:
+	sour_t = 0.0
+	if latch_active():
+		end_ankle_latch(false)
 	stop_summon_gates()
 	if is_instance_valid(support):
 		support.reset()
@@ -1712,6 +2030,9 @@ func reset_wave() -> void:
 	start_life(0.0)
 
 func defeat(from_x: float = NAN) -> void:
+	sour_t = 0.0
+	if latch_active():
+		end_ankle_latch(false)
 	# Preserve the fight and held input: require a fresh press after respawn.
 	if is_instance_valid(soul) and soul.playing():
 		return
@@ -1892,7 +2213,6 @@ func start_life(recovery: float) -> void:
 	hero.modulate = Color.WHITE
 	mags_bonk_rain.cancel(true, MAX_BONKS)
 	_bonk_rain_cast_damage.clear()
-	_bonk_rain_cast_hit.clear()
 	comet_beast.cancel(true, MAX_BONKS)
 	_comet_beast_boss_damage.clear()
 	bowman_holy_light.cancel(true, MAX_BONKS)
@@ -1952,6 +2272,11 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 		entry = "left"
 	spawn_thug(Vector2(x, lane_y(x, lane)), lane, life, tough, entry)
 
+func _hook_fx(e: Node) -> void:
+	if "reaction" in e and e.reaction != null and not e.reaction.landed.is_connected(fx_landed.bind(e)):
+		e.reaction.landed.connect(fx_landed.bind(e))
+
+
 func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
 	var arch := archetype if not archetype.is_empty() else "standard"
 	var is_rival := EnemyArchetypesRef.is_rival(arch)
@@ -2003,6 +2328,7 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, a
 	$Actors.add_child(e)
 	enemies.append(e)
 	apply_depth_scale(e, e.position.y)
+	_hook_fx(e)
 	return e
 
 # --- F2 debug panel: balance for every hero, and tools ----------------------
@@ -2069,6 +2395,7 @@ func debug_refill() -> void:
 
 
 func debug_zone(zone_num: int) -> void:
+	_keep_lives_once = true
 	load_zone(clampi(zone_num, 1, 3), true)
 
 
@@ -2098,6 +2425,8 @@ var rival_gate := 0.0
 
 
 func rival_turn_limit() -> int:
+	if current_level >= 2:
+		return 2
 	return 1 if current_zone == 1 else 2
 
 
@@ -2228,6 +2557,8 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	# Already defeated (corpse, rift-swallowed or freed): never credit a second kill or drop.
 	if not is_instance_valid(e):
 		return false
+	if e.has_method("untargetable") and e.untargetable():
+		return false
 	amount = debug_scaled_damage(amount)
 	if enemies.has(e) and rival_blocks(e):
 		return false
@@ -2237,8 +2568,10 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	var life: int = e.get_meta("life") - amount
 	if life > 0:
 		e.set_meta("life", life)
+		fx_enemy_hit(e, false)
 		return false
 	e.set_meta("life", 0)
+	fx_enemy_hit(e, true)
 	if e.is_in_group(&"enemies"):
 		e.remove_from_group(&"enemies")
 	if e.has_method("clear_hazards"):
@@ -2276,9 +2609,50 @@ func hit_enemy(e: Sprite2D, amount: int, auto_knockdown: bool = true) -> bool:
 	roll_support_drop(drop_at, SupportGachaScript.EPIC if str(e.get_meta("rank", "normal")) == "miniboss" else 0)
 	return true
 
+# Effects for a landed hit on an enemy. Sparks every time (one burst per enemy
+# per 0.08 s); hit-stop for kills, boss hits and the hero's own attacks, never
+# for damage that ticks on its own.
+func fx_enemy_hit(e: Node2D, killed: bool) -> void:
+	if not is_instance_valid(fx) or not is_instance_valid(e):
+		return
+	var now := Time.get_ticks_msec()
+	if not killed and now - int(e.get_meta("fx_spark_ms", -1000)) < 80:
+		return
+	e.set_meta("fx_spark_ms", now)
+	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
+	fx.sparks(e.position - Vector2(0, 46.0 * sc), JuiceScript.SPARK, killed)
+	if e.has_method("is_boss_body"):
+		fx.hit_stop(0.09 if killed else 0.06)
+	elif killed:
+		fx.hit_stop(0.07)
+	elif player_attacking():
+		fx.hit_stop(0.04)
+
+
+# The hero gets hit: a short stop and a burst; heavier for knockdowns.
+func fx_hero_hit(heavy: bool) -> void:
+	if not is_instance_valid(fx):
+		return
+	var sc: float = absf(actor.scale.y) if actor != null and actor.scale.y != 0.0 else 1.0
+	fx.sparks(feet - Vector2(0, 50.0 * sc), Color("ff8a7a"), heavy)
+	fx.hit_stop(0.08 if heavy else 0.05)
+
+
+func fx_afterimage(s: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> void:
+	if is_instance_valid(fx):
+		fx.afterimage(s, tint)
+
+
+func fx_landed(e: Node2D) -> void:
+	if is_instance_valid(fx) and is_instance_valid(e):
+		fx.dust(e.position, bool(e.get_meta("tough", false)))
+
+
 # Reusable enemy-agnostic reaction strike resolver. Works for Thug and any future
 # enemy Sprite2D that owns an EnemyReaction child named/bound as `reaction`.
 func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opts: Dictionary = {}) -> bool:
+	if is_instance_valid(e) and e.has_method("untargetable") and e.untargetable():
+		return false
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
 	if rival_blocks(e):
@@ -2626,32 +3000,60 @@ func get_bonk_rain_targets(origin: Vector2 = feet) -> Array[Vector2]:
 		out.append(e.position)
 	return out
 
-# BONK Rain with nothing on screen: three rocks crash down in front of the hero.
+# BONK Rain with nothing on screen: the locked rocks crash down in front of the hero.
 func bonk_rain_empty_marks() -> Array[Vector2]:
 	var f := float(player_facing())
 	var out: Array[Vector2] = []
-	for d in [90.0, 160.0, 230.0]:
-		out.append(Vector2(feet.x + f * d, feet.y))
+	for i in BONK_RAIN_LOCKED:
+		out.append(Vector2(feet.x + f * (90.0 + 70.0 * i), feet.y))
 	return out
+
+var bonk_rain_rng := RandomNumberGenerator.new()   # checks set the seed
+
+# Random spots on the visible street, one per vertical strip so they spread out.
+func bonk_rain_random_marks() -> Array[Vector2]:
+	var view := bonk_rain_screen_rect()
+	var left := maxf(view.position.x + 40.0, STREET_MIN_X)
+	var strip := (minf(view.end.x - 40.0, street_max_x()) - left) / float(BONK_RAIN_RANDOM)
+	var out: Array[Vector2] = []
+	for i in BONK_RAIN_RANDOM:
+		var at := Vector2(left + strip * (i + bonk_rain_rng.randf()), bonk_rain_rng.randf_range(STREET_TOP_Y, STREET_BOTTOM_Y))
+		out.insert(bonk_rain_rng.randi_range(0, out.size()), at)
+	return out
+
+# All 8 rocks of one cast, locked and random taking turns. foes[i] is the enemy
+# rock i homes on, or null when it falls on a fixed spot.
+func bonk_rain_plan(origin: Vector2) -> Dictionary:
+	var targets := get_bonk_rain_target_enemies(origin)
+	var empty := bonk_rain_empty_marks()
+	var spots := bonk_rain_random_marks()
+	var marks: Array[Vector2] = []
+	var foes: Array = []
+	for i in maxi(BONK_RAIN_LOCKED, BONK_RAIN_RANDOM):
+		if i < BONK_RAIN_LOCKED:
+			var e: Sprite2D = null if targets.is_empty() else targets[i % targets.size()]
+			marks.append(empty[i] if e == null else e.position)
+			foes.append(e)
+		if i < BONK_RAIN_RANDOM:
+			marks.append(spots[i])
+			foes.append(null)
+	return {"marks": marks, "foes": foes}
 
 
 func cast_mags_bonk_rain(targets_override: Array[Vector2] = [], facing_override: int = 0) -> bool:
 	if not is_mags() or bonk_charges <= 0 or is_mags_bonk_rain_active() or is_support_tossing():
 		return false
-	var targets: Array[Vector2] = get_bonk_rain_targets(feet)
-	if targets.is_empty():      # nothing on screen: the rocks still fall, in front of the hero
-		targets = bonk_rain_empty_marks()
+	var plan := bonk_rain_plan(feet)
 	mags_sprite.cancel_combo()
 	mags_bonk_rain.set_charges(bonk_charges)
 	var facing := facing_override if facing_override != 0 else player_facing()
-	if not mags_bonk_rain.cast(targets, facing):
+	if not mags_bonk_rain.cast(plan["marks"], facing):
 		return false
 	bonk_charges = mags_bonk_rain.get_charges()
 	_bonk_rain_cast_counter += 1
 	_bonk_rain_cast_id = "p1_bonk_rain_%d" % _bonk_rain_cast_counter
 	_bonk_rain_cast_damage[_bonk_rain_cast_id] = {}
-	_bonk_rain_cast_hit[_bonk_rain_cast_id] = {}
-	mags_bonk_rain.assign_enemies(get_bonk_rain_target_enemies(feet))
+	mags_bonk_rain.assign_enemies(plan["foes"])
 	return true
 
 func create_coop_bonk_rain(slot: int, anchor: Node2D, sprite: Node = null) -> Node:
@@ -2675,17 +3077,14 @@ func cast_coop_bonk_rain(slot: int, origin: Vector2, facing: int, targets_overri
 	var ctrl = coop_bonk_rains[slot]
 	if ctrl.is_active() or ctrl.get_charges() <= 0:
 		return false
-	var targets: Array[Vector2] = get_bonk_rain_targets(origin)
-	if targets.is_empty():      # nothing on screen: the rocks still fall, in front of the hero
-		targets = bonk_rain_empty_marks()
-	if not ctrl.cast(targets, facing):
+	var plan := bonk_rain_plan(origin)
+	if not ctrl.cast(plan["marks"], facing):
 		return false
 	_bonk_rain_cast_counter += 1
 	var cid := "coop_%d_bonk_rain_%d" % [slot, _bonk_rain_cast_counter]
 	ctrl.set_meta("cast_id", cid)
 	_bonk_rain_cast_damage[cid] = {}
-	_bonk_rain_cast_hit[cid] = {}
-	ctrl.assign_enemies(get_bonk_rain_target_enemies(origin))
+	ctrl.assign_enemies(plan["foes"])
 	return true
 
 func _on_mags_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, facing: int) -> void:
@@ -2700,26 +3099,21 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 	if not _bonk_rain_cast_damage.has(cast_id):
 		_bonk_rain_cast_damage[cast_id] = {}
 	var cast_dmg: Dictionary = _bonk_rain_cast_damage[cast_id]
-	if not _bonk_rain_cast_hit.has(cast_id):
-		_bonk_rain_cast_hit[cast_id] = {}
-	var cast_hit: Dictionary = _bonk_rain_cast_hit[cast_id]
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not enemies.has(e):
 			continue
 		if e.position.distance_to(point) > radius:
 			continue
-		if cast_hit.has(e.get_instance_id()):
-			continue
 		var rank: String = str(e.get_meta("rank", "normal"))
-		var dmg := BONK_RAIN_DAMAGE
+		var cap := BONK_RAIN_MAX_PER_ENEMY
 		if BOSS_BONK_CAPS.has(rank):
 			var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
-			var cap := maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank])))
-			var used := int(cast_dmg.get(e.get_instance_id(), 0))
-			dmg = mini(dmg, maxi(0, cap - used))
-			if dmg <= 0:
-				continue
-			cast_dmg[e.get_instance_id()] = used + dmg
+			cap = mini(cap, maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank]))))
+		var eid: int = e.get_instance_id()
+		var used := int(cast_dmg.get(eid, 0))
+		var dmg := mini(BONK_RAIN_DAMAGE, cap - used)
+		if dmg <= 0:
+			continue
 		var rx: EnemyReaction = e.get("reaction") if "reaction" in e else null
 		var can_kd := (rank != "boss") and (rx == null or rx.profile == null or rx.profile.knockdownable)
 		var mode := "knockdown" if can_kd else "lean"
@@ -2734,7 +3128,7 @@ func _resolve_bonk_rain_impact(point: Vector2, radius: float, rock_index: int, f
 			"allow_grounded": true,
 			"breaks_armor": true,
 		}):
-			cast_hit[e.get_instance_id()] = true
+			cast_dmg[eid] = used + dmg
 			struck.append(e)
 	return struck
 
@@ -3573,6 +3967,212 @@ func set_player_special_charges(count: int) -> void:
 func refill_player_special_meter() -> void:
 	set_player_special_charges(MAX_BONKS)
 
+# Level 2 dance floor: a discharge shocks everyone standing on a lit tile, once.
+func _apply_floor_shock() -> void:
+	var st = level2_street
+	if not st.discharging():
+		return
+	var id: int = st.shock_id
+	if st.shocks_at(feet) and int(_shock_hit_id.get(&"hero", -1)) != id:
+		_shock_hit_id[&"hero"] = id
+		hazard_hit_player(SHOCK_DAMAGE, feet.x)
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if not bool(e.get_meta("entered", false)):
+			continue
+		if st.shocks_at(e.position) and int(_shock_hit_id.get(e.get_instance_id(), -1)) != id:
+			_shock_hit_id[e.get_instance_id()] = id
+			hit_enemy(e, SHOCK_DAMAGE, false)
+			if is_instance_valid(e) and enemies.has(e) and e.has_method("apply_shock"):
+				e.apply_shock(e.position.x < feet.x, true)
+
+
+# Level 3 surf and steam: one hit per hazard per fighter, knocking them down.
+func _apply_coast_hazards() -> void:
+	var st = level2_street
+	if st.coast.is_empty():
+		return
+	for id in st.coast_hits(feet):
+		var key := "hero_%d" % int(id)
+		if not _shock_hit_id.has(key):
+			_shock_hit_id[key] = true
+			if hazard_hit_player(1, feet.x + 60.0, true) and is_instance_valid(fx):
+				fx.droplets(feet, Color("7fe8ff"))
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if not bool(e.get_meta("entered", false)) or bool(e.get("down")):
+			continue
+		for id in st.coast_hits(e.position):
+			var key2 := "%d_%d" % [e.get_instance_id(), int(id)]
+			if _shock_hit_id.has(key2):
+				continue
+			_shock_hit_id[key2] = true
+			if is_instance_valid(fx):
+				fx.droplets(e.position, Color("7fe8ff"))
+			var b := wave_bounds()
+			apply_reaction_strike(e, "knockdown", -1, 1, {
+				"attack_id": next_attack_id("coast"), "wall": b.x,
+				"duration": 0.8, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+			})
+			break
+
+
+# Level 4 fruit, press, pipe and acid pools: each burst hits each fighter once.
+func _apply_citrus_hazards() -> void:
+	var st = level2_street
+	if st.citrus.is_empty():
+		return
+	for hit in st.citrus_hits(feet):
+		var key := "hero_c%d" % int(hit[0])
+		if _shock_hit_id.has(key):
+			continue
+		_shock_hit_id[key] = true
+		if str(hit[1]) == "press":
+			hazard_hit_player(2, feet.x + 60.0, true)
+		else:
+			hazard_hit_player(1, feet.x + 60.0, false, true)
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if not bool(e.get_meta("entered", false)) or bool(e.get("down")):
+			continue
+		for hit2 in st.citrus_hits(e.position):
+			var key2 := "%d_c%d" % [e.get_instance_id(), int(hit2[0])]
+			if _shock_hit_id.has(key2):
+				continue
+			_shock_hit_id[key2] = true
+			if is_instance_valid(fx):
+				if str(hit2[1]) == "press":
+					fx.dust(e.position, true)
+				else:
+					fx.droplets(e.position, Color("d7e94a"))
+			var b := wave_bounds()
+			apply_reaction_strike(e, "knockdown", -1, 2 if str(hit2[1]) == "press" else 1, {
+				"attack_id": next_attack_id("citrus"), "wall": b.x,
+				"duration": 0.8, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+			})
+			break
+
+
+# Level 4 Zone 2 conveyors carry the hero and walking enemies along.
+func _apply_belts(dt: float) -> void:
+	var st = level2_street
+	var b := wave_bounds()
+	var push: float = st.belt_push(feet)
+	if push != 0.0 and not (is_instance_valid(hero_react) and hero_react.carried_or_flying()) and player_launch_time <= 0.0:
+		feet.x = clampf(feet.x + push * dt, b.x, b.y)
+	for e in enemies:
+		if not is_instance_valid(e) or e.has_method("is_boss_body") or str(e.get("rival")) == "drop":
+			continue
+		if bool(e.get("down")) or (e.has_method("_status_busy") and e._status_busy()):
+			continue
+		var ep: float = st.belt_push(e.position)
+		if ep != 0.0:
+			e.position.x = clampf(e.position.x + ep * dt, b.x, b.y)
+
+
+func start_sour() -> void:
+	sour_t = SOUR_TIME
+
+
+func sour_active() -> bool:
+	return sour_t > 0.0
+
+
+# A floor hazard hit (shock tile): a jolt and a short recoil; knockdown for the
+# coast's surf and steam; Sour for Level 4's acid.
+func hazard_hit_player(dmg: int, from_x: float, knockdown: bool = false, sour: bool = false) -> bool:
+	if hurt > 0.0 or respawn_guard > 0.0 or is_reaper_cinematic_protected() or soul_returning():
+		return false
+	fx_hero_hit(knockdown or dmg >= 2)
+	if sour and is_instance_valid(fx):
+		fx.droplets(feet, Color("d7e94a"))
+	hp -= 0 if god_mode else maxi(1, dmg)
+	hurt = 0.6
+	break_player_combo()
+	if hp <= 0:
+		defeat(from_x)
+		refresh()
+		return true
+	if knockdown and is_instance_valid(hero_react) and hero_react.play_hit("backhand", from_x):
+		var dur := 0.0
+		for tile in hero_react.TIMELINES["backhand"]["tiles"]:
+			dur += float(tile[1])
+		hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5
+		sour_t = 0.0
+		if latch_active():
+			end_ankle_latch(false)
+		return true
+	if sour:
+		start_sour()
+		if is_instance_valid(hero_react):
+			hero_react.play_hit("sour", from_x)
+		return true
+	if ENEMY_HIT_REACTIONS and is_instance_valid(hero_react):
+		hero_react.play_hit("cross", from_x)
+	return true
+
+
+# ---- Red snapper ankle latch (Crimson Coast kit) ----------------------------
+# The pinch clamps on: the hero moves at 37% and can't attack for up to 1.85 s.
+# Three taps of attack (or special, or a lane change) shake it off. Either way
+# the crab drops off hurt (1 damage, knocked away), as in the kit.
+const LATCH_TIME := 1.85
+const LATCH_SLOW := 0.37
+const LATCH_SHAKES := 3
+var latch_crab: Node = null
+var latch_t := 0.0
+var latch_shakes := 0
+var _latch_prev_y := 0.0
+
+
+func latch_active() -> bool:
+	return is_instance_valid(latch_crab) and latch_t > 0.0 and enemies.has(latch_crab)
+
+
+func start_ankle_latch(e: Node) -> void:
+	if latch_active() or not is_instance_valid(e):
+		return
+	latch_crab = e
+	latch_t = LATCH_TIME
+	latch_shakes = 0
+	e.start_latch()
+
+
+func step_ankle_latch(dt: float, shakes: int) -> void:
+	if not latch_crab.is_latched():
+		end_ankle_latch(false)
+		return
+	# Knocked flat by something else: the crab lets go.
+	if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
+		end_ankle_latch(false)
+		return
+	latch_t -= dt
+	latch_shakes += shakes
+	if latch_shakes >= LATCH_SHAKES or latch_t <= 0.0:
+		end_ankle_latch(true)
+
+
+func end_ankle_latch(hurt_crab: bool) -> void:
+	var e = latch_crab
+	latch_crab = null
+	latch_t = 0.0
+	latch_shakes = 0
+	if not is_instance_valid(e):
+		return
+	e.release_latch()
+	if hurt_crab and enemies.has(e):
+		var away := 1 if e.position.x >= feet.x else -1
+		var b := wave_bounds()
+		apply_reaction_strike(e, "knockdown", away, 1, {
+			"attack_id": next_attack_id("latch"), "wall": b.y if away > 0 else b.x,
+			"duration": 0.8, "fall_duration": 0.14, "allow_grounded": true, "breaks_armor": true,
+		})
+		respawn_guard = maxf(respawn_guard, 0.35)
+
+
 # Shared by every support whose attack can hit the player (Raelin's stomp, Ember's bombs).
 func apply_support_friendly_fire(center: Vector2, dmg: int) -> void:
 	apply_raelin_friendly_fire(center, dmg)
@@ -3887,6 +4487,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				kyubi_sprite.sync_beasts()
 				continue
 			var enemy_dmg: int = damage.enemy + (int(e.damage_bonus) if "damage_bonus" in e else 0)
+			if e.has_method("contact_bonus"):
+				enemy_dmg += int(e.contact_bonus())
 			hp -= 0 if god_mode else enemy_dmg
 			hurt = 0.88
 			break_player_combo()
@@ -3904,6 +4506,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				for tile in hero_react.TIMELINES[react]["tiles"]:
 					dur += float(tile[1])
 				hurt = dur + hero_react.DOWN_HOLD + 0.35 + 0.5   # can't be hit again while down
+				sour_t = 0.0
+				fx_hero_hit(true)
 				camera_shake_time = maxf(camera_shake_time, 0.14)
 				camera_shake_amp = maxf(camera_shake_amp, 5.0)
 				continue
@@ -3916,6 +4520,11 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			# Light hits recoil from where the enemy's push left the hero.
 			if react != "" and is_instance_valid(hero_react):
 				hero_react.play_hit(react, e.position.x)
+			fx_hero_hit(false)
+			if str(e.get("last_contact")) == "snapper" and e.has_method("start_latch"):
+				start_ankle_latch(e)
+			if react == "sour" or str(e.get("last_contact")) == "acid":
+				start_sour()
 			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
 			if hit_shake > 0.0:
 				camera_shake_time = maxf(camera_shake_time, hit_shake)
@@ -4113,6 +4722,8 @@ func boss_intro_card_alpha() -> float:
 # Called every frame in Zone 3 before input is used. Returns true while the
 # story (intro, being carried, walking into the gate, results) owns the controls.
 func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
+	if current_level >= 2:
+		return _step_level2_exit(dt, attack_pressed)
 	if is_instance_valid(zone3_street):
 		zone3_street.step_fx(dt)
 	if boss_intro_active():
@@ -4134,24 +4745,146 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 				gate_t = 0.0
 		"open":
 			if absf(feet.x - zone3_street.GATE_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0:
-				gate_state = "entering"
-				gate_t = 0.0
+				if BONUS_ROUND and bonus_result == "":
+					start_bonus_round()     # at the doors, before going in
+				else:
+					gate_state = "entering"
+					gate_t = 0.0
 		"entering":
 			gate_t += dt
 			feet = feet.move_toward(Vector2(zone3_street.GATE_X, STREET_TOP_Y), 120.0 * dt)
 			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
 			if gate_t >= 1.5:
-				gate_state = "complete"
+				_finish_level()
+			return true
+		"bonus":
+			if is_instance_valid(bonus):
+				bonus.step(dt, yo_taps + (1 if bonk_tapped else 0))
+				if bonus.finished():
+					_end_bonus_round()
+			else:
+				gate_state = "entering"
 				gate_t = 0.0
-				level_completed.emit()
 			return true
 		"complete":
-			gate_t += dt
-			if gate_t > 1.0 and attack_pressed:
-				continues_left = START_CONTINUES   # a new run
-				load_zone(1)
-			return true
+			return _step_results(dt, attack_pressed)
 	return false
+
+
+func _step_results(dt: float, attack_pressed: bool) -> bool:
+	gate_t += dt
+	if gate_t > 1.0 and attack_pressed:
+		if has_next_level():
+			start_level(current_level + 1)
+		else:
+			current_level = 1
+			continues_left = START_CONTINUES   # a new run
+			load_zone(1)
+	return true
+
+
+func has_next_level() -> bool:
+	return current_level < LAST_LEVEL
+
+
+# Level 2 has no gate: after Zone 3's last wave the hero walks into the
+# freight lift (same spot as Level 1's doors) and the results follow.
+func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
+	match gate_state:
+		"open":
+			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level == 3 else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
+			if current_zone == 3 and reached_exit:
+				gate_state = "entering"
+				gate_t = 0.0
+		"entering":
+			gate_t += dt
+			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level == 3 else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
+			feet = feet.move_toward(exit_to, 120.0 * dt)
+			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
+			if gate_t >= 1.5:
+				_finish_level()
+			return true
+		"complete":
+			return _step_results(dt, attack_pressed)
+	return false
+
+
+func exit_prompt_text() -> String:
+	match current_level:
+		4: return "THE GILDED DOORS  ^"
+		3: return "TO THE WHIRLPOOL  >"
+		2: return "TAKE THE LIFT  v"
+	return "ENTER THE CLUB  ^"
+
+
+func exit_x() -> float:
+	return COAST_EXIT_X if current_level == 3 else LEVEL_EXIT_X
+
+
+func level_tagline() -> String:
+	match current_level:
+		4: return "When life gives you lemons..."
+		3: return "The Crimson Coast is clear"
+		2: return "Going down: the lift to the basement"
+	return "You made it inside Club Tartarus"
+
+
+# --- Bonus round (bonus/balloon_bonus.gd) -----------------------------------
+# At the club doors once each level's boss has fallen, before the hero goes
+# in: a balloon pump race against that level's mini-boss and boss. Winning gives one extra life (it carries into the next level; a
+# new run from the results screen starts at START_LIVES as always).
+const BalloonBonus := preload("res://bonus/balloon_bonus.gd")
+const BONUS_LIFE_CAP := 9
+var bonus: Node2D = null
+var bonus_layer: CanvasLayer = null
+var bonus_result := ""          # "", "won", "lost"
+var current_level := 1
+
+
+func start_bonus_round() -> void:
+	gate_state = "bonus"
+	gate_t = 0.0
+	bonus_result = ""
+	bonus_layer = CanvasLayer.new()
+	bonus_layer.layer = 50          # above the HUD, below the touch controls
+	add_child(bonus_layer)
+	bonus = BalloonBonus.new()
+	bonus_layer.add_child(bonus)
+	bonus.setup(character_id, BalloonBonus.level_lineup(current_level))
+	yo_taps = 0
+	bonk_tapped = false
+
+
+func bonus_active() -> bool:
+	return gate_state == "bonus" and is_instance_valid(bonus)
+
+
+func _end_bonus_round() -> void:
+	var won: bool = bonus.player_won()
+	bonus_result = "won" if won else "lost"
+	if won:
+		lives = mini(lives + 1, BONUS_LIFE_CAP)
+	if is_instance_valid(bonus_layer):
+		bonus_layer.queue_free()
+	bonus = null
+	bonus_layer = null
+	# Then through the doors to the results.
+	gate_state = "entering"
+	gate_t = 0.0
+	refresh()
+
+
+# Test helper: end the bonus round at once.
+func finish_bonus(hero_wins: bool) -> void:
+	if bonus_active():
+		bonus.force_result(hero_wins)
+		_end_bonus_round()
+
+
+func _finish_level() -> void:
+	gate_state = "complete"
+	gate_t = 0.0
+	level_completed.emit()
 
 
 func gate_prompt_visible() -> bool:
@@ -4231,6 +4964,26 @@ func enemy_hit_reaction(e) -> String:
 				return "hammer"
 		"charger":
 			return "backhand"
+		# Level 3 crabs
+		"snapper", "nut":
+			return "jab"
+		"creeper":
+			return "cross"
+		"shell", "fiddler":
+			return "hammer"
+		"slam", "ghost":
+			return "backhand"
+		# Level 4 citrus
+		"headbutt":
+			return "jab"
+		"grate":
+			return "hammer"
+		"roll":
+			return "backhand"
+		"squeeze":
+			return "bull_rush"
+		"acid":
+			return "sour"
 	if str(e.get("archetype_id")) == "heavy":
 		return "backhand"
 	_light_hit_flip = not _light_hit_flip
@@ -4273,6 +5026,7 @@ func _cancel_player_actions() -> void:
 func boss_hit_player(dmg: int, from_x: float, kind: Variant) -> bool:
 	if not boss_player_hittable():
 		return false
+	fx_hero_hit(true)
 	var k := str(kind) if kind is String else ("hammer" if bool(kind) else "jab")
 	hp -= 0 if god_mode else maxi(1, dmg)
 	_cancel_player_actions()
@@ -4661,17 +5415,34 @@ func burn_getup_time(e: Node) -> float:
 
 
 # One fire hit: damage plus the burn reaction. Returns true if it KO'd.
+func _fire_fx(e: Node2D) -> void:
+	if is_instance_valid(fx) and is_instance_valid(e):
+		fx.embers(e.position)
+
+
 func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, attack_id: Variant = null) -> bool:
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
 	var rank := str(e.get_meta("rank", "normal"))
 	var aid: Variant = attack_id if attack_id != null else next_attack_id("fire")
+	_fire_fx(e)
 	if is_burning(e):
 		return hit_enemy(e, dmg, false) if dmg > 0 else false
 	if rank == "boss" or rank == "miniboss" or e.has_method("is_boss_body"):
 		if dmg > 0:
 			return apply_reaction_strike(e, "lean", push_dir, dmg, {"attack_id": aid, "lean_level": 1, "breaks_armor": true})
 		return false
+	if e.has_method("is_crab") and e.is_crab():
+		# Crabs have a burn loop of their own (Crimson Coast kit) instead of the
+		# 24-frame human burn: knocked down, smouldering for a moment.
+		if e.has_method("untargetable") and e.untargetable():
+			return false
+		e.crab_burn(green)
+		var cb := wave_bounds()
+		return apply_reaction_strike(e, "knockdown", push_dir, dmg, {
+			"attack_id": aid, "wall": cb.y if push_dir > 0 else cb.x,
+			"duration": 0.9, "fall_duration": 0.14, "allow_grounded": true, "breaks_armor": true,
+		})
 	var bounds := wave_bounds()
 	var ko: bool = apply_reaction_strike(e, "knockdown", push_dir, dmg, {
 		"attack_id": aid,

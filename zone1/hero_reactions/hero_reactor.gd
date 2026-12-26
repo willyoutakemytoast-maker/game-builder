@@ -27,7 +27,11 @@ const TIMELINES := {
 	"backhand": {"tiles": [[2, 0.12], [3, 0.11], [8, 0.16]], "push": 98.0, "arc": 0.0, "down": true},
 	"bull_rush": {"tiles": [[3, 0.08], [7, 0.19], [8, 0.21]], "push": 250.0, "arc": 60.0, "down": true},
 	"earthbreaker": {"tiles": [[3, 0.10], [8, 0.19]], "push": 38.0, "arc": 0.0, "down": true},
+	# Level 4 (Lemon kit): the Sour reaction, each hero's own 4-frame strip
+	# (Level4/heroes/<Hero>.png) played once at 8.33 fps. Negative tiles = sour frames.
+	"sour": {"tiles": [[-1, 0.12], [-2, 0.12], [-3, 0.12], [-4, 0.12]], "push": 0.0, "arc": 0.0, "down": false},
 }
+const SOUR_CELL := Vector2(192, 160)
 const DOWN_HOLD := 0.45
 const GET_UP := [[10, 0.17], [11, 0.18]]
 const FLIGHT := 0.62
@@ -79,6 +83,7 @@ func _ensure_frames() -> bool:
 		return false
 	if not _frames_cache.has(k):
 		_frames_cache[k] = R.build(k)
+		_add_sour(_frames_cache[k], k)
 	if hero_key != k:
 		hero_key = k
 		sprite_frames = _frames_cache[k]
@@ -88,8 +93,29 @@ func _ensure_frames() -> bool:
 	return true
 
 
-# Show one source tile (0..11) using whichever generated clip contains it.
+func _add_sour(frames: SpriteFrames, k: String) -> void:
+	var path := "res://Level4/heroes/%s.png" % k
+	if not ResourceLoader.exists(path) or frames.has_animation(&"sour"):
+		return
+	var sheet: Texture2D = load(path)
+	frames.add_animation(&"sour")
+	frames.set_animation_loop(&"sour", false)
+	for i in 4:
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(i * SOUR_CELL.x, 0, SOUR_CELL.x, SOUR_CELL.y)
+		at.filter_clip = true
+		frames.add_frame(&"sour", at)
+
+
+# Show one source tile (0..11) using whichever generated clip contains it;
+# -1..-4 are the Sour strip's frames.
 func _tile(tile: int) -> void:
+	if tile < 0:
+		if sprite_frames != null and sprite_frames.has_animation(&"sour"):
+			animation = &"sour"
+			frame = -tile - 1
+		return
 	for c in R.CLIPS:
 		var cells: Array = R.CLIPS[c]
 		var i := cells.find(tile)

@@ -175,6 +175,63 @@ func _run() -> void:
 	expect(game.hp == hp_start, "player is immune to enemy damage during summon coin toss")
 	expect(activated_after_hit, "enemy hit does not cancel summon activation; LilReaperJR activates cleanly")
 
+	# 6b. He stands on the street, clear of the hero: walking (and the camera
+	# scroll it causes) never moves him, with or without enemies around.
+	for foes in [0, 3]:
+		for facing in [1, -1]:
+			game.reset_wave()
+			for e in game.enemies.duplicate():
+				game.enemies.erase(e)
+				e.free()
+			game.wave_active = false
+			game.wave_index = game.waves.size()
+			game.follow_step = 10000.0
+			game.feet = Vector2(1000.0, 440.0)
+			game.refresh()
+			game.follow_step = 380.0 * dt
+			for i in foes:
+				var foe = game.spawn_thug(Vector2(1000.0 + facing * (60.0 + 40.0 * i), 440.0), 1, 20, true, "right")
+				foe.set_meta("entered", true)
+				foe.next_attack = 99.0
+			var tag := "foes=%d facing=%d" % [foes, facing]
+			expect(lr.begin_cast(game.feet, facing, false), "%s street cast starts" % tag)
+			var entry_at: Vector2 = req.entry + lr._camera_origin() + lr.OVERLAY_ORIGIN
+			expect(absf(entry_at.x - game.feet.x) >= lr.HERO_CLEAR - 0.01, "%s appears clear of the hero (%.0f px)" % [tag, absf(entry_at.x - game.feet.x)])
+			var cam0: float = lr._camera_origin().x
+			var entry_drift := 0.0
+			var exit_at := Vector2.INF
+			var exit_drift := 0.0
+			var tip_offset: Vector2 = req.tip - req.entry
+			var tip_ok := true
+			while lr.is_active():
+				if not lr.is_combat_locked():
+					game.feet.x += 4.0
+					game.refresh()
+				game.step_support(dt, false)
+				if not lr.is_active():
+					break
+				var base: Vector2 = lr._camera_origin() + lr.OVERLAY_ORIGIN
+				entry_drift = maxf(entry_drift, (req.entry + base).distance_to(entry_at))
+				tip_ok = tip_ok and (req.tip - req.entry).is_equal_approx(tip_offset)
+				if req.clock >= 5.0:
+					if exit_at == Vector2.INF:
+						exit_at = req.exit_point + base
+						expect(absf(exit_at.x - game.feet.x) >= lr.HERO_CLEAR - 0.01, "%s reappears clear of the hero (%.0f px)" % [tag, absf(exit_at.x - game.feet.x)])
+					exit_drift = maxf(exit_drift, (req.exit_point + base).distance_to(exit_at))
+			expect(absf(lr._camera_origin().x - cam0) > 100.0, "%s the camera really scrolled" % tag)
+			expect(entry_drift < 0.01 and tip_ok, "%s walking does not move him before the slashes (%.1f px)" % [tag, entry_drift])
+			expect(exit_drift < 0.01, "%s walking does not move him after the slashes (%.1f px)" % [tag, exit_drift])
+
+	# Backed against either edge of the screen he still keeps his distance.
+	game.reset_wave()
+	game.follow_step = 10000.0
+	for x in [54.0, 900.0]:
+		for facing in [1, -1]:
+			game.feet = Vector2(x, 440.0)
+			game.refresh()
+			var spots: Dictionary = lr._compute_anchors_and_marks(game.feet, facing, [])
+			expect(absf(spots.entry_world.x - game.feet.x) >= lr.HERO_CLEAR - 0.01 and absf(spots.exit_world.x - game.feet.x) >= lr.HERO_CLEAR - 0.01, "x=%d facing=%d clear of the hero at the edge" % [x, facing])
+
 	# 7. F2 Balance menu SUPPORT row equips Rosa / LilReaperJR / None
 	game.reset_wave()
 	game.set_tuner_support(1)

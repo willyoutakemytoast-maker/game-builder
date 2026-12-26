@@ -316,7 +316,9 @@ func _run() -> void:
 	demo.feet = Vector2(2080, 380)
 	demo.refresh()
 	_step(demo, 0.1)
-	expect(demo.gate_state == "entering", "walking into the gate enters it")
+	expect(demo.bonus_active(), "reaching the doors starts the bonus round")
+	demo.finish_bonus(false)
+	expect(demo.gate_state == "entering", "after the bonus round the hero walks in")
 	var done := [false]
 	demo.level_completed.connect(func(): done[0] = true)
 	_step(demo, 2.0)

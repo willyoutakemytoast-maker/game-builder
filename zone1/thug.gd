@@ -629,6 +629,10 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 		else:
 			stunned = 0.0
 		return false
+	# Bosses (Breaker, Menoga) only call advance to run out their holds; the
+	# thug walk / punch below would swap in thug sheets for a frame.
+	if has_method("is_boss_body"):
+		return false
 	if recovery_delay > 0.0:
 		recovery_delay = maxf(0.0, recovery_delay - dt)
 		return false

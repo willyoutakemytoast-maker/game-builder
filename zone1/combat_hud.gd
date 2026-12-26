@@ -61,6 +61,7 @@ func _draw() -> void:
 		_draw_miniboss_bar()
 		_draw_go_prompt()
 		_draw_zone3_story()
+	_draw_latch_hint()
 	_draw_game_over()
 	if tuning:
 		_draw_tuner()
@@ -245,7 +246,7 @@ func _input(event: InputEvent) -> void:
 		tuning = not (tuning or selecting_character)
 		selecting_character = false
 		if tuning:
-			zone_pick = int(game.current_zone)
+			zone_pick = (int(game.current_level) - 1) * 3 + int(game.current_zone)
 		get_viewport().set_input_as_handled()
 		return
 	if selecting_character:
@@ -307,14 +308,14 @@ func _input(event: InputEvent) -> void:
 					var roster: Array = game.get_registered_characters()
 					var idx: int = wrapi(game.Characters.index_of(game.character_id) + d, 0, roster.size())
 					game.select_character(roster[idx]["id"])
-				"zone": zone_pick = wrapi(zone_pick - 1 + d, 0, 3) + 1
+				"zone": zone_pick = wrapi(zone_pick - 1 + d, 0, 3 * int(game.LAST_LEVEL)) + 1
 				"give": give_pick = wrapi(give_pick + d, 0, game.support_roster().size())
 				"god": game.god_mode = not game.god_mode
 		KEY_ENTER, KEY_SPACE, KEY_J:
 			match key:
 				"hero": open_hero_select()
 				"zone":
-					game.debug_zone(zone_pick)
+					game.debug_goto((zone_pick - 1) / 3 + 1, (zone_pick - 1) % 3 + 1)
 					tuning = false
 				"give": game.debug_give_support(give_pick)
 				"clear": game.debug_clear_wave()
@@ -377,7 +378,7 @@ func _draw_tuner() -> void:
 				col = PAPER
 			"zone":
 				name = "GO TO ZONE"
-				value = "ZONE %d" % zone_pick
+				value = "LEVEL %d  ZONE %d" % [(zone_pick - 1) / 3 + 1, (zone_pick - 1) % 3 + 1]
 				col = PAPER
 			"give":
 				name = "GIVE SUPPORT"
@@ -438,6 +439,35 @@ func _draw_character_select() -> void:
 
 
 # Zone 3: boss name card during her intro, gate prompt, Level 1 results.
+# Sour (Level 4): three stars circle the hero's head while slowed.
+func _draw_sour_stars() -> void:
+	if not game.has_method("sour_active") or not game.sour_active():
+		return
+	var cam_l: float = game.get_node("Camera").position.x - 480.0
+	var sc: float = float(game.actor.scale.y) if "actor" in game and game.actor != null else 1.0
+	var clock := Time.get_ticks_msec() / 1000.0
+	for j in 3:
+		var a := clock * 6.0 + float(j) * TAU / 3.0
+		var x := float(game.feet.x) - cam_l + 26.0 * cos(a)
+		var y := float(game.feet.y) - 112.0 * sc + sin(a) * 7.0
+		draw_rect(Rect2(x - 4, y, 9, 2), Color("ffdf20"))
+		draw_rect(Rect2(x, y - 4, 2, 9), Color("ffffaf"))
+
+
+# Snapper latch (Level 3): the shake-off prompt over the hero.
+func _draw_latch_hint() -> void:
+	_draw_sour_stars()
+	if not game.has_method("latch_active") or not game.latch_active():
+		return
+	var cam_l: float = game.get_node("Camera").position.x - 480.0
+	var hx: float = float(game.feet.x) - cam_l
+	var hy: float = float(game.feet.y) - 150.0
+	var left: int = maxi(0, int(game.LATCH_SHAKES) - int(game.latch_shakes))
+	var msg := "TAP %s TO SHAKE  (%d)" % [Controls.hint("attack"), left]
+	draw_rect(Rect2(hx - 90, hy - 18, 180, 24), Color(0.06, 0.04, 0.12, 0.85))
+	draw_string(title, Vector2(hx - 90, hy), msg, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("ffcb78"))
+
+
 func _draw_zone3_story() -> void:
 	if not ("current_zone" in game) or int(game.current_zone) != 3:
 		return
@@ -453,24 +483,31 @@ func _draw_zone3_story() -> void:
 			draw_string(body_font, Vector2(0, 520), Controls.hint("attack") + "  skip", HORIZONTAL_ALIGNMENT_CENTER, 960, 12, Color(1, 1, 1, 0.7 * a))
 	if game.gate_prompt_visible() and sin(Time.get_ticks_msec() * 0.008) > -0.2:
 		var cam_left: float = game.get_node("Camera").position.x - 480.0
-		var gx: float = 2080.0 - cam_left
+		var gx: float = float(game.exit_x()) - cam_left
 		draw_rect(Rect2(gx - 92, 70, 184, 30), Color(0.06, 0.04, 0.12, 0.8))
 		draw_rect(Rect2(gx - 92, 70, 184, 30), MINT, false, 2.0)
-		draw_string(title, Vector2(gx - 92, 92), "ENTER THE CLUB  ^", HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
+		draw_string(title, Vector2(gx - 92, 92), game.exit_prompt_text(), HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
 	if str(game.gate_state) == "complete":
 		var k: float = clampf(float(game.gate_t) / 0.8, 0.0, 1.0)
 		draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
 		var c := Color(1, 1, 1, k)
-		draw_string(title, Vector2(0, 190), "LEVEL 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
-		draw_string(title, Vector2(0, 226), "You made it inside Club Tartarus", HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
+		draw_string(title, Vector2(0, 190), "LEVEL %d COMPLETE" % int(game.current_level), HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
+		var tagline: String = game.level_tagline()
+		draw_string(title, Vector2(0, 226), tagline, HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
 		var secs := int(game.level_time)
 		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]
+		match str(game.bonus_result):
+			"won":
+				rows.append(["BONUS ROUND", "WON  +1 LIFE"])
+			"lost":
+				rows.append(["BONUS ROUND", "LOST"])
 		for i in rows.size():
 			var y2 := 290.0 + i * 34.0
 			draw_string(body_font, Vector2(330, y2), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.9, k))
 			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
 		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
-			draw_string(body_font, Vector2(0, 440), "Press J to play again", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
+			var next := ("Press %s for Level %d" % [Controls.hint("attack"), int(game.current_level) + 1]) if game.has_next_level() else ("Press %s to play again" % Controls.hint("attack"))
+			draw_string(body_font, Vector2(0, 460), next, HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
 
 
 # Fail screen: all lives gone. CONTINUE restarts this level at Zone 1.

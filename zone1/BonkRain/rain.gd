@@ -1,6 +1,6 @@
 extends RefCounted
-# BONK Rain timing. One smaller BONK asteroid per living enemy on screen:
-# the rock count equals the on-screen enemy count (no cap at three, no extras).
+# BONK Rain timing. One asteroid per mark: the game passes 8 marks a cast, half
+# homing on enemies and half on random spots (bonk_rain_plan in demo.gd).
 signal impact(point:Vector2, radius:float)
 const FALL:=0.66
 const GAP:=0.37
@@ -8,7 +8,7 @@ const MIN_GAP:=0.08
 const FIRST:=0.65
 const LAST_IMPACT:=2.23 # last rock lands before Mags starts her slow descent
 const END:=2.85
-const RADIUS:=52.0
+const RADIUS:=64.0
 var t:=-1.0
 var marks:Array[Vector2]=[]
 var fired:=0

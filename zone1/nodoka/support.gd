@@ -54,6 +54,7 @@ func _ready() -> void:
 	skill_b = DragonsScript.new()
 	skill_b.only_lane = 1
 	skill_b.hits_enabled = false
+	skill.can_hit = _enemy_in_view
 	skill.struck.connect(_on_struck)
 	skill.finished.connect(_on_finished)
 	var lanes := Vector2(384.0, 510.0)
@@ -114,6 +115,14 @@ func _collect_target_enemies() -> Array:
 	return out
 
 
+# The fire runs past the edge of the screen but only burns enemies in view.
+func _enemy_in_view(e: Node2D) -> bool:
+	if host == null or not host.has_method("bonk_rain_screen_rect"):
+		return true
+	var view: Rect2 = host.bonk_rain_screen_rect()
+	return e.global_position.x >= view.position.x and e.global_position.x <= view.end.x
+
+
 func can_activate() -> bool:
 	return stored and not is_active()   # usable with no enemies on screen
 
@@ -156,7 +165,11 @@ func _sync_hud_text(text: String) -> void:
 	host.support.hint.modulate = COLOR
 
 
+# Left edge of the view to cast in. In a fight that is where the camera settles,
+# in case it is still scrolling there.
 func _cam_left() -> float:
+	if host != null and "wave_active" in host and host.wave_active and host.wave_index < host.waves.size():
+		return float(host.waves[host.wave_index].camera)
 	if host != null and host.has_node("Camera"):
 		return float(host.get_node("Camera").position.x) - 480.0
 	return 0.0
@@ -167,9 +180,12 @@ func begin_cast(_caster_origin: Variant = null, _caster_facing: int = 0) -> bool
 		return false
 	_hits_landed = 0
 	_boss_damage_dealt.clear()
-	# The kit works in view coordinates: its origin follows the top-left of the camera view.
+	# The kit works in view coordinates: its origin is the top-left of the view at the
+	# cast. It stays there, so the sisters and their fire hold their ground when the
+	# player walks and the camera scrolls.
+	var left := _cam_left()
 	for k in [skill, skill_b]:
-		k.position = Vector2(_cam_left(), 0.0)
+		k.position = Vector2(left, 0.0)
 		k.visible = true
 		k.cast()
 	# Rosa-style: each sister rises out of her own circle in a flare of her fire.
@@ -275,10 +291,6 @@ func _on_finished() -> void:
 func _step_skill(dt: float) -> void:
 	if not is_instance_valid(skill) or float(skill.time) < 0.0:
 		return
-	# Follow the camera during the attack.
-	var left := _cam_left()
-	skill.position.x = left
-	skill_b.position.x = left
 	skill._process(dt)
 	skill_b.time = skill.time
 	skill_b.queue_redraw()

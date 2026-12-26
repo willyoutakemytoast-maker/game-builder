@@ -45,7 +45,46 @@ const RIVAL_LAYOUT := {
 	"walk": [4, 2, Vector2(0, -61)], "punch": [4, 1, Vector2(0, -61)], "punch_frames": 4, "impact": 2,
 	"hurt": [4, 1, Vector2(0, -54)], "base_offset": Vector2(0, -61),
 }
-const RIVAL_IDS := ["knife", "blocker", "acrobat", "charger", "bottle"]
+const RIVAL_IDS := ["knife", "blocker", "acrobat", "charger", "bottle",
+	"red_snapper", "blue_shell", "sand_creeper", "coconut", "fiddler", "ghost",
+	"lemon_head", "punk", "zester", "pucker", "rolling", "squeeze", "drop"]
+# Level 4 (Lemon kit): seven citrus enemies, 192 x 160 cells with the foot at
+# (96,144); converted by tools/convert_kit_enemies.py, so they keep their
+# width and use CITRUS_LAYOUT. Attacks: enemies/rival.gd.
+const CITRUS_IDS := ["lemon_head", "punk", "zester", "pucker", "rolling", "squeeze", "drop"]
+const CITRUS_LAYOUT := {
+	"walk": [4, 2, Vector2(0, -64)], "punch": [4, 1, Vector2(0, -64)], "punch_frames": 4, "impact": 2,
+	"hurt": [4, 1, Vector2(0, -54)], "base_offset": Vector2(0, -64),
+}
+
+
+# Enemies from the level kits (crabs, citrus): their own burn / Rosa fire /
+# freeze strips instead of the human 24-frame burn.
+static func is_kit_enemy(archetype_id: String) -> bool:
+	return is_crab(archetype_id) or CITRUS_IDS.has(archetype_id.strip_edges().to_lower())
+# Level 3 (Crimson Coast kit): six crabs. Their sheets are converted from the
+# kit's 160x112 cells into this game's set (kit_scripts/convert_crabs.py), so
+# they use RIVAL_LAYOUT like the other rivals. Attacks: enemies/rival.gd.
+const CRAB_IDS := ["red_snapper", "blue_shell", "sand_creeper", "coconut", "fiddler", "ghost"]
+
+
+static func is_crab(archetype_id: String) -> bool:
+	return CRAB_IDS.has(archetype_id.strip_edges().to_lower())
+
+
+static func _crab(id: String, name: String, hp: int, speed: float, tough: bool, shadow: Vector2, lay: Dictionary = RIVAL_LAYOUT) -> Dictionary:
+	return {
+		"id": id, "display_name": name, "rival": id, "base_hp": hp,
+		"walk_speed": speed, "punch_frame": 0.075, "attack_period": 0.90,
+		"reach": 60.0, "engage_dist": 52.0, "damage_bonus": 0,
+		"knockback_mult": 0.8 if tough else 1.1, "visual_scale": Vector2(1.0, 1.0),
+		"flank_aggression": false, "heavy_windup_flash": false, "heavy_armor_windup": false,
+		"kick_reach": 0.0, "kick_engage_dist": 0.0, "kick_lunge": 0.0, "kick_push_player": 0.0,
+		"punch_push_player": 0.0, "punch_shake": 0.0, "is_tough": tough, "palette_mode": 0,
+		"launch_peak": 58.0 if tough else 76.0, "launch_distance": 80.0 if tough else 100.0,
+		"launch_duration": 0.62, "lean_duration": 0.26, "shadow_radius": shadow,
+		"layout": lay, "crab": true,
+	}
 
 const SPECS := {
 	STANDARD_ID: {
@@ -292,6 +331,25 @@ const SPECS := {
 	},
 }
 
+const CRAB_SPECS := {
+	"red_snapper": ["Red Snapper", 2, 104.0, false, Vector2(26.0, 4.5)],
+	"blue_shell": ["Blue Shell", 4, 54.0, true, Vector2(34.0, 5.5)],
+	"sand_creeper": ["Sand Creeper", 3, 77.0, false, Vector2(28.0, 4.5)],
+	"coconut": ["Coconut Crab", 6, 44.0, true, Vector2(40.0, 6.0)],
+	"fiddler": ["Fiddler", 5, 69.0, true, Vector2(36.0, 5.5)],
+	"ghost": ["Ghost Crab", 2, 95.0, false, Vector2(28.0, 4.5)],
+}
+
+const CITRUS_SPECS := {
+	"lemon_head": ["Lemon Head", 2, 111.0, false, Vector2(30.0, 5.0)],
+	"punk": ["Sour Punk", 3, 75.0, false, Vector2(28.0, 5.0)],
+	"zester": ["The Zester", 4, 77.0, true, Vector2(32.0, 5.5)],
+	"pucker": ["Pucker Up", 3, 72.0, false, Vector2(28.0, 5.0)],
+	"rolling": ["Rolling Citrus", 5, 89.0, true, Vector2(32.0, 5.5)],
+	"squeeze": ["Big Squeeze", 7, 54.0, true, Vector2(44.0, 7.0)],
+	"drop": ["Lemon Drop", 2, 125.0, false, Vector2(22.0, 4.0)],
+}
+
 const SHEET_KEYS := ["walk", "punch", "hurt", "lean", "launch", "reactions", "rift_reach"]
 
 
@@ -309,10 +367,17 @@ static func layout(archetype_id: String) -> Dictionary:
 
 static func normalize_id(archetype_id: String) -> String:
 	var key := archetype_id.strip_edges().to_lower()
-	return key if SPECS.has(key) else STANDARD_ID
+	return key if (SPECS.has(key) or CRAB_SPECS.has(key) or CITRUS_SPECS.has(key)) else STANDARD_ID
 
 
 static func get_spec(archetype_id: String) -> Dictionary:
+	var key := archetype_id.strip_edges().to_lower()
+	if CRAB_SPECS.has(key):
+		var c: Array = CRAB_SPECS[key]
+		return _crab(key, c[0], c[1], c[2], c[3], c[4])
+	if CITRUS_SPECS.has(key):
+		var c2: Array = CITRUS_SPECS[key]
+		return _crab(key, c2[0], c2[1], c2[2], c2[3], c2[4], CITRUS_LAYOUT)
 	return SPECS[normalize_id(archetype_id)]
 
 
@@ -363,7 +428,7 @@ static func load_sheets(archetype_id: String) -> Dictionary:
 
 static func build_reaction_profile(archetype_id: String, sheets: Dictionary = {}) -> EnemyReactionProfile:
 	var id := normalize_id(archetype_id)
-	var spec: Dictionary = SPECS[id]
+	var spec: Dictionary = get_spec(id)
 	var tex_map := sheets if not sheets.is_empty() else load_sheets(id)
 	var p: EnemyReactionProfile = ReactionProfileScript.create_thug_default()
 	p.lean_texture = tex_map["lean"]
