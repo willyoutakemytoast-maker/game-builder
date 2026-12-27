@@ -10,7 +10,9 @@ defeated) and reactions/<id>.png 4 x 4 (burn, Rosa burn, shock, freeze).
 TMN has no freeze art, so the freeze row is made here from the startled
 pose, recoloured to ice with a frosted rim that glints from frame to frame.
 
-Usage: python3 repack_tmn.py <tmn_horde_dir> <out_kit_dir> id [id ...]
+Usage: python3 repack_tmn.py <horde_dir> <out_kit_dir> [--cell W H] id [id ...]
+  Level 7 TMN:          cells 192 x 160 (default), foot 144
+  Level 6 Boneyard cast: --cell 224 160, foot 150
 """
 import os
 import sys
@@ -19,6 +21,9 @@ from PIL import Image
 W, H = 192, 160
 src, out = sys.argv[1], sys.argv[2]
 ids = sys.argv[3:]
+if ids and ids[0] == "--cell":
+    W, H = int(ids[1]), int(ids[2])
+    ids = ids[3:]
 ICE = [(16, 40, 72), (40, 96, 150), (92, 170, 220), (170, 228, 250), (236, 252, 255)]
 
 

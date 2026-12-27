@@ -360,40 +360,43 @@ var slip_t := 0.0
 var skid_drift := 0.0
 var _butter_seen := {}
 var _l5_prev_feet := Vector2.ZERO
-# ---- Level 6 · The Open Inferno (Serpent kit, res://Level6) ----
-# Scenery-only kit: animated Boneyard, Boiling Sea and Final Rift. Enemies,
-# hazards and bosses are still to come, so the waves are a placeholder remix
-# of earlier levels' enemies (boss slots open, final view at x 1600). The exit
-# is the rift at x 2080, the club seal in the portal.
+# ---- Level 6 · The Open Inferno (Serpent kit scenery, res://Level6) ----
+# The Boneyard cast (Level 6 Combat kit): groups of three, two and three per
+# zone in the kit's cast order and lanes. HP: pearl 4, pip 3, collector 4,
+# lockjaw 6, brimstone 5. Boss slots open. The exit is the rift at x 2080,
+# the club seal in the portal.
 const L6_ZONE1_WAVES := [   # The Boneyard
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 1, "knife"], [3, false, "left", 2, "standard"], [2, false, "right", 0, "speed"]]},
+		"thugs": [[3, false, "right", 2, "pip"], [4, false, "right", 1, "pearl"], [4, false, "left", 0, "collector"]]},
 	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
-		"thugs": [[4, true, "right", 0, "zester"], [3, false, "left", 2, "bottle"], [3, false, "right", 1, "acrobat"]]},
+		"thugs": [[4, false, "right", 2, "pearl"], [6, true, "right", 1, "lockjaw"]]},
 	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
-		"thugs": [[5, true, "right", 1, "blocker"], [2, false, "left", 0, "stick"], [3, false, "right", 2, "fiddler"], [2, false, "left", 2, "croissant"]]},
+		"thugs": [[4, false, "left", 1, "collector"], [3, false, "right", 0, "pip"], [5, true, "right", 2, "brimstone"]]},
 ]
 const L6_ZONE2_WAVES := [   # The Boiling Sea
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 1, "charger"], [4, true, "left", 0, "spreader"], [3, false, "right", 2, "coconut"]]},
-	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
-		"thugs": [[7, true, "right", 0, "squeeze"], [3, false, "left", 2, "punk"], [2, false, "right", 1, "speed"]]},
-	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # mini-boss slot
-		"thugs": [[5, true, "right", 1, "belle"], [3, false, "left", 0, "knife"], [6, true, "right", 2, "heavy"]]},
+		"thugs": [[5, true, "right", 1, "brimstone"], [3, false, "left", 0, "pip"], [4, false, "right", 2, "pearl"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,   # mini-boss slot
+		"thugs": [[4, false, "right", 1, "collector"], [6, true, "left", 0, "lockjaw"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[3, false, "left", 1, "pip"], [5, true, "right", 0, "brimstone"], [4, false, "right", 2, "collector"]]},
 ]
 const L6_ZONE3_WAVES := [   # The Final Rift
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 1, "ghost"], [3, false, "left", 2, "acrobat"], [4, true, "right", 0, "zester"]]},
+		"thugs": [[6, true, "right", 1, "lockjaw"], [4, false, "left", 0, "pearl"], [3, false, "right", 2, "pip"]]},
 	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
-		"thugs": [[7, true, "right", 0, "bruiser"], [3, false, "left", 2, "whip"], [5, true, "right", 1, "blocker"]]},
+		"thugs": [[5, true, "right", 1, "brimstone"], [4, false, "left", 0, "collector"]]},
 	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
-		"thugs": [[5, true, "right", 1, "belle"], [6, true, "left", 0, "heavy"], [3, false, "right", 2, "bottle"], [2, false, "left", 2, "croissant"]]},
+		"thugs": [[4, false, "right", 1, "collector"], [4, false, "left", 2, "pearl"], [6, true, "right", 0, "lockjaw"]]},
 ]
 # Brimstone (Boneyard cast): in the Boneyard (Level 6 Zone 1), every 6.5 s of
 # fighting, the hero's lane lights up for 1.2 s, then the hellhorse gallops
 # through it at 760 px/s: 1 damage and a knockdown for the hero, and every
 # grounded enemy in his way is knocked down for 1 too.
 const BRIM_GALLOP := preload("res://Level6/cast/gallop.png")   # 4 x 2 cells of 224 x 160
+# Brimstone now fights as a Boneyard enemy (Level 6 Combat kit), so the lane
+# hazard is off; set true to bring back the random gallops.
+const BRIM_HAZARD := false
 const BRIM_EVERY := 6.5
 const BRIM_WARN := 1.2
 const BRIM_SPEED := 760.0
@@ -4469,7 +4472,7 @@ func _apply_butter(dt: float) -> void:
 
 # ---- Brimstone ----------------------------------------------------------
 func brimstone_on() -> bool:
-	return current_level == 6 and current_zone == 1
+	return BRIM_HAZARD and current_level == 6 and current_zone == 1
 
 
 func _end_brimstone() -> void:
@@ -5034,6 +5037,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				"cable":
 					cable_t = CABLE_TIME
 					cable_to = e.position.x + 52.0 * float(e.get("r_dir"))
+				"hook":
+					cable_t = 0.39
+					cable_to = e.position.x + 69.0 * float(e.get("r_dir"))
 			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
 			if hit_shake > 0.0:
 				camera_shake_time = maxf(camera_shake_time, hit_shake)
@@ -5509,8 +5515,14 @@ func enemy_hit_reaction(e) -> String:
 		"charge", "ram":
 			return "bull_rush"
 		# Level 7 TMN
-		"flash", "cable":
+		"flash", "cable", "hop", "hook":
 			return "jab"
+		"uppercut":
+			return "cross"
+		"bash":
+			return "backhand"
+		"gallop":
+			return "bull_rush"
 		"static":
 			return "backhand"
 		"slate":

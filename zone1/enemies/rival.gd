@@ -43,6 +43,14 @@ extends "res://thug.gd"
 #   dead_air   TV static, then a 738 px/s dash down the lane for 2
 #   big_rig    camera light pulses, then a 526 px/s shoulder ram: 2, knockdown
 #   cut        the clapperboard opens, then snaps shut close up for 2
+# Level 6 Boneyard cast (Level 6 Combat kit; numbers from its tour.gd):
+#   pearl      boxer: parries a slash early in her wind-up and goes straight
+#              into a short uppercut for 2
+#   pip        imp: comes in from the next lane, then a hopping punch
+#   collector  casts a gold hook along the lane (278 px) and reels you in
+#   lockjaw    ram bouncer: blocks slashes from the front while he braces,
+#              then a guard bash for 2; hit him from behind or with an element
+#   brimstone  hellhorse: rears, marks the lane, gallops 707 px/s for 2 + knockdown
 # Attacks are rationed by the host (attack turns): demo.rival_can_start.
 # Numbers follow the kit's Street Trials (street.gd) and are tunable here.
 
@@ -77,15 +85,24 @@ const KIND := {
 	"dead_air":     {"standoff": 171.0, "range": 256.0, "warn": 0.58},
 	"big_rig":      {"standoff": 149.0, "range": 222.0, "warn": 0.88},
 	"cut":          {"standoff": 64.0,  "range": 90.0,  "warn": 0.52},
+	"pearl":        {"standoff": 60.0,  "range": 90.0,  "warn": 0.54},
+	"pip":          {"standoff": 146.0, "range": 218.0, "warn": 0.58},
+	"collector":    {"standoff": 186.0, "range": 278.0, "warn": 0.77},
+	"lockjaw":      {"standoff": 80.0,  "range": 119.0, "warn": 0.85},
+	"brimstone":    {"standoff": 285.0, "range": 426.0, "warn": 0.96},
 }
-const TMN_IDS_LOCAL := ["snap", "feedback", "dead_air", "big_rig", "cut"]
+const BRIM_GALLOP_SHEET := preload("res://enemies/brimstone/gallop.png")   # 4 x 2, walk foot line
+const TMN_IDS_LOCAL := ["snap", "feedback", "dead_air", "big_rig", "cut", "pearl", "pip", "collector", "lockjaw", "brimstone"]
 # Active time, dash speed and reach of each TMN strike (tour.gd ACTIVE, the
 # active-phase speeds and reaches).
 const TMN_STRIKE := {
 	"snap": [0.15, 0.0, 164.0], "feedback": [0.34, 0.0, 248.0], "dead_air": [0.43, 738.0, 51.0],
 	"big_rig": [0.54, 526.0, 72.0], "cut": [0.17, 106.0, 88.0],
+	"pearl": [0.2, 161.0, 64.0], "pip": [0.40, 540.0, 54.0], "collector": [0.43, 0.0, 278.0],
+	"lockjaw": [0.24, 171.0, 96.0], "brimstone": [0.88, 707.0, 88.0],
 }
-const TMN_CONTACT := {"snap": "flash", "feedback": "cable", "dead_air": "static", "big_rig": "ram", "cut": "slate"}
+const TMN_CONTACT := {"snap": "flash", "feedback": "cable", "dead_air": "static", "big_rig": "ram", "cut": "slate",
+	"pearl": "uppercut", "pip": "hop", "collector": "hook", "lockjaw": "bash", "brimstone": "gallop"}
 const BUTTER_IDS_LOCAL := ["stick", "toast", "spreader", "whip", "belle", "bruiser", "croissant"]
 const BUTTER_ART := {
 	"toast": preload("res://Level5/fx/toast.png"),     # 4 x 48x48, pivot (24,24)
@@ -237,7 +254,7 @@ func untargetable() -> bool:
 
 # Extra damage on top of the host's enemy damage for this contact.
 func contact_bonus() -> int:
-	return 1 if last_contact in ["fiddler", "slam", "grate", "squeeze", "knife", "churn", "static", "ram", "slate"] else 0
+	return 1 if last_contact in ["fiddler", "slam", "grate", "squeeze", "knife", "churn", "static", "ram", "slate", "uppercut", "bash", "gallop"] else 0
 
 
 # Flying enemies (croissant, lemon drop) skip slicks and floor hazards.
@@ -280,6 +297,10 @@ func rival_is_active() -> bool:
 
 # The Blocker's guard is up while he is on his feet and not mid-swing.
 func guard_up() -> bool:
+	if rival == "lockjaw":
+		return r_mode == "warn" and guard_broken <= 0.0 and not _status_busy()
+	if rival == "pearl":
+		return r_mode == "warn" and r_time > float(spec()["warn"]) * 0.62 and not _status_busy()
 	return (rival == "blocker" or rival == "blue_shell") and guard_broken <= 0.0 and (r_mode == "wait" or r_mode == "warn") and not _status_busy()
 
 
@@ -296,6 +317,10 @@ var _last_block := -99.0
 
 # Called by demo when this hit was blocked. Returns true if it broke the guard.
 func register_block() -> bool:
+	if rival == "pearl":
+		# The parry: she skips the rest of her wind-up and counters.
+		r_time = minf(r_time, 0.1)
+		return false
 	if r_clock - _last_block < 0.08:
 		return false   # same swing reported twice
 	if r_clock - _last_block > GUARD_CHAIN:
@@ -430,6 +455,10 @@ func _wait(dt: float, player: Vector2, bounds: Vector2) -> void:
 	var target := player - Vector2(side * float(spec()["standoff"]), 0.0)
 	if not can_go:
 		target = player + Vector2(-side * (160.0 + 38.0 * home), 60.0 * sin(r_clock * 2.0 + home * 2.0))
+	if rival == "pip" and can_go and absf(gap.x) > float(spec()["range"]) + 38.0:
+		target.y = player.y + (51.0 if home % 2 == 0 else -51.0)
+		if target.y > STREET_Y.y or target.y < STREET_Y.x:
+			target.y = player.y - (target.y - player.y)
 	target = Vector2(clampf(target.x, bounds.x, bounds.y), clampf(target.y, STREET_Y.x, STREET_Y.y))
 	var facing_ok := (rival != "blocker" and rival != "blue_shell") or (side > 0) == flip_h
 	# The creeper digs from a distance and needn't line up first.
@@ -677,7 +706,7 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if r_time > 0.3:
 				r_lift = 0.0
 				_recover()
-		"snap", "feedback", "dead_air", "big_rig", "cut":
+		"snap", "feedback", "dead_air", "big_rig", "cut", "pearl", "pip", "collector", "lockjaw", "brimstone":
 			var st: Array = TMN_STRIKE[rival]
 			var active: float = st[0]
 			_set_pose(2 if r_time < active else 3)
@@ -690,12 +719,22 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 				var reach: float = st[2]
 				if rival == "feedback":
 					reach *= minf(1.0, r_time / 0.13)
+				elif rival == "collector":
+					reach *= clampf(r_time / 0.17, 0.23, 1.0)
 				var fwd := gap.x * r_dir
 				if not r_hit and absf(gap.y) < 24.0 and fwd >= -16.0 and fwd <= reach:
 					r_hit = true
 					hit = true
 					last_contact = TMN_CONTACT[rival]
+			if rival == "pip":
+				r_lift = roundf(42.0 * sin(PI * minf(1.0, r_time / active))) if r_time < active else 0.0
+			if rival == "brimstone" and r_time < active:
+				texture = BRIM_GALLOP_SHEET
+				hframes = 4
+				vframes = 2
+				frame = int(r_time * 12.5) % 8
 			if r_time > active + 0.56:
+				r_lift = 0.0
 				_recover()
 		"stick":
 			_set_pose(2 if r_time < 0.24 else 3)
@@ -975,6 +1014,25 @@ func _draw_tmn_fx(sc: float) -> void:
 				var pr := (4.0 + 3.0 * sin(r_clock * 22.0)) * sc
 				_fx.draw_circle(c3, pr + 4.0 * sc, Color(1.0, 0.2, 0.15, 0.35))
 				_fx.draw_circle(c3, pr, Color("ff3b2f") if blink else Color("ffd34a"))
+			"collector":
+				# The gold hook goes up.
+				var hk := position + Vector2(d * 22.0, -104.0 - 8.0 * u) * sc
+				_fx.draw_arc(hk, 7.0 * sc, PI * 0.1, PI * 1.3, 10, Color("ffcf4a"), 3.0 * sc)
+			"brimstone", "pip":
+				# Chevrons down the lane he's about to charge (Pip: a short dash).
+				var length := 960.0 if rival == "brimstone" else 220.0
+				var step := int(r_clock * 9.0) % 2
+				for k in int(length / 58.0):
+					var cx := position.x + d * (60.0 + k * 58.0) * sc
+					var lit := (k + step) % 2 == 0
+					var col := Color(1.0, 0.5 + 0.3 * float(lit), 0.1, 0.4 + 0.45 * float(lit))
+					for j in 4:
+						_fx.draw_rect(Rect2(cx + d * j * 3.0, position.y - 9.0 + j * 2.0, 4, 2), col)
+						_fx.draw_rect(Rect2(cx + d * j * 3.0, position.y + 7.0 - j * 2.0, 4, 2), col)
+			"lockjaw":
+				# Braced: a guard glint on his fists.
+				if blink:
+					_fx.draw_rect(Rect2(position + Vector2(d * 40.0, -86.0) * sc, Vector2(6, 6) * sc), Color("fff3c0"))
 			"cut":
 				# The clapperboard opens wide.
 				var c4 := position + Vector2(d * 34.0, -78.0) * sc
@@ -1003,6 +1061,16 @@ func _draw_tmn_fx(sc: float) -> void:
 					_fx.draw_line(prev, p, Color("123843"), 5.0 * sc)
 					_fx.draw_line(prev, p, Color("46f3ff"), 2.0 * sc)
 					prev = p
+			"collector":
+				# The hook flies down the lane on its chain, ahead of his hand.
+				var reach2 := float(st[2]) * clampf(r_time / 0.17, 0.23, 1.0)
+				var h0 := position + Vector2(d * 24.0, -74.0) * sc
+				var h1 := position + Vector2(d * reach2, -46.0) * sc
+				var n := int(reach2 / 9.0)
+				for k in n:
+					var p := h0.lerp(h1, float(k) / maxf(1.0, float(n)))
+					_fx.draw_rect(Rect2(p - Vector2(1.5, 1.5) * sc, Vector2(3, 3) * sc), Color("c8952c") if k % 2 else Color("ffd860"))
+				_fx.draw_arc(h1, 8.0 * sc, -PI * 0.5 if d > 0 else PI * 0.5, PI * 0.9 if d > 0 else PI * 1.9, 10, Color("ffcf4a"), 3.0 * sc)
 			"cut":
 				var c4 := position + Vector2(d * 34.0, -78.0) * sc
 				_fx.draw_line(c4, c4 + Vector2(d * 22.0, 0) * sc, Color.WHITE, 3.0 * sc)
