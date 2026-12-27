@@ -36,6 +36,13 @@ extends "res://thug.gd"
 #              anyone in her path (host belle_trample); ice stops her
 #   bruiser    rushes into an overhead blow for 2, knocks down
 #   croissant  flies, marks a spot and dives; slicks and floor hazards miss it
+# Level 7 Tartarus Media Network (TMN kit; numbers from its tour.gd):
+#   snap       camera glint, then a flash at up to 164 px: 1 and stunned (host)
+#   feedback   cyan cable loop, then the cable lashes out to 248 px and reels
+#              the hero in to her microphone (host)
+#   dead_air   TV static, then a 738 px/s dash down the lane for 2
+#   big_rig    camera light pulses, then a 526 px/s shoulder ram: 2, knockdown
+#   cut        the clapperboard opens, then snaps shut close up for 2
 # Attacks are rationed by the host (attack turns): demo.rival_can_start.
 # Numbers follow the kit's Street Trials (street.gd) and are tunable here.
 
@@ -65,7 +72,20 @@ const KIND := {
 	"belle":        {"standoff": 238.0, "range": 248.0, "warn": 0.50},
 	"bruiser":      {"standoff": 145.0, "range": 154.0, "warn": 0.28},
 	"croissant":    {"standoff": 95.0,  "range": 102.0, "warn": 0.53},
+	"snap":         {"standoff": 110.0, "range": 164.0, "warn": 0.64},
+	"feedback":     {"standoff": 166.0, "range": 248.0, "warn": 0.74},
+	"dead_air":     {"standoff": 171.0, "range": 256.0, "warn": 0.58},
+	"big_rig":      {"standoff": 149.0, "range": 222.0, "warn": 0.88},
+	"cut":          {"standoff": 64.0,  "range": 90.0,  "warn": 0.52},
 }
+const TMN_IDS_LOCAL := ["snap", "feedback", "dead_air", "big_rig", "cut"]
+# Active time, dash speed and reach of each TMN strike (tour.gd ACTIVE, the
+# active-phase speeds and reaches).
+const TMN_STRIKE := {
+	"snap": [0.15, 0.0, 164.0], "feedback": [0.34, 0.0, 248.0], "dead_air": [0.43, 738.0, 51.0],
+	"big_rig": [0.54, 526.0, 72.0], "cut": [0.17, 106.0, 88.0],
+}
+const TMN_CONTACT := {"snap": "flash", "feedback": "cable", "dead_air": "static", "big_rig": "ram", "cut": "slate"}
 const BUTTER_IDS_LOCAL := ["stick", "toast", "spreader", "whip", "belle", "bruiser", "croissant"]
 const BUTTER_ART := {
 	"toast": preload("res://Level5/fx/toast.png"),     # 4 x 48x48, pivot (24,24)
@@ -198,7 +218,7 @@ func configure_rival(id: String, slot: int) -> void:
 	home = slot
 	r_cd = 0.48 * float(slot)
 	# Kit enemies (Level 3 crabs, Level 4 citrus) carry their own status strips.
-	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id)
+	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id) or TMN_IDS_LOCAL.has(id)
 	if crab:
 		for k in ["burn", "rosa_burn", "freeze", "extra", "attack"]:
 			var path := "res://enemies/%s/%s.png" % [id, k]
@@ -217,7 +237,7 @@ func untargetable() -> bool:
 
 # Extra damage on top of the host's enemy damage for this contact.
 func contact_bonus() -> int:
-	return 1 if last_contact in ["fiddler", "slam", "grate", "squeeze", "knife", "churn"] else 0
+	return 1 if last_contact in ["fiddler", "slam", "grate", "squeeze", "knife", "churn", "static", "ram", "slate"] else 0
 
 
 # Flying enemies (croissant, lemon drop) skip slicks and floor hazards.
@@ -657,6 +677,26 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if r_time > 0.3:
 				r_lift = 0.0
 				_recover()
+		"snap", "feedback", "dead_air", "big_rig", "cut":
+			var st: Array = TMN_STRIKE[rival]
+			var active: float = st[0]
+			_set_pose(2 if r_time < active else 3)
+			if r_time < active:
+				if float(st[1]) > 0.0:
+					if rival != "cut":
+						_trail(dt, Color(0.55, 0.95, 1.0, 0.45) if rival == "dead_air" else Color(1.0, 0.8, 0.45, 0.5))
+					position.x = clampf(position.x + r_dir * float(st[1]) * dt, bounds.x, bounds.y)
+				gap = player - position
+				var reach: float = st[2]
+				if rival == "feedback":
+					reach *= minf(1.0, r_time / 0.13)
+				var fwd := gap.x * r_dir
+				if not r_hit and absf(gap.y) < 24.0 and fwd >= -16.0 and fwd <= reach:
+					r_hit = true
+					hit = true
+					last_contact = TMN_CONTACT[rival]
+			if r_time > active + 0.56:
+				_recover()
 		"stick":
 			_set_pose(2 if r_time < 0.24 else 3)
 			if r_time < 0.24:
@@ -905,7 +945,74 @@ func _draw_citrus_fx(sc: float) -> void:
 		_fx.draw_texture_rect_region(CITRUS_ART["splash"], Rect2(splash_at - Vector2(80, 118) * sc, Vector2(160, 126) * sc), Rect2(f3 * 160, 0, 160, 126))
 
 
+# The TMN tells (wind-up) and strikes, drawn over the enemy.
+func _draw_tmn_fx(sc: float) -> void:
+	var d := float(r_dir)
+	var blink := int(r_clock * 14.0) % 2 == 0
+	if r_mode == "warn":
+		var u := clampf(1.0 - r_time / float(spec()["warn"]), 0.0, 1.0)
+		match rival:
+			"snap":
+				# The camera lens glints, brighter as the flash nears.
+				var c := position + Vector2(d * 24.0, -84.0) * sc
+				var r := (3.0 + 7.0 * u) * sc
+				var col := Color(1, 1, 1, 0.5 + 0.5 * u)
+				_fx.draw_rect(Rect2(c - Vector2(r, 1.0 * sc), Vector2(2.0 * r, 2.0 * sc)), col)
+				_fx.draw_rect(Rect2(c - Vector2(1.0 * sc, r), Vector2(2.0 * sc, 2.0 * r)), col)
+			"feedback":
+				# A loop of cyan cable swings by her microphone.
+				var c2 := position + Vector2(d * 30.0, -70.0) * sc
+				_fx.draw_arc(c2, (10.0 + 4.0 * sin(r_clock * 18.0)) * sc, r_clock * 9.0, r_clock * 9.0 + TAU * 0.8, 14, Color("46f3ff"), 2.0 * sc)
+			"dead_air":
+				# TV static fizzes around him.
+				for k in 14:
+					var a := float(k) * 2.4 + r_clock * 31.0
+					var p := position + Vector2(cos(a) * 34.0, -62.0 + sin(a * 1.7) * 44.0) * sc
+					_fx.draw_rect(Rect2(p, Vector2(4, 2) * sc), Color(0.85, 0.95, 1.0, 0.75) if (k + int(r_clock * 20.0)) % 3 else Color(0.2, 0.25, 0.3, 0.8))
+			"big_rig":
+				# His shoulder camera's light pulses.
+				var c3 := position + Vector2(-d * 10.0, -122.0) * sc
+				var pr := (4.0 + 3.0 * sin(r_clock * 22.0)) * sc
+				_fx.draw_circle(c3, pr + 4.0 * sc, Color(1.0, 0.2, 0.15, 0.35))
+				_fx.draw_circle(c3, pr, Color("ff3b2f") if blink else Color("ffd34a"))
+			"cut":
+				# The clapperboard opens wide.
+				var c4 := position + Vector2(d * 34.0, -78.0) * sc
+				var ang := -0.9 * u * d
+				_fx.draw_line(c4, c4 + Vector2(d * 22.0, 0).rotated(ang) * sc, Color.WHITE, 3.0 * sc)
+				_fx.draw_line(c4, c4 + Vector2(d * 22.0, 0).rotated(ang) * sc, Color("1b1b1b"), 1.0 * sc)
+	elif r_mode == "attack":
+		var st: Array = TMN_STRIKE[rival]
+		if r_time >= float(st[0]):
+			return
+		match rival:
+			"snap":
+				# The flash: a white burst ahead of the camera.
+				var f := 1.0 - r_time / float(st[0])
+				var c := position + Vector2(d * 60.0, -78.0) * sc
+				_fx.draw_circle(c, 46.0 * f * sc, Color(1, 1, 1, 0.75 * f))
+				_fx.draw_circle(c, 22.0 * sc, Color(1, 1, 0.9, f))
+			"feedback":
+				# The cable lashes out along the lane.
+				var reach := float(st[2]) * minf(1.0, r_time / 0.13)
+				var a0 := position + Vector2(d * 26.0, -66.0) * sc
+				var prev := a0
+				for k in range(1, 13):
+					var t := float(k) / 12.0
+					var p := a0 + Vector2(d * reach * t, 8.0 * sin(t * 9.0 + r_clock * 30.0) * (1.0 - t) + 20.0 * t) * sc
+					_fx.draw_line(prev, p, Color("123843"), 5.0 * sc)
+					_fx.draw_line(prev, p, Color("46f3ff"), 2.0 * sc)
+					prev = p
+			"cut":
+				var c4 := position + Vector2(d * 34.0, -78.0) * sc
+				_fx.draw_line(c4, c4 + Vector2(d * 22.0, 0) * sc, Color.WHITE, 3.0 * sc)
+				for k in 4:
+					_fx.draw_rect(Rect2(c4 + Vector2(d * (26.0 + k * 6.0), -10.0 + k * 6.0) * sc, Vector2(3, 3) * sc), Color("fff1a6"))
+
+
 func _draw_crab_fx(sc: float) -> void:
+	if TMN_IDS_LOCAL.has(rival):
+		_draw_tmn_fx(sc)
 	if CITRUS_IDS_LOCAL.has(rival) or BUTTER_IDS_LOCAL.has(rival):
 		_draw_citrus_fx(sc)
 		return

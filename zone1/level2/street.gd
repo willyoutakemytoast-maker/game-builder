@@ -65,7 +65,17 @@ const BACKDROPS := {
 		2: preload("res://Level6/zone2/backdrop.png"),
 		3: preload("res://Level6/zone3/backdrop.png"),
 	},
+	7: {
+		1: preload("res://Level7/zone1/backdrop.png"),
+		2: preload("res://Level7/zone2/backdrop.png"),
+		3: preload("res://Level7/zone3/backdrop.png"),
+	},
 }
+# Level 7 (TMN kit): studio lights over the backdrop, and Snap's camera flash.
+const StudioLights := preload("res://Level7/studio_lights.gd")
+var studio: Node2D = null
+var flash_t := 0.0
+const FLASH_TIME := 0.32
 # Level 6 Boneyard: Brimstone's lane, marked before he gallops through
 # (the host moves him and lands the hits): {"x", "y", "dir", "t"}; t < 0 = warning.
 var brim := {}
@@ -158,6 +168,8 @@ func _ready() -> void:
 	add_child(backdrop)
 	sky = InfernoSky.new()
 	add_child(sky)
+	studio = StudioLights.new()
+	add_child(studio)
 	tiles_layer = Node2D.new()
 	tiles_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tiles_layer.draw.connect(_draw_tiles)
@@ -172,7 +184,7 @@ func _ready() -> void:
 
 
 func set_level_zone(lv: int, z: int) -> void:
-	level = clampi(lv, 2, 6)
+	level = clampi(lv, 2, 7)
 	set_zone(z)
 
 
@@ -186,6 +198,13 @@ func set_zone(z: int) -> void:
 		if level == 6:
 			sky.set_stage(zone - 1)
 			sky.view_left = _view_left
+	if is_instance_valid(studio):
+		studio.visible = level == 7
+		studio.set_process(level == 7)
+		if level == 7:
+			studio.set_stage(zone - 1)
+			studio.view_left = _view_left
+	flash_t = 0.0
 	shock_t = -1.0
 	shock_tiles.clear()
 	shock_wait = 1.6
@@ -205,6 +224,8 @@ func set_view(left: float) -> void:
 	_view_left = clampf(left, 0.0, float(LIMIT))
 	if is_instance_valid(sky):
 		sky.view_left = _view_left
+	if is_instance_valid(studio):
+		studio.view_left = _view_left
 
 
 func near_edge(_x: float) -> float:
@@ -427,6 +448,8 @@ func step_butter(dt: float, live: bool, hero: Vector2, facing: int) -> void:
 			_butter_turn += 1
 			add_butter_hazard(kind, x, hero.y, L5_WARN)
 	blind_t = maxf(0.0, blind_t - dt)
+	if flash_t > 0.0:
+		flash_t = maxf(0.0, flash_t - dt)
 	_redraw_tiles()
 
 
@@ -607,7 +630,14 @@ func _draw_citrus_floor() -> void:
 					tiles_layer.draw_texture_rect_region(L4_ART["pool"], Rect2(Vector2(x - 80, y + 9 - 56), Vector2(160, 64)), Rect2((int(t * 9.0) % 4) * 160, 0, 160, 64), Color(1, 1, 1, pa))
 
 
+func flash() -> void:
+	flash_t = FLASH_TIME
+
+
 func _draw_top() -> void:
+	if flash_t > 0.0:
+		# Snap's flash: the whole picture goes white, then fades.
+		top_layer.draw_rect(Rect2(_view_left, 0, 960, 540), Color(1, 1, 0.96, 0.85 * flash_t / FLASH_TIME))
 	_draw_butter_top()
 	for h in citrus:
 		var t: float = h["t"]

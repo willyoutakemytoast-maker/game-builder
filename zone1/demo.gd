@@ -401,7 +401,43 @@ const BRIM_REACH := 82.0
 var brim_wait := 4.0
 var brim_sprite: Sprite2D = null
 var _brim_hit := {}
-const LAST_LEVEL := 6
+# ---- Level 7 · Tartarus Media Network (TMN kit, res://Level7) ----
+# Groups of three, two and three per room as in the kit's tour (its cast
+# order and lanes); boss slots open. HP: snap 3, feedback 4, dead_air 4,
+# big_rig 6, cut 4. Exit: walk off the Press Stage (x 2190).
+const L7_ZONE1_WAVES := [   # Server Vault
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, false, "right", 0, "dead_air"], [3, false, "right", 2, "snap"], [6, true, "right", 1, "big_rig"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[3, false, "right", 1, "snap"], [4, false, "left", 2, "dead_air"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[6, true, "right", 0, "big_rig"], [4, false, "right", 1, "dead_air"], [3, false, "left", 2, "snap"]]},
+]
+const L7_ZONE2_WAVES := [   # Master Control
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, false, "right", 1, "feedback"], [4, false, "right", 2, "dead_air"], [3, false, "left", 0, "snap"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,   # mini-boss slot
+		"thugs": [[6, true, "right", 1, "big_rig"], [4, false, "right", 0, "feedback"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[3, false, "right", 2, "snap"], [4, false, "left", 0, "dead_air"], [4, false, "right", 1, "feedback"]]},
+]
+const L7_ZONE3_WAVES := [   # Press Stage
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 2, "snap"], [4, false, "right", 1, "cut"], [6, true, "left", 0, "big_rig"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[4, false, "right", 2, "feedback"], [4, false, "left", 1, "dead_air"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
+		"thugs": [[3, false, "right", 2, "snap"], [4, false, "right", 1, "cut"], [6, true, "left", 0, "big_rig"]]},
+]
+# Snap's flash stuns (no moving or attacking) for 0.57 s; Feedback's cable
+# reels the hero in to 52 px in front of her at 725 px/s for 0.34 s.
+const FLASH_STUN := 0.57
+const CABLE_TIME := 0.34
+const CABLE_SPEED := 725.0
+var stun_t := 0.0
+var cable_t := 0.0
+var cable_to := 0.0
+const LAST_LEVEL := 7
 const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
 const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
 const Level2StreetScript := preload("res://level2/street.gd")
@@ -412,6 +448,8 @@ const SHOCK_DAMAGE := 1
 
 
 func zone_waves(level: int, zone: int) -> Array:
+	if level >= 7:
+		return [L7_ZONE1_WAVES, L7_ZONE2_WAVES, L7_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 6:
 		return [L6_ZONE1_WAVES, L6_ZONE2_WAVES, L6_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 5:
@@ -1505,6 +1543,18 @@ func _process(delta: float) -> void:
 		sour_t = maxf(0.0, sour_t - delta)
 		if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
 			sour_t = 0.0
+	if stun_t > 0.0 or cable_t > 0.0:
+		stun_t = maxf(0.0, stun_t - delta)
+		if cable_t > 0.0:
+			cable_t = maxf(0.0, cable_t - delta)
+			var cb := wave_bounds()
+			feet.x = clampf(move_toward(feet.x, cable_to, CABLE_SPEED * delta), cb.x, cb.y)
+		move = Vector2.ZERO
+		yo = false
+		bonk = false
+		support_pressed = false
+		yo_taps = 0
+		bonk_tapped = false
 	_l5_prev_feet = feet
 	if slip_t > 0.0:
 		yo = false
@@ -2069,6 +2119,8 @@ func update_pose() -> void:
 
 func reset_wave() -> void:
 	sour_t = 0.0
+	stun_t = 0.0
+	cable_t = 0.0
 	_end_brimstone()
 	brim_wait = 4.0
 	skid_t = 0.0
@@ -2179,6 +2231,8 @@ func reset_wave() -> void:
 
 func defeat(from_x: float = NAN) -> void:
 	sour_t = 0.0
+	stun_t = 0.0
+	cable_t = 0.0
 	_end_brimstone()
 	skid_t = 0.0
 	slip_t = 0.0
@@ -4972,6 +5026,14 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				start_sour()
 			if str(e.get("last_contact")) == "cream" and is_instance_valid(level2_street):
 				level2_street.blind(feet)
+			match str(e.get("last_contact")):
+				"flash":
+					stun_t = FLASH_STUN
+					if is_instance_valid(level2_street):
+						level2_street.flash()
+				"cable":
+					cable_t = CABLE_TIME
+					cable_to = e.position.x + 52.0 * float(e.get("r_dir"))
 			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
 			if hit_shake > 0.0:
 				camera_shake_time = maxf(camera_shake_time, hit_shake)
@@ -5239,13 +5301,13 @@ func has_next_level() -> bool:
 func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 	match gate_state:
 		"open":
-			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level in [3, 5] else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
+			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level in [3, 5, 7] else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
 			if current_zone == 3 and reached_exit:
 				gate_state = "entering"
 				gate_t = 0.0
 		"entering":
 			gate_t += dt
-			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level in [3, 5] else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
+			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level in [3, 5, 7] else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
 			feet = feet.move_toward(exit_to, 120.0 * dt)
 			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
 			if gate_t >= 1.5:
@@ -5258,6 +5320,7 @@ func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 
 func exit_prompt_text() -> String:
 	match current_level:
+		7: return "SIGN OFF  >"
 		6: return "INTO THE RIFT  ^"
 		5: return "OFF THE GRIDDLE  >"
 		4: return "THE GILDED DOORS  ^"
@@ -5267,11 +5330,12 @@ func exit_prompt_text() -> String:
 
 
 func exit_x() -> float:
-	return COAST_EXIT_X if current_level in [3, 5] else LEVEL_EXIT_X
+	return COAST_EXIT_X if current_level in [3, 5, 7] else LEVEL_EXIT_X
 
 
 func level_tagline() -> String:
 	match current_level:
+		7: return "Transmission ended"
 		6: return "Out of the Open Inferno"
 		5: return "Butter believe it!"
 		4: return "When life gives you lemons..."
@@ -5442,8 +5506,15 @@ func enemy_hit_reaction(e) -> String:
 			return "jab"
 		"knife":
 			return "cross"
-		"charge":
+		"charge", "ram":
 			return "bull_rush"
+		# Level 7 TMN
+		"flash", "cable":
+			return "jab"
+		"static":
+			return "backhand"
+		"slate":
+			return "cross"
 		"churn":
 			return "hammer"
 	if str(e.get("archetype_id")) == "heavy":

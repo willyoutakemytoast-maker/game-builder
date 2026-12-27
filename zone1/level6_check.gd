@@ -135,7 +135,7 @@ func _run() -> void:
 		g._process(DT)
 	expect(g.gate_state == "complete" and done[0], "Level 6 complete")
 	expect(g.level_tagline() == "Out of the Open Inferno", "Level 6 results tagline")
-	expect(not g.has_next_level(), "Level 6 is the last level for now")
+	expect(g.has_next_level(), "Level 7 follows Level 6")
 
 	print("level6_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
