@@ -66,6 +66,9 @@ const BACKDROPS := {
 		3: preload("res://Level6/zone3/backdrop.png"),
 	},
 }
+# Level 6 Boneyard: Brimstone's lane, marked before he gallops through
+# (the host moves him and lands the hits): {"x", "y", "dir", "t"}; t < 0 = warning.
+var brim := {}
 # Level 6 (Serpent kit): the animated scenery over the upper backdrop.
 const InfernoSky := preload("res://Level6/inferno_sky.gd")
 var sky: Node2D = null
@@ -194,6 +197,7 @@ func set_zone(z: int) -> void:
 	butter_wait = 3.0
 	_butter_turn = 0
 	blind_t = 0.0
+	brim = {}
 	_redraw_tiles()
 
 
@@ -629,7 +633,38 @@ func _draw_top() -> void:
 					top_layer.draw_texture_rect_region(L4_ART["pipe"], Rect2(Vector2(x - 108, y - 232), Vector2(160, 240)), Rect2(qf * 160, 0, 160, 240))
 
 
+func _draw_brim() -> void:
+	if brim.is_empty():
+		return
+	var t: float = brim["t"]
+	var y: float = brim["y"]
+	var d: float = brim["dir"]
+	if t < 0.0:
+		# The lane lights up: chevrons run the way he'll come, brighter as he nears.
+		var heat := clampf(1.0 + t / 1.2, 0.25, 1.0)
+		var step := int(fposmod(-t * 9.0, 2.0))
+		for i in 17:
+			var cx := _view_left + 30.0 + i * 58.0
+			var lit := (i + step) % 2 == 0
+			var col := Color(1.0, 0.45 + 0.35 * float(lit), 0.1, (0.35 + 0.5 * float(lit)) * heat)
+			for k in 4:
+				var off := float(k) * d
+				tiles_layer.draw_rect(Rect2(cx + off * 3.0, y - 9.0 + k * 2.0, 4, 2), col)
+				tiles_layer.draw_rect(Rect2(cx + off * 3.0, y + 7.0 - k * 2.0, 4, 2), col)
+		tiles_layer.draw_rect(Rect2(_view_left, y - 1, 960, 2), Color(1.0, 0.3, 0.05, 0.35 * heat))
+	else:
+		# The moving shadow under the horse, kept apart from the sprite.
+		var x: float = brim["x"]
+		for k in 3:
+			var w := 74.0 - k * 16.0
+			tiles_layer.draw_rect(Rect2(x - w, y - 4 + k * 2 - 2, w * 2.0, 6 - k * 2), Color(0, 0, 0, 0.22))
+		for k in 5:
+			var ex := x - d * (70.0 + k * 22.0)
+			tiles_layer.draw_rect(Rect2(ex, y - 3 - (k % 2) * 3, 3, 3), Color(1.0, 0.55 - k * 0.08, 0.1, 0.8 - k * 0.14))
+
+
 func _draw_tiles() -> void:
+	_draw_brim()
 	_draw_citrus_floor()
 	_draw_butter_floor()
 	var f := frame()

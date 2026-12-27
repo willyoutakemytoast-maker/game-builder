@@ -389,6 +389,18 @@ const L6_ZONE3_WAVES := [   # The Final Rift
 	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
 		"thugs": [[5, true, "right", 1, "belle"], [6, true, "left", 0, "heavy"], [3, false, "right", 2, "bottle"], [2, false, "left", 2, "croissant"]]},
 ]
+# Brimstone (Boneyard cast): in the Boneyard (Level 6 Zone 1), every 6.5 s of
+# fighting, the hero's lane lights up for 1.2 s, then the hellhorse gallops
+# through it at 760 px/s: 1 damage and a knockdown for the hero, and every
+# grounded enemy in his way is knocked down for 1 too.
+const BRIM_GALLOP := preload("res://Level6/cast/gallop.png")   # 4 x 2 cells of 224 x 160
+const BRIM_EVERY := 6.5
+const BRIM_WARN := 1.2
+const BRIM_SPEED := 760.0
+const BRIM_REACH := 82.0
+var brim_wait := 4.0
+var brim_sprite: Sprite2D = null
+var _brim_hit := {}
 const LAST_LEVEL := 6
 const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
 const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
@@ -474,6 +486,14 @@ func _ready() -> void:
 	level2_street.z_index = -10
 	level2_street.visible = false
 	add_child(level2_street)
+	brim_sprite = Sprite2D.new()
+	brim_sprite.texture = BRIM_GALLOP
+	brim_sprite.hframes = 4
+	brim_sprite.vframes = 2
+	brim_sprite.offset = Vector2(0, -70)      # foot pivot (112, 150) of the 224 x 160 cell
+	brim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	brim_sprite.visible = false
+	$Actors.add_child(brim_sprite)
 	fx = JuiceScript.new()
 	fx.z_index = 2
 	add_child(fx)
@@ -1591,6 +1611,7 @@ func _process(delta: float) -> void:
 			_apply_belts(delta)
 			level2_street.step_butter(delta, wave_active, feet, player_facing())
 			_apply_butter(delta)
+			_step_brimstone(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
@@ -2048,6 +2069,8 @@ func update_pose() -> void:
 
 func reset_wave() -> void:
 	sour_t = 0.0
+	_end_brimstone()
+	brim_wait = 4.0
 	skid_t = 0.0
 	slip_t = 0.0
 	_butter_seen.clear()
@@ -2156,6 +2179,7 @@ func reset_wave() -> void:
 
 func defeat(from_x: float = NAN) -> void:
 	sour_t = 0.0
+	_end_brimstone()
 	skid_t = 0.0
 	slip_t = 0.0
 	if latch_active():
@@ -4387,6 +4411,86 @@ func _apply_butter(dt: float) -> void:
 					"duration": 0.8, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
 				})
 			break
+
+
+# ---- Brimstone ----------------------------------------------------------
+func brimstone_on() -> bool:
+	return current_level == 6 and current_zone == 1
+
+
+func _end_brimstone() -> void:
+	if is_instance_valid(level2_street):
+		level2_street.brim = {}
+	if is_instance_valid(brim_sprite):
+		brim_sprite.visible = false
+	_brim_hit.clear()
+
+
+func _nearest_lane(y: float) -> float:
+	var best: float = L3_LANE_Y[0]
+	for ly in L3_LANE_Y:
+		if absf(float(ly) - y) < absf(best - y):
+			best = float(ly)
+	return best
+
+
+func start_brimstone(lane_y: float, dir: float) -> void:
+	var left: float = $Camera.position.x - 480.0
+	level2_street.brim = {"x": left - 160.0 if dir > 0 else left + 1120.0, "y": lane_y, "dir": dir, "t": -BRIM_WARN}
+	_brim_hit.clear()
+
+
+func _step_brimstone(dt: float) -> void:
+	var st = level2_street
+	if not brimstone_on():
+		if not st.brim.is_empty():
+			_end_brimstone()
+		return
+	if st.brim.is_empty():
+		if wave_active and not soul_returning():
+			brim_wait -= dt
+			if brim_wait <= 0.0:
+				brim_wait = BRIM_EVERY
+				start_brimstone(_nearest_lane(feet.y), 1.0 if randf() < 0.5 else -1.0)
+		return
+	var b: Dictionary = st.brim
+	b["t"] = float(b["t"]) + dt
+	if float(b["t"]) < 0.0:
+		return
+	var d: float = b["dir"]
+	b["x"] = float(b["x"]) + d * BRIM_SPEED * dt
+	var x: float = b["x"]
+	var y: float = b["y"]
+	brim_sprite.visible = true
+	brim_sprite.position = Vector2(roundf(x), y)
+	brim_sprite.flip_h = d < 0.0
+	brim_sprite.frame = int(float(b["t"]) * 12.5) % 8
+	if is_instance_valid(fx) and int(float(b["t"]) * 60.0) % 6 == 0:
+		fx.dust(Vector2(x - d * 60.0, y))
+	# Run the hero down.
+	if not _brim_hit.has("hero") and absf(feet.y - y) < 24.0 and absf(feet.x - x) < BRIM_REACH:
+		_brim_hit["hero"] = true
+		if hazard_hit_player(1, x - d * 60.0, true):
+			camera_shake_time = maxf(camera_shake_time, 0.2)
+			camera_shake_amp = maxf(camera_shake_amp, 5.0)
+	# And anyone else in the lane.
+	var wb := wave_bounds()
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if e.has_method("is_flying") and e.is_flying():
+			continue
+		var key := str(e.get_instance_id())
+		if _brim_hit.has(key) or absf(e.position.y - y) > 24.0 or absf(e.position.x - x) > BRIM_REACH:
+			continue
+		_brim_hit[key] = true
+		apply_reaction_strike(e, "knockdown", int(d), 1, {
+			"attack_id": next_attack_id("brimstone"), "wall": wb.y if d > 0 else wb.x,
+			"duration": 0.9, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+		})
+	var left: float = $Camera.position.x - 480.0
+	if (d > 0.0 and x > left + 1140.0) or (d < 0.0 and x < left - 180.0):
+		_end_brimstone()
 
 
 # Hell Belle's charge knocks down every grounded fighter in her path (once each).

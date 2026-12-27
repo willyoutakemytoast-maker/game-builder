@@ -81,6 +81,45 @@ func _run() -> void:
 			sky.queue_redraw()
 			await process_frame   # draws every stage at both ends and the middle
 
+	# --- Brimstone gallops through the Boneyard.
+	g.debug_goto(6, 1)
+	clear_street(g)
+	g.wave_active = true
+	g.hp = g.MAX_HP
+	g.hurt = 0.0
+	g.respawn_guard = 0.0
+	g.feet = Vector2(500, 450)
+	g.brim_wait = 0.01
+	g._step_brimstone(0.02)
+	expect(not st.brim.is_empty() and float(st.brim["t"]) < 0.0 and st.brim["y"] == 450.0, "the hero's lane is marked first")
+	expect(not g.brim_sprite.visible, "the warning is only a warning")
+	var dir: float = st.brim["dir"]
+	var foe = g.spawn_thug(Vector2(500.0 - dir * 160.0, 450), 1, 6, true, "right", "heavy")
+	foe.set_meta("entered", true)
+	var other = g.spawn_thug(Vector2(500.0, 399), 1, 6, true, "right", "heavy")
+	other.set_meta("entered", true)
+	var fl: int = int(foe.get_meta("life"))
+	var ol: int = int(other.get_meta("life"))
+	var hp0: int = g.hp
+	var seen_frames := {}
+	for i in int(3.0 / DT):
+		g.wave_active = true
+		g.feet.y = 450.0
+		g._step_brimstone(DT)
+		if g.brim_sprite.visible:
+			seen_frames[g.brim_sprite.frame] = true
+			expect(g.brim_sprite.flip_h == (dir < 0.0), "he faces the way he runs")
+	expect(seen_frames.size() == 8, "he gallops through all 8 frames (%d)" % seen_frames.size())
+	expect(g.hp == hp0 - 1, "he runs the hero down for 1 (hp %d)" % g.hp)
+	expect(int(foe.get_meta("life")) == fl - 1, "and tramples the enemies in his lane")
+	expect(int(other.get_meta("life")) == ol, "other lanes are safe")
+	expect(st.brim.is_empty() and not g.brim_sprite.visible, "he leaves the screen")
+	g.debug_goto(6, 2)
+	g.wave_active = true
+	g.brim_wait = 0.01
+	g._step_brimstone(0.02)
+	expect(st.brim.is_empty(), "Brimstone stays in the Boneyard")
+
 	# --- Through the rift.
 	g.debug_goto(6, 3)
 	clear_street(g)
