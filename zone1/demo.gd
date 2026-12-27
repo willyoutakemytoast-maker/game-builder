@@ -1169,6 +1169,23 @@ func support_rarity(who) -> int:
 
 
 # Roll the gacha over the current drop pool and return that support node.
+# Drops that follow need: when a support drops (still the 10% roll, or a
+# prop), it is Jes 40% of the time while the hero is low on health (2 HP or
+# less) and Shyver 40% of the time while they're out of specials. Both at once:
+# 40% Jes, 40% Shyver, the rest as usual. Mini-boss drops (Epic+) are unchanged.
+const NEED_DROP_CHANCE := 0.40
+const LOW_HP_FOR_JES := 2
+
+
+func needed_support() -> Array:
+	var wants := []
+	if hp > 0 and hp <= LOW_HP_FOR_JES:
+		wants.append("jes")
+	if bonk_charges <= 0:
+		wants.append("shyver")
+	return wants
+
+
 func gacha_pick(min_rarity: int = 0):
 	var keys: Array = []
 	var by_key := {}
@@ -1178,6 +1195,14 @@ func gacha_pick(min_rarity: int = 0):
 			continue
 		keys.append(k)
 		by_key[k] = who
+	if min_rarity <= 0:
+		var wants := needed_support().filter(func(k): return by_key.has(k))
+		if not wants.is_empty():
+			var u := support_rng.randf()
+			for i in wants.size():
+				if u < NEED_DROP_CHANCE * (i + 1):
+					gacha.record(wants[i])
+					return by_key[wants[i]]
 	var key: String = gacha.roll(support_rng, keys, min_rarity)
 	return by_key.get(key, support_drop_pool[0])
 
