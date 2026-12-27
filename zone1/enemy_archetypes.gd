@@ -385,7 +385,8 @@ const BONE_SPECS := {
 	"lockjaw": ["Lockjaw", 6, 80.0, true, Vector2(46.0, 7.0)],
 	"brimstone": ["Brimstone", 5, 174.0, true, Vector2(70.0, 8.0)],
 }
-# Fox U's summons (Level 8 kit): 2 HP, 144 x 112 cells like the crabs.
+# Fox U's summons (Level 8 kit, redrawn in the Level 8 pixel-art pack): 2 HP,
+# 192 x 160 cells (feet at y 144) like the citrus and butter casts.
 const BOSS_ADD_SPECS := {
 	"overbaked": ["Overbaked", 2, 112.0, false, Vector2(34.0, 5.0)],
 }
@@ -426,7 +427,7 @@ static func get_spec(archetype_id: String) -> Dictionary:
 		return _crab(key, c4[0], c4[1], c4[2], c4[3], c4[4], CITRUS_LAYOUT)
 	if BOSS_ADD_SPECS.has(key):
 		var c6: Array = BOSS_ADD_SPECS[key]
-		return _crab(key, c6[0], c6[1], c6[2], c6[3], c6[4])
+		return _crab(key, c6[0], c6[1], c6[2], c6[3], c6[4], CITRUS_LAYOUT)
 	if BONE_SPECS.has(key):
 		var c5: Array = BONE_SPECS[key]
 		return _crab(key, c5[0], c5[1], c5[2], c5[3], c5[4], CITRUS_LAYOUT)

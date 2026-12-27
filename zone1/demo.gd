@@ -529,6 +529,15 @@ func spawn_overbaked(at: Vector2) -> Node:
 	return e
 
 
+const TOSS_RELEASE := 0.25
+
+
+func hero_toss_hand(face: float) -> Vector2:
+	if is_instance_valid(hero_react) and hero_react.has_method("toss_hand"):
+		return hero_react.toss_hand(face)
+	return Vector2(38.0 * face, -76.0)
+
+
 func play_muffin_toss() -> void:
 	if is_instance_valid(hero_react) and hero_react.has_toss():
 		hero_react.play_hit("toss", feet.x - 40.0 * (1.0 if feet.x < 2280.0 else -1.0))
@@ -1839,6 +1848,15 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if current_level == 8:
+		# Two muffin crates per zone, kept clear of the Fox U arena (x 1600+).
+		for k in 2:
+			var p8: Node2D = Zone2PropScript.new()
+			p8.setup("muffin_crate", Vector2([560.0, 1240.0][k] + 80.0 * (current_zone - 1), L3_LANE_Y[(k + current_zone) % 3]))
+			p8.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p8)
+			zone2_props.append(p8)
+		return
 	if current_level == 5:
 		for k in 6:
 			var lane5 := (k + current_zone - 1) % 3
@@ -1969,7 +1987,7 @@ func _prop_fx(world_pos: Vector2) -> void:
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
 	_prop_fx(world_pos)
-	if kind == "newspaper_box" or kind == "gold_urn":
+	if kind == "newspaper_box" or kind == "gold_urn" or kind == "muffin_crate":
 		if not support_drop_pool.is_empty():
 			spawn_prop_support_drop(world_pos, gacha_pick())
 	elif kind == "lucky_crate":

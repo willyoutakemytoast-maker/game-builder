@@ -45,6 +45,8 @@ const KINDS := {
 	"statue": {"strip": preload("res://Level4/props/statue.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	"dispenser": {"strip": preload("res://Level4/props/dispenser.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	"acid_barrel": {"strip": preload("res://Level4/props/barrel.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	# Level 8 (pixel-art pack): breaks into one support drop
+	"muffin_crate": {"strip": preload("res://Level8/props/muffin_crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	# Level 5 (Butter kit)
 	"milk": {"strip": preload("res://Level5/props/milk.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	"butter_crate": {"strip": preload("res://Level5/props/crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
