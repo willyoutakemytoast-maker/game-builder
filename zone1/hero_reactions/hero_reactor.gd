@@ -33,6 +33,9 @@ const TIMELINES := {
 	# Level 5 (Butter kit): skid on a slick (0.64 s) and the slip (1 s), from each
 	# hero's Level5/heroes/<Hero>.png (4 x 2). Tiles -11..-18 = butter frames 0..7.
 	"skid": {"tiles": [[-11, 0.107], [-12, 0.107], [-11, 0.107], [-12, 0.107], [-11, 0.107], [-12, 0.107]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
+	# Level 8: Mags throws a perfect muffin (Level8/boss/mags_toss.png, 4 x 1;
+	# the muffin leaves her hand on frame 2). Tiles -21..-24.
+	"toss": {"tiles": [[-21, 0.1], [-22, 0.1], [-23, 0.14], [-24, 0.16]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 	"slip": {"tiles": [[-11, 0.111], [-12, 0.111], [-13, 0.111], [-14, 0.111], [-15, 0.222], [-16, 0.111], [-17, 0.111], [-18, 0.111]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 }
 const SOUR_CELL := Vector2(192, 160)
@@ -89,6 +92,7 @@ func _ensure_frames() -> bool:
 		_frames_cache[k] = R.build(k)
 		_add_sour(_frames_cache[k], k)
 		_add_butter(_frames_cache[k], k)
+		_add_toss(_frames_cache[k], k)
 	if hero_key != k:
 		hero_key = k
 		sprite_frames = _frames_cache[k]
@@ -96,6 +100,25 @@ func _ensure_frames() -> bool:
 	var sc := float(vs.get(str(game.character_id), 1.0))
 	scale = Vector2(sc, sc)
 	return true
+
+
+func has_toss() -> bool:
+	return sprite_frames != null and sprite_frames.has_animation(&"toss")
+
+
+func _add_toss(frames: SpriteFrames, k: String) -> void:
+	var path := "res://Level8/boss/mags_toss.png"
+	if k != "Mags" or not ResourceLoader.exists(path) or frames.has_animation(&"toss"):
+		return
+	var sheet: Texture2D = load(path)
+	frames.add_animation(&"toss")
+	frames.set_animation_loop(&"toss", false)
+	for i in 4:
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(i * 192, 0, 192, 160)
+		at.filter_clip = true
+		frames.add_frame(&"toss", at)
 
 
 func _add_butter(frames: SpriteFrames, k: String) -> void:
@@ -131,6 +154,11 @@ func _add_sour(frames: SpriteFrames, k: String) -> void:
 # Show one source tile (0..11) using whichever generated clip contains it;
 # -1..-4 are the Sour strip's frames.
 func _tile(tile: int) -> void:
+	if tile <= -21:
+		if sprite_frames != null and sprite_frames.has_animation(&"toss"):
+			animation = &"toss"
+			frame = -tile - 21
+		return
 	if tile <= -11:
 		if sprite_frames != null and sprite_frames.has_animation(&"butter"):
 			animation = &"butter"

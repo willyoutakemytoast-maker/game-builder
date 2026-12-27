@@ -1,0 +1,43 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://Level8/boss/mags_toss.png" id="1_ennv5"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jdhuj"]
+atlas = ExtResource("1_ennv5")
+region = Rect2(0, 0, 192, 160)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_alfnc"]
+atlas = ExtResource("1_ennv5")
+region = Rect2(192, 0, 192, 160)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_usavr"]
+atlas = ExtResource("1_ennv5")
+region = Rect2(384, 0, 192, 160)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ede74"]
+atlas = ExtResource("1_ennv5")
+region = Rect2(576, 0, 192, 160)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jdhuj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_alfnc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_usavr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ede74")
+}],
+"loop": 0,
+"name": &"toss",
+"speed": 8.0
+}]

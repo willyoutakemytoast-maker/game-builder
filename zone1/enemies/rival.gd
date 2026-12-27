@@ -51,6 +51,9 @@ extends "res://thug.gd"
 #   lockjaw    ram bouncer: blocks slashes from the front while he braces,
 #              then a guard bash for 2; hit him from behind or with an element
 #   brimstone  hellhorse: rears, marks the lane, gallops 707 px/s for 2 + knockdown
+# Level 8 Fox U's summons:
+#   overbaked  rises from Fox U's summon (untargetable for 0.98 s), then slams
+#              up close for 1 or, from over 170 px, spits chocolate (1)
 # Attacks are rationed by the host (attack turns): demo.rival_can_start.
 # Numbers follow the kit's Street Trials (street.gd) and are tunable here.
 
@@ -90,7 +93,12 @@ const KIND := {
 	"collector":    {"standoff": 186.0, "range": 278.0, "warn": 0.77},
 	"lockjaw":      {"standoff": 80.0,  "range": 119.0, "warn": 0.85},
 	"brimstone":    {"standoff": 285.0, "range": 426.0, "warn": 0.96},
+	"overbaked":    {"standoff": 62.0,  "range": 320.0, "warn": 0.72},
 }
+const SUMMON_TIME := 0.98
+const CHOC_SPEED := 318.0
+var summon_t := 0.0          # Overbaked: rising out of Fox U's summon
+var ob_ranged := false
 const BRIM_GALLOP_SHEET := preload("res://enemies/brimstone/gallop.png")   # 4 x 2, walk foot line
 const TMN_IDS_LOCAL := ["snap", "feedback", "dead_air", "big_rig", "cut", "pearl", "pip", "collector", "lockjaw", "brimstone"]
 # Active time, dash speed and reach of each TMN strike (tour.gd ACTIVE, the
@@ -235,7 +243,9 @@ func configure_rival(id: String, slot: int) -> void:
 	home = slot
 	r_cd = 0.48 * float(slot)
 	# Kit enemies (Level 3 crabs, Level 4 citrus) carry their own status strips.
-	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id) or TMN_IDS_LOCAL.has(id)
+	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id) or TMN_IDS_LOCAL.has(id) or id == "overbaked"
+	if id == "overbaked":
+		summon_t = SUMMON_TIME
 	if crab:
 		for k in ["burn", "rosa_burn", "freeze", "extra", "attack"]:
 			var path := "res://enemies/%s/%s.png" % [id, k]
@@ -249,7 +259,7 @@ func is_crab() -> bool:
 
 # Underground (sand creeper digging) or clamped on an ankle (snapper): no hits land.
 func untargetable() -> bool:
-	return (rival == "sand_creeper" and r_mode == "warn") or r_mode == "latched"
+	return (rival == "sand_creeper" and r_mode == "warn") or r_mode == "latched" or summon_t > 0.0
 
 
 # Extra damage on top of the host's enemy damage for this contact.
@@ -376,6 +386,17 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 	block_flash = maxf(0.0, block_flash - dt)
 	guard_broken = maxf(0.0, guard_broken - dt)
 	guard_break_flash = maxf(0.0, guard_break_flash - dt)
+	if summon_t > 0.0:
+		# Rising out of the summon circle: summon pose, a little bob, no fighting.
+		summon_t = maxf(0.0, summon_t - dt)
+		texture = walk_sheet
+		_use_layout(lay_walk)
+		frame = 1
+		var u := 1.0 - summon_t / SUMMON_TIME
+		self_modulate.a = clampf(u / 0.39, 0.0, 1.0)
+		r_lift = sin(clampf((u - 0.39) / 0.61, 0.0, 1.0) * PI) * 12.0
+		_fx.queue_redraw()
+		return false
 	var hazard_hit := _step_hazards(dt, player, wall_bounds)
 	if _status_busy():
 		# Hit, knocked down, frozen, shocked or grabbed: the body attack stops
@@ -471,6 +492,7 @@ func _wait(dt: float, player: Vector2, bounds: Vector2) -> void:
 		flip_h = side > 0
 		r_from = position
 		r_hit = false
+		ob_ranged = rival == "overbaked" and absf(gap.x) > 170.0
 		if host.has_method("rival_started"):
 			host.rival_started(self)
 		_set_pose(1)
@@ -496,6 +518,13 @@ func _warn(dt: float, player: Vector2) -> void:
 			# Flies over the marked spot, still up high.
 			position = position.move_toward(r_target, DROP_SPEED * dt)
 			r_lift = DROP_HOVER
+		"overbaked":
+			# Fist up for the slam, or cheeks full of chocolate.
+			if crab_sheets.has("attack"):
+				texture = crab_sheets["attack"]
+				hframes = 4
+				vframes = 1
+				frame = 1 if ob_ranged else 0
 		"belle":
 			# Horns down, lane locked: she'll charge straight along it.
 			if crab_sheets.has("attack"):
@@ -524,6 +553,12 @@ func _warn(dt: float, player: Vector2) -> void:
 				fruit_t = 0.0
 				fruit_from = position + Vector2(41.0 * r_dir, 0.0)
 				fruit_at = r_target
+			"overbaked":
+				if ob_ranged:
+					spit_on = true
+					spit_t = 0.0
+					spit_dir = r_dir
+					spit_pos = position + Vector2(41.0 * r_dir, 0.0)
 			"whip":
 				spit_on = true
 				spit_t = 0.0
@@ -736,6 +771,18 @@ func _attack(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			if r_time > active + 0.56:
 				r_lift = 0.0
 				_recover()
+		"overbaked":
+			if crab_sheets.has("attack"):
+				texture = crab_sheets["attack"]
+				hframes = 4
+				vframes = 1
+				frame = 3 if ob_ranged else 2
+			if not ob_ranged and not r_hit and absf(gap.y) < 26.0 and absf(gap.x) < 102.0 and gap.x * r_dir >= -12.0:
+				r_hit = true
+				hit = true
+				last_contact = "choc_slam"
+			if r_time >= 0.39:
+				_recover()
 		"stick":
 			_set_pose(2 if r_time < 0.24 else 3)
 			if r_time < 0.24:
@@ -864,10 +911,10 @@ func _step_hazards(dt: float, player: Vector2, bounds: Vector2) -> bool:
 			_splash(fp)
 	if spit_on:
 		spit_t += dt
-		spit_pos.x += spit_dir * (CREAM_SPEED if rival == "whip" else SPIT_SPEED) * dt
+		spit_pos.x += spit_dir * (CREAM_SPEED if rival == "whip" else (CHOC_SPEED if rival == "overbaked" else SPIT_SPEED)) * dt
 		if absf(spit_pos.x - player.x) < 31.0 and absf(spit_pos.y - player.y) < 26.0:
 			hit = true
-			last_contact = "cream" if rival == "whip" else "acid"
+			last_contact = "cream" if rival == "whip" else ("choc" if rival == "overbaked" else "acid")
 			spit_on = false
 			_splash(spit_pos)
 		elif spit_t >= SPIT_TIME:
@@ -976,6 +1023,13 @@ func _draw_citrus_fx(sc: float) -> void:
 		_fx.draw_set_transform(spit_pos - Vector2(0.0, 43.0 * sc), 0.0, Vector2(-1.0 if spit_dir < 0 else 1.0, 1.0) * sc)
 		if rival == "whip":
 			_fx.draw_texture_rect_region(BUTTER_ART["cream"], Rect2(Vector2(-40, -32), Vector2(80, 64)), Rect2(f2 * 80, 0, 80, 64))
+		elif rival == "overbaked":
+			# A glob of chocolate with drips trailing behind.
+			_fx.draw_circle(Vector2.ZERO, 9.0, Color("2a120b"))
+			_fx.draw_circle(Vector2(-1, -1), 7.0, Color("6b3418"))
+			_fx.draw_circle(Vector2(-3, -3), 2.0, Color("c98a4a"))
+			for k in 3:
+				_fx.draw_rect(Rect2(Vector2(-14.0 - k * 7.0, -2.0 + (k + f2) % 3), Vector2(4, 3)), Color("4a2210"))
 		else:
 			_fx.draw_texture_rect_region(CITRUS_ART["spit"], Rect2(Vector2(-36, -16), Vector2(72, 32)), Rect2(f2 * 72, 0, 72, 32))
 		_fx.draw_set_transform(Vector2.ZERO)
@@ -1079,6 +1133,8 @@ func _draw_tmn_fx(sc: float) -> void:
 
 
 func _draw_crab_fx(sc: float) -> void:
+	if rival == "overbaked" and r_mode == "warn":
+		_fx.draw_string(ThemeDB.fallback_font, position - Vector2(4.0, 96.0 * sc), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("ff435d"))
 	if TMN_IDS_LOCAL.has(rival):
 		_draw_tmn_fx(sc)
 	if CITRUS_IDS_LOCAL.has(rival) or BUTTER_IDS_LOCAL.has(rival):

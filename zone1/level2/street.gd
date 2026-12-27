@@ -70,6 +70,11 @@ const BACKDROPS := {
 		2: preload("res://Level7/zone2/backdrop.png"),
 		3: preload("res://Level7/zone3/backdrop.png"),
 	},
+	8: {
+		1: preload("res://Level8/zone1/backdrop.png"),
+		2: preload("res://Level8/zone2/backdrop.png"),
+		3: preload("res://Level8/zone3/backdrop.png"),
+	},
 }
 # Level 7 (TMN kit): studio lights over the backdrop, and Snap's camera flash.
 const StudioLights := preload("res://Level7/studio_lights.gd")
@@ -184,7 +189,7 @@ func _ready() -> void:
 
 
 func set_level_zone(lv: int, z: int) -> void:
-	level = clampi(lv, 2, 7)
+	level = clampi(lv, 2, 8)
 	set_zone(z)
 
 

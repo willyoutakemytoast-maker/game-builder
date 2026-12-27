@@ -440,7 +440,20 @@ const CABLE_SPEED := 725.0
 var stun_t := 0.0
 var cable_t := 0.0
 var cable_to := 0.0
-const LAST_LEVEL := 7
+# ---- Level 8 · The Last Batch (Level 8 kit, res://Level8) ----
+# Grand Banquet (4 groups), Baking Bad (4, mini-boss slot open), The Final
+# Batch (6), then Fox U. The groups are the kit's mix of 34 returning enemies
+# from Levels 1-7, each with its own HP; lanes as in the kit.
+const L8_GROUPS := [
+	["thug speed scarlet", "heavy bouncer blue", "sand snap violet dead_air", "cut coconut thug ghost"],
+	["lemon_head punk zester stick", "squeeze pucker toast pip", "rolling spreader whip pearl", "belle bruiser croissant drop"],
+	["speed pearl scarlet", "heavy collector punk", "belle snap ghost", "lockjaw big_rig drop", "brimstone feedback coconut", "bouncer speed cut thug"],
+]
+const L8_NAMES := {"thug": "standard", "bouncer": "blocker", "scarlet": "red_snapper", "blue": "blue_shell",
+	"sand": "sand_creeper", "violet": "fiddler"}
+const FoxUScript := preload("res://Level8/fox_u.gd")
+var fox: Node2D = null
+const LAST_LEVEL := 8
 const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
 const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
 const Level2StreetScript := preload("res://level2/street.gd")
@@ -451,6 +464,8 @@ const SHOCK_DAMAGE := 1
 
 
 func zone_waves(level: int, zone: int) -> Array:
+	if level >= 8:
+		return _l8_waves(clampi(zone, 1, 3))
 	if level >= 7:
 		return [L7_ZONE1_WAVES, L7_ZONE2_WAVES, L7_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 6:
@@ -467,6 +482,56 @@ func zone_waves(level: int, zone: int) -> Array:
 		3: return ZONE3_WAVES.duplicate(true)
 		2: return ZONE2_WAVES.duplicate(true)
 	return zone1_waves.duplicate(true)
+
+
+func _l8_waves(zone: int) -> Array:
+	var groups: Array = L8_GROUPS[zone - 1]
+	var out := []
+	for w in groups.size():
+		var cam := 1600.0 * w / float(groups.size() - 1)
+		var thugs := []
+		var keys: PackedStringArray = str(groups[w]).split(" ")
+		for i in keys.size():
+			var id: String = L8_NAMES.get(keys[i], keys[i])
+			var spec: Dictionary = EnemyArchetypesRef.get_spec(id)
+			thugs.append([int(spec["base_hp"]), bool(spec["is_tough"]), "right" if i % 2 == 0 else "left", (i + w + 1) % 3, id])
+		out.append({"trigger": 340.0 + cam, "camera": cam, "min_x": cam + 54.0, "max_x": minf(cam + 906.0, 2506.0), "thugs": thugs})
+	return out
+
+
+# ---- Fox U (Level 8 boss) -------------------------------------------------
+const FOX_WAVE := {"trigger": 0.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0, "thugs": [], "fox": true}
+
+
+func fox_fight() -> bool:
+	return is_instance_valid(fox) and fox.active()
+
+
+func start_fox() -> void:
+	waves.append(FOX_WAVE.duplicate(true))
+	wave_index = waves.size() - 1
+	wave_active = true
+	fox.begin()
+
+
+func _on_fox_finished() -> void:
+	# He's asleep: the boss wave can clear and the way off the stage opens.
+	wave_active = false
+	wave_index = waves.size()
+
+
+func spawn_overbaked(at: Vector2) -> Node:
+	var spec: Dictionary = EnemyArchetypesRef.get_spec("overbaked")
+	var e = spawn_thug(at, 1, int(spec["base_hp"]), false, "right", "overbaked")
+	if e != null:
+		e.position = at
+		e.set_meta("entered", true)
+	return e
+
+
+func play_muffin_toss() -> void:
+	if is_instance_valid(hero_react) and hero_react.has_toss():
+		hero_react.play_hit("toss", feet.x - 40.0 * (1.0 if feet.x < 2280.0 else -1.0))
 
 
 # From the results screen: on to the next level, keeping lives, continues,
@@ -527,6 +592,11 @@ func _ready() -> void:
 	level2_street.z_index = -10
 	level2_street.visible = false
 	add_child(level2_street)
+	fox = FoxUScript.new()
+	fox.game = self
+	$Actors.add_child(fox)
+	fox.attach_floor(level2_street)
+	fox.finished.connect(_on_fox_finished)
 	brim_sprite = Sprite2D.new()
 	brim_sprite.texture = BRIM_GALLOP
 	brim_sprite.hframes = 4
@@ -1546,6 +1616,11 @@ func _process(delta: float) -> void:
 		sour_t = maxf(0.0, sour_t - delta)
 		if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
 			sour_t = 0.0
+	if fox_fight() and fox.carrying and (support_tapped or support_pressed):
+		fox.queue_throw()
+		support_tapped = false
+		support_pressed = false
+		p1.support_tapped = false
 	if stun_t > 0.0 or cable_t > 0.0:
 		stun_t = maxf(0.0, stun_t - delta)
 		if cable_t > 0.0:
@@ -1665,6 +1740,8 @@ func _process(delta: float) -> void:
 			level2_street.step_butter(delta, wave_active, feet, player_facing())
 			_apply_butter(delta)
 			_step_brimstone(delta)
+			if is_instance_valid(fox) and current_level == 8:
+				fox.step(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
@@ -1936,7 +2013,7 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 				hit_enemy(e, 2, false)
 
 func refresh() -> void:
-	if wave_active and enemies.is_empty():
+	if wave_active and enemies.is_empty() and not fox_fight():
 		wave_active = false
 		wave_index += 1
 	if not wave_active and wave_index < waves.size() and feet.x >= waves[wave_index].trigger:
@@ -1968,7 +2045,11 @@ func refresh() -> void:
 	else:
 		$Street.set_view(left)
 	# Level 2 Zone 3: the last wave is done, the freight lift is the way out.
-	if current_level >= 2 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed":
+	if current_level == 8 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed" \
+			and is_instance_valid(fox) and not fox.asleep() and not fox.active() and feet.x >= 1900.0:
+		start_fox()      # the last 960 px of The Final Batch: Fox U
+	if current_level >= 2 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed" \
+			and (current_level != 8 or (is_instance_valid(fox) and fox.asleep())):
 		gate_state = "open"
 		gate_t = 0.0
 	var zone1_exit := 2180.0 if current_level == 1 else 2440.0
@@ -2122,6 +2203,8 @@ func update_pose() -> void:
 
 func reset_wave() -> void:
 	sour_t = 0.0
+	if is_instance_valid(fox) and not fox.asleep():
+		fox.reset()
 	stun_t = 0.0
 	cable_t = 0.0
 	_end_brimstone()
@@ -5307,13 +5390,13 @@ func has_next_level() -> bool:
 func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 	match gate_state:
 		"open":
-			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level in [3, 5, 7] else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
+			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level in [3, 5, 7, 8] else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
 			if current_zone == 3 and reached_exit:
 				gate_state = "entering"
 				gate_t = 0.0
 		"entering":
 			gate_t += dt
-			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level in [3, 5, 7] else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
+			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level in [3, 5, 7, 8] else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
 			feet = feet.move_toward(exit_to, 120.0 * dt)
 			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
 			if gate_t >= 1.5:
@@ -5326,6 +5409,7 @@ func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 
 func exit_prompt_text() -> String:
 	match current_level:
+		8: return "LET HIM SLEEP  >"
 		7: return "SIGN OFF  >"
 		6: return "INTO THE RIFT  ^"
 		5: return "OFF THE GRIDDLE  >"
@@ -5336,11 +5420,12 @@ func exit_prompt_text() -> String:
 
 
 func exit_x() -> float:
-	return COAST_EXIT_X if current_level in [3, 5, 7] else LEVEL_EXIT_X
+	return COAST_EXIT_X if current_level in [3, 5, 7, 8] else LEVEL_EXIT_X
 
 
 func level_tagline() -> String:
 	match current_level:
+		8: return "Fox U is fed. The last batch is done."
 		7: return "Transmission ended"
 		6: return "Out of the Open Inferno"
 		5: return "Butter believe it!"
@@ -5515,7 +5600,7 @@ func enemy_hit_reaction(e) -> String:
 		"charge", "ram":
 			return "bull_rush"
 		# Level 7 TMN
-		"flash", "cable", "hop", "hook":
+		"flash", "cable", "hop", "hook", "choc", "choc_slam":
 			return "jab"
 		"uppercut":
 			return "cross"
