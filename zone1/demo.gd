@@ -319,7 +319,141 @@ const L4_PROPS := [["citrus_crate", "lemon_stand", "sugar"], ["acid_barrel", "su
 const SOUR_TIME := 2.0
 const SOUR_SLOW := 0.55
 var sour_t := 0.0
-const LAST_LEVEL := 4
+# ---- Level 5 · Butter Believe It! (Butter kit, res://Level5) ----
+# Three dairy groups per zone from the kit's GROUPS; Hell Belle joins in
+# Zones 2 and 3. Zones 2 (factory) and 3 (griddle) keep their boss slots open
+# (the final view at x 1600). HP: stick 2, toast 3, spreader 4, whip 3,
+# belle 5, bruiser 7, croissant 2.
+const L5_ZONE1_WAVES := [   # The Butter Barn (slicks)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "stick"], [3, false, "right", 2, "toast"], [2, false, "right", 0, "stick"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[3, false, "right", 1, "whip"], [2, false, "left", 2, "stick"], [2, false, "right", 0, "croissant"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the barn brawl
+		"thugs": [[2, false, "right", 1, "stick"], [3, false, "right", 2, "toast"], [2, false, "left", 0, "stick"],
+			[2, false, "right", 0, "croissant"], [3, false, "bottom", 1, "whip"], [2, false, "left", 2, "stick"]]},
+]
+const L5_ZONE2_WAVES := [   # The Churn Factory (mixer blades, cream pours)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, true, "right", 1, "spreader"], [3, false, "right", 2, "toast"], [3, false, "left", 0, "whip"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[5, true, "right", 0, "belle"], [4, true, "left", 2, "spreader"], [2, false, "right", 1, "stick"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # mini-boss slot
+		"thugs": [[7, true, "right", 1, "bruiser"], [3, false, "left", 0, "whip"], [5, true, "right", 2, "belle"]]},
+]
+const L5_ZONE3_WAVES := [   # The Golden Griddle (hot spots)
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[2, false, "right", 1, "croissant"], [4, true, "right", 2, "spreader"], [3, false, "left", 0, "toast"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[7, true, "right", 0, "bruiser"], [5, true, "left", 2, "belle"], [2, false, "right", 1, "croissant"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
+		"thugs": [[4, true, "right", 1, "spreader"], [3, false, "left", 0, "whip"], [7, true, "right", 2, "bruiser"], [2, false, "left", 2, "stick"]]},
+]
+const L5_PROPS := [["milk", "butter_crate", "churn"], ["cream_drum", "churn", "milk"], ["toast_stack", "golden_cow", "cream_drum"]]
+# Slicks: a skid carries the hero 0.64 s (steer to slow it); attacking during
+# it, or running onto butter mid-swing, is a 1 s slip (no damage).
+const SKID_TIME := 0.64
+const SKID_SPEED := 218.0
+const SLIP_TIME := 1.0
+var skid_t := 0.0
+var slip_t := 0.0
+var skid_drift := 0.0
+var _butter_seen := {}
+var _l5_prev_feet := Vector2.ZERO
+# ---- Level 6 · The Open Inferno (Serpent kit scenery, res://Level6) ----
+# The Boneyard cast (Level 6 Combat kit): groups of three, two and three per
+# zone in the kit's cast order and lanes. HP: pearl 4, pip 3, collector 4,
+# lockjaw 6, brimstone 5. Boss slots open. The exit is the rift at x 2080,
+# the club seal in the portal.
+const L6_ZONE1_WAVES := [   # The Boneyard
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 2, "pip"], [4, false, "right", 1, "pearl"], [4, false, "left", 0, "collector"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[4, false, "right", 2, "pearl"], [6, true, "right", 1, "lockjaw"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[4, false, "left", 1, "collector"], [3, false, "right", 0, "pip"], [5, true, "right", 2, "brimstone"]]},
+]
+const L6_ZONE2_WAVES := [   # The Boiling Sea
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[5, true, "right", 1, "brimstone"], [3, false, "left", 0, "pip"], [4, false, "right", 2, "pearl"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,   # mini-boss slot
+		"thugs": [[4, false, "right", 1, "collector"], [6, true, "left", 0, "lockjaw"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[3, false, "left", 1, "pip"], [5, true, "right", 0, "brimstone"], [4, false, "right", 2, "collector"]]},
+]
+const L6_ZONE3_WAVES := [   # The Final Rift
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[6, true, "right", 1, "lockjaw"], [4, false, "left", 0, "pearl"], [3, false, "right", 2, "pip"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[5, true, "right", 1, "brimstone"], [4, false, "left", 0, "collector"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
+		"thugs": [[4, false, "right", 1, "collector"], [4, false, "left", 2, "pearl"], [6, true, "right", 0, "lockjaw"]]},
+]
+# Brimstone (Boneyard cast): in the Boneyard (Level 6 Zone 1), every 6.5 s of
+# fighting, the hero's lane lights up for 1.2 s, then the hellhorse gallops
+# through it at 760 px/s: 1 damage and a knockdown for the hero, and every
+# grounded enemy in his way is knocked down for 1 too.
+const BRIM_GALLOP := preload("res://Level6/cast/gallop.png")   # 4 x 2 cells of 224 x 160
+# Brimstone now fights as a Boneyard enemy (Level 6 Combat kit), so the lane
+# hazard is off; set true to bring back the random gallops.
+const BRIM_HAZARD := false
+const BRIM_EVERY := 6.5
+const BRIM_WARN := 1.2
+const BRIM_SPEED := 760.0
+const BRIM_REACH := 82.0
+var brim_wait := 4.0
+var brim_sprite: Sprite2D = null
+var _brim_hit := {}
+# ---- Level 7 · Tartarus Media Network (TMN kit, res://Level7) ----
+# Groups of three, two and three per room as in the kit's tour (its cast
+# order and lanes); boss slots open. HP: snap 3, feedback 4, dead_air 4,
+# big_rig 6, cut 4. Exit: walk off the Press Stage (x 2190).
+const L7_ZONE1_WAVES := [   # Server Vault
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, false, "right", 0, "dead_air"], [3, false, "right", 2, "snap"], [6, true, "right", 1, "big_rig"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[3, false, "right", 1, "snap"], [4, false, "left", 2, "dead_air"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[6, true, "right", 0, "big_rig"], [4, false, "right", 1, "dead_air"], [3, false, "left", 2, "snap"]]},
+]
+const L7_ZONE2_WAVES := [   # Master Control
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[4, false, "right", 1, "feedback"], [4, false, "right", 2, "dead_air"], [3, false, "left", 0, "snap"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,   # mini-boss slot
+		"thugs": [[6, true, "right", 1, "big_rig"], [4, false, "right", 0, "feedback"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[3, false, "right", 2, "snap"], [4, false, "left", 0, "dead_air"], [4, false, "right", 1, "feedback"]]},
+]
+const L7_ZONE3_WAVES := [   # Press Stage
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 2, "snap"], [4, false, "right", 1, "cut"], [6, true, "left", 0, "big_rig"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[4, false, "right", 2, "feedback"], [4, false, "left", 1, "dead_air"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
+		"thugs": [[3, false, "right", 2, "snap"], [4, false, "right", 1, "cut"], [6, true, "left", 0, "big_rig"]]},
+]
+# Snap's flash stuns (no moving or attacking) for 0.57 s; Feedback's cable
+# reels the hero in to 52 px in front of her at 725 px/s for 0.34 s.
+const FLASH_STUN := 0.57
+const CABLE_TIME := 0.34
+const CABLE_SPEED := 725.0
+var stun_t := 0.0
+var cable_t := 0.0
+var cable_to := 0.0
+# ---- Level 8 · The Last Batch (Level 8 kit, res://Level8) ----
+# Grand Banquet (4 groups), Baking Bad (4, mini-boss slot open), The Final
+# Batch (6), then Fox U. The groups are the kit's mix of 34 returning enemies
+# from Levels 1-7, each with its own HP; lanes as in the kit.
+const L8_GROUPS := [
+	["thug speed scarlet", "heavy bouncer blue", "sand snap violet dead_air", "cut coconut thug ghost"],
+	["lemon_head punk zester stick", "squeeze pucker toast pip", "rolling spreader whip pearl", "belle bruiser croissant drop"],
+	["speed pearl scarlet", "heavy collector punk", "belle snap ghost", "lockjaw big_rig drop", "brimstone feedback coconut", "bouncer speed cut thug"],
+]
+const L8_NAMES := {"thug": "standard", "bouncer": "blocker", "scarlet": "red_snapper", "blue": "blue_shell",
+	"sand": "sand_creeper", "violet": "fiddler"}
+const FoxUScript := preload("res://Level8/fox_u.gd")
+var fox: Node2D = null
+const LAST_LEVEL := 8
 const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
 const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
 const Level2StreetScript := preload("res://level2/street.gd")
@@ -330,6 +464,14 @@ const SHOCK_DAMAGE := 1
 
 
 func zone_waves(level: int, zone: int) -> Array:
+	if level >= 8:
+		return _l8_waves(clampi(zone, 1, 3))
+	if level >= 7:
+		return [L7_ZONE1_WAVES, L7_ZONE2_WAVES, L7_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
+	if level >= 6:
+		return [L6_ZONE1_WAVES, L6_ZONE2_WAVES, L6_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
+	if level >= 5:
+		return [L5_ZONE1_WAVES, L5_ZONE2_WAVES, L5_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 4:
 		return [L4_ZONE1_WAVES, L4_ZONE2_WAVES, L4_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 3:
@@ -340,6 +482,56 @@ func zone_waves(level: int, zone: int) -> Array:
 		3: return ZONE3_WAVES.duplicate(true)
 		2: return ZONE2_WAVES.duplicate(true)
 	return zone1_waves.duplicate(true)
+
+
+func _l8_waves(zone: int) -> Array:
+	var groups: Array = L8_GROUPS[zone - 1]
+	var out := []
+	for w in groups.size():
+		var cam := 1600.0 * w / float(groups.size() - 1)
+		var thugs := []
+		var keys: PackedStringArray = str(groups[w]).split(" ")
+		for i in keys.size():
+			var id: String = L8_NAMES.get(keys[i], keys[i])
+			var spec: Dictionary = EnemyArchetypesRef.get_spec(id)
+			thugs.append([int(spec["base_hp"]), bool(spec["is_tough"]), "right" if i % 2 == 0 else "left", (i + w + 1) % 3, id])
+		out.append({"trigger": 340.0 + cam, "camera": cam, "min_x": cam + 54.0, "max_x": minf(cam + 906.0, 2506.0), "thugs": thugs})
+	return out
+
+
+# ---- Fox U (Level 8 boss) -------------------------------------------------
+const FOX_WAVE := {"trigger": 0.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0, "thugs": [], "fox": true}
+
+
+func fox_fight() -> bool:
+	return is_instance_valid(fox) and fox.active()
+
+
+func start_fox() -> void:
+	waves.append(FOX_WAVE.duplicate(true))
+	wave_index = waves.size() - 1
+	wave_active = true
+	fox.begin()
+
+
+func _on_fox_finished() -> void:
+	# He's asleep: the boss wave can clear and the way off the stage opens.
+	wave_active = false
+	wave_index = waves.size()
+
+
+func spawn_overbaked(at: Vector2) -> Node:
+	var spec: Dictionary = EnemyArchetypesRef.get_spec("overbaked")
+	var e = spawn_thug(at, 1, int(spec["base_hp"]), false, "right", "overbaked")
+	if e != null:
+		e.position = at
+		e.set_meta("entered", true)
+	return e
+
+
+func play_muffin_toss() -> void:
+	if is_instance_valid(hero_react) and hero_react.has_toss():
+		hero_react.play_hit("toss", feet.x - 40.0 * (1.0 if feet.x < 2280.0 else -1.0))
 
 
 # From the results screen: on to the next level, keeping lives, continues,
@@ -400,6 +592,19 @@ func _ready() -> void:
 	level2_street.z_index = -10
 	level2_street.visible = false
 	add_child(level2_street)
+	fox = FoxUScript.new()
+	fox.game = self
+	$Actors.add_child(fox)
+	fox.attach_floor(level2_street)
+	fox.finished.connect(_on_fox_finished)
+	brim_sprite = Sprite2D.new()
+	brim_sprite.texture = BRIM_GALLOP
+	brim_sprite.hframes = 4
+	brim_sprite.vframes = 2
+	brim_sprite.offset = Vector2(0, -70)      # foot pivot (112, 150) of the 224 x 160 cell
+	brim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	brim_sprite.visible = false
+	$Actors.add_child(brim_sprite)
 	fx = JuiceScript.new()
 	fx.z_index = 2
 	add_child(fx)
@@ -1411,6 +1616,39 @@ func _process(delta: float) -> void:
 		sour_t = maxf(0.0, sour_t - delta)
 		if player_launch_time > 0.0 or (is_instance_valid(hero_react) and str(hero_react.mode) in ["down", "flight", "held"]):
 			sour_t = 0.0
+	if fox_fight() and fox.carrying and (support_tapped or support_pressed):
+		fox.queue_throw()
+		support_tapped = false
+		support_pressed = false
+		p1.support_tapped = false
+	if stun_t > 0.0 or cable_t > 0.0:
+		stun_t = maxf(0.0, stun_t - delta)
+		if cable_t > 0.0:
+			cable_t = maxf(0.0, cable_t - delta)
+			var cb := wave_bounds()
+			feet.x = clampf(move_toward(feet.x, cable_to, CABLE_SPEED * delta), cb.x, cb.y)
+		move = Vector2.ZERO
+		yo = false
+		bonk = false
+		support_pressed = false
+		yo_taps = 0
+		bonk_tapped = false
+	_l5_prev_feet = feet
+	if slip_t > 0.0:
+		yo = false
+		bonk = false
+		support_pressed = false
+		yo_taps = 0
+		bonk_tapped = false
+		_step_slip(delta)
+	elif skid_t > 0.0:
+		var slip_now := yo or yo_taps > 0
+		yo = false
+		bonk = false
+		support_pressed = false
+		yo_taps = 0
+		bonk_tapped = false
+		_step_skid(delta, move, slip_now)
 	if latch_active():
 		var lane_edge := absf(move.y) > 0.5 and absf(_latch_prev_y) <= 0.5
 		_latch_prev_y = move.y
@@ -1499,6 +1737,11 @@ func _process(delta: float) -> void:
 			level2_street.step_citrus(delta, wave_active, feet, player_facing())
 			_apply_citrus_hazards()
 			_apply_belts(delta)
+			level2_street.step_butter(delta, wave_active, feet, player_facing())
+			_apply_butter(delta)
+			_step_brimstone(delta)
+			if is_instance_valid(fox) and current_level == 8:
+				fox.step(delta)
 		var prop_swing := (yo_taps > 0 or player_attacking()) and not tossing and not launching and hurt <= 0.64
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
@@ -1571,6 +1814,16 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if current_level == 5:
+		for k in 6:
+			var lane5 := (k + current_zone - 1) % 3
+			var kind5: String = L5_PROPS[current_zone - 1][k % 3]
+			var p6: Node2D = Zone2PropScript.new()
+			p6.setup(kind5, Vector2(440.0 + k * 330.0, L3_LANE_Y[lane5]))
+			p6.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p6)
+			zone2_props.append(p6)
+		return
 	if current_level == 4:
 		for k in 6:
 			var lane4 := (k + current_zone - 1) % 3
@@ -1701,8 +1954,20 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 			spawn_prop_support_drop(world_pos, gacha_pick(SupportGachaScript.EPIC))
 	elif kind == "cooler" or kind == "citrus_crate" or kind == "lemon_stand" or kind == "sugar":
 		hp = mini(MAX_HP, hp + 2)
-	elif kind == "statue":
+	elif kind == "statue" or kind == "golden_cow":
 		hp = mini(MAX_HP, hp + 3)
+	elif kind == "milk" or kind == "toast_stack":
+		hp = mini(MAX_HP, hp + 2)
+	elif kind == "butter_crate":
+		hp = mini(MAX_HP, hp + 2)
+		if is_instance_valid(level2_street):
+			level2_street.add_slick(world_pos.x, world_pos.y)
+	elif kind == "churn":
+		if is_instance_valid(level2_street):
+			level2_street.add_slick(world_pos.x, world_pos.y)
+	elif kind == "cream_drum":
+		if is_instance_valid(level2_street):
+			level2_street.add_butter_hazard("pour", world_pos.x, world_pos.y, 0.65)
 	elif kind == "dispenser" or kind == "acid_barrel":
 		if is_instance_valid(level2_street):
 			level2_street.add_pool(world_pos.x, world_pos.y)
@@ -1748,7 +2013,7 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 				hit_enemy(e, 2, false)
 
 func refresh() -> void:
-	if wave_active and enemies.is_empty():
+	if wave_active and enemies.is_empty() and not fox_fight():
 		wave_active = false
 		wave_index += 1
 	if not wave_active and wave_index < waves.size() and feet.x >= waves[wave_index].trigger:
@@ -1780,7 +2045,11 @@ func refresh() -> void:
 	else:
 		$Street.set_view(left)
 	# Level 2 Zone 3: the last wave is done, the freight lift is the way out.
-	if current_level >= 2 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed":
+	if current_level == 8 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed" \
+			and is_instance_valid(fox) and not fox.asleep() and not fox.active() and feet.x >= 1900.0:
+		start_fox()      # the last 960 px of The Final Batch: Fox U
+	if current_level >= 2 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed" \
+			and (current_level != 8 or (is_instance_valid(fox) and fox.asleep())):
 		gate_state = "open"
 		gate_t = 0.0
 	var zone1_exit := 2180.0 if current_level == 1 else 2440.0
@@ -1934,6 +2203,15 @@ func update_pose() -> void:
 
 func reset_wave() -> void:
 	sour_t = 0.0
+	if is_instance_valid(fox) and not fox.asleep():
+		fox.reset()
+	stun_t = 0.0
+	cable_t = 0.0
+	_end_brimstone()
+	brim_wait = 4.0
+	skid_t = 0.0
+	slip_t = 0.0
+	_butter_seen.clear()
 	if latch_active():
 		end_ankle_latch(false)
 	stop_summon_gates()
@@ -2039,6 +2317,11 @@ func reset_wave() -> void:
 
 func defeat(from_x: float = NAN) -> void:
 	sour_t = 0.0
+	stun_t = 0.0
+	cable_t = 0.0
+	_end_brimstone()
+	skid_t = 0.0
+	slip_t = 0.0
 	if latch_active():
 		end_ankle_latch(false)
 	# Preserve the fight and held input: require a fresh press after respawn.
@@ -3561,6 +3844,8 @@ func cast_bowman_holy_light(targets_override: Array = [], facing_override: int =
 	if not bowman_holy_light.cast(targets, facing):
 		return false
 	bonk_charges = bowman_holy_light.get_charges()
+	if current_level == 5 and is_instance_valid(level2_street):
+		level2_street.freeze_view()      # Level 5: slicks on screen turn to ice
 	_holy_light_cast_counter += 1
 	_holy_light_cast_id = "p1_holy_light_%d" % _holy_light_cast_counter
 	_holy_light_cast_damage[_holy_light_cast_id] = {}
@@ -4143,6 +4428,236 @@ func _apply_belts(dt: float) -> void:
 			e.position.x = clampf(e.position.x + ep * dt, b.x, b.y)
 
 
+# ---- Level 5 butter -----------------------------------------------------
+func skid_active() -> bool:
+	return skid_t > 0.0
+
+
+func slip_active() -> bool:
+	return slip_t > 0.0
+
+
+func start_skid() -> void:
+	skid_t = SKID_TIME
+	skid_drift = player_facing() * SKID_SPEED
+	if is_instance_valid(hero_react):
+		hero_react.play_hit("skid", feet.x - player_facing() * 40.0)
+
+
+func start_slip() -> void:
+	if slip_t > 0.0 or soul_returning():
+		return
+	slip_t = SLIP_TIME
+	skid_t = 0.0
+	break_player_combo()
+	hurt = maxf(hurt, 1.16)          # no hits land while you're down on the butter
+	if is_instance_valid(hero_react):
+		hero_react.play_hit("slip", feet.x - player_facing() * 40.0)
+
+
+func _step_skid(dt: float, move: Vector2, slip_now: bool) -> void:
+	skid_t = maxf(0.0, skid_t - dt)
+	if slip_now:
+		start_slip()
+		return
+	var b := wave_bounds()
+	var nx := clampf(feet.x + skid_drift * dt, b.x, b.y)
+	if not (is_instance_valid(level2_street) and level2_street.ice_blocks(feet, nx)):
+		feet.x = nx
+	skid_drift = move_toward(skid_drift, move.x * 192.0, 206.0 * dt)
+	feet.y = clampf(feet.y + move.y * current_move_speed().y * 0.78 * dt, STREET_TOP_Y, STREET_BOTTOM_Y)
+	if skid_t <= 0.0 and is_instance_valid(hero_react):
+		hero_react.cancel()
+
+
+func _step_slip(dt: float) -> void:
+	var before := slip_t
+	slip_t = maxf(0.0, slip_t - dt)
+	var b := wave_bounds()
+	if slip_t > 0.52:
+		var nx := clampf(feet.x + skid_drift * dt, b.x, b.y)
+		if not (is_instance_valid(level2_street) and level2_street.ice_blocks(feet, nx)):
+			feet.x = nx
+	skid_drift = move_toward(skid_drift, 0.0, 290.0 * dt)
+	if before > 0.57 and slip_t <= 0.57 and is_instance_valid(level2_street):
+		level2_street.add_butter_hazard("splash", feet.x, feet.y, 0.0)
+		if is_instance_valid(fx):
+			fx.droplets(feet, Color("ffd85c"))
+
+
+func _apply_butter(dt: float) -> void:
+	var st = level2_street
+	if st.level != 5:
+		return
+	# Ice is a wall for the hero.
+	if st.ice_blocks(_l5_prev_feet, feet.x):
+		feet.x = _l5_prev_feet.x
+	# The hero onto a slick: skid, or slip if swinging.
+	if slip_t <= 0.0 and skid_t <= 0.0 and player_launch_time <= 0.0 and not soul_returning():
+		var pid: int = st.pool_at(feet, true)
+		if pid >= 0 and not _butter_seen.has("hero_%d" % pid) and not (is_instance_valid(hero_react) and hero_react.carried_or_flying()):
+			_butter_seen["hero_%d" % pid] = true
+			if player_attacking():
+				skid_drift = player_facing() * SKID_SPEED
+				start_slip()
+			else:
+				start_skid()
+	# Blades, pours and hot spots.
+	for hit in st.butter_hits(feet):
+		var key := "hero_b%d" % int(hit[0])
+		if _shock_hit_id.has(key):
+			continue
+		_shock_hit_id[key] = true
+		match str(hit[1]):
+			"blade":
+				hazard_hit_player(1, feet.x + 60.0, true)
+			"heat":
+				hazard_hit_player(1, feet.x + 60.0)
+			"pour":
+				if hazard_hit_player(1, feet.x + 60.0):
+					st.blind(feet)
+	var b := wave_bounds()
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		var flying: bool = e.has_method("is_flying") and e.is_flying()
+		var prev: Vector2 = e.get_meta("l5_prev", e.position)
+		if not flying and st.ice_blocks(prev, e.position.x):
+			e.position.x = prev.x
+		e.set_meta("l5_prev", e.position)
+		if flying or not bool(e.get_meta("entered", false)) or bool(e.get("down")):
+			continue
+		if e.has_method("_status_busy") and e._status_busy():
+			continue
+		var pid2: int = st.pool_at(e.position, false)
+		if pid2 >= 0 and not _butter_seen.has("%d_%d" % [e.get_instance_id(), pid2]):
+			_butter_seen["%d_%d" % [e.get_instance_id(), pid2]] = true
+			st.add_butter_hazard("splash", e.position.x, e.position.y, 0.0)
+			apply_reaction_strike(e, "knockdown", -1 if e.flip_h == false else 1, 0, {
+				"attack_id": next_attack_id("slick"), "wall": b.x,
+				"duration": 0.97, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+			})
+			continue
+		for hit2 in st.butter_hits(e.position):
+			var key2 := "%d_b%d" % [e.get_instance_id(), int(hit2[0])]
+			if _shock_hit_id.has(key2):
+				continue
+			_shock_hit_id[key2] = true
+			if str(hit2[1]) == "heat":
+				fire_strike(e, 1, -1)
+			else:
+				apply_reaction_strike(e, "knockdown", -1, 1, {
+					"attack_id": next_attack_id("butter"), "wall": b.x,
+					"duration": 0.8, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+				})
+			break
+
+
+# ---- Brimstone ----------------------------------------------------------
+func brimstone_on() -> bool:
+	return BRIM_HAZARD and current_level == 6 and current_zone == 1
+
+
+func _end_brimstone() -> void:
+	if is_instance_valid(level2_street):
+		level2_street.brim = {}
+	if is_instance_valid(brim_sprite):
+		brim_sprite.visible = false
+	_brim_hit.clear()
+
+
+func _nearest_lane(y: float) -> float:
+	var best: float = L3_LANE_Y[0]
+	for ly in L3_LANE_Y:
+		if absf(float(ly) - y) < absf(best - y):
+			best = float(ly)
+	return best
+
+
+func start_brimstone(lane_y: float, dir: float) -> void:
+	var left: float = $Camera.position.x - 480.0
+	level2_street.brim = {"x": left - 160.0 if dir > 0 else left + 1120.0, "y": lane_y, "dir": dir, "t": -BRIM_WARN}
+	_brim_hit.clear()
+
+
+func _step_brimstone(dt: float) -> void:
+	var st = level2_street
+	if not brimstone_on():
+		if not st.brim.is_empty():
+			_end_brimstone()
+		return
+	if st.brim.is_empty():
+		if wave_active and not soul_returning():
+			brim_wait -= dt
+			if brim_wait <= 0.0:
+				brim_wait = BRIM_EVERY
+				start_brimstone(_nearest_lane(feet.y), 1.0 if randf() < 0.5 else -1.0)
+		return
+	var b: Dictionary = st.brim
+	b["t"] = float(b["t"]) + dt
+	if float(b["t"]) < 0.0:
+		return
+	var d: float = b["dir"]
+	b["x"] = float(b["x"]) + d * BRIM_SPEED * dt
+	var x: float = b["x"]
+	var y: float = b["y"]
+	brim_sprite.visible = true
+	brim_sprite.position = Vector2(roundf(x), y)
+	brim_sprite.flip_h = d < 0.0
+	brim_sprite.frame = int(float(b["t"]) * 12.5) % 8
+	if is_instance_valid(fx) and int(float(b["t"]) * 60.0) % 6 == 0:
+		fx.dust(Vector2(x - d * 60.0, y))
+	# Run the hero down.
+	if not _brim_hit.has("hero") and absf(feet.y - y) < 24.0 and absf(feet.x - x) < BRIM_REACH:
+		_brim_hit["hero"] = true
+		if hazard_hit_player(1, x - d * 60.0, true):
+			camera_shake_time = maxf(camera_shake_time, 0.2)
+			camera_shake_amp = maxf(camera_shake_amp, 5.0)
+	# And anyone else in the lane.
+	var wb := wave_bounds()
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e) or e.has_method("is_boss_body"):
+			continue
+		if e.has_method("is_flying") and e.is_flying():
+			continue
+		var key := str(e.get_instance_id())
+		if _brim_hit.has(key) or absf(e.position.y - y) > 24.0 or absf(e.position.x - x) > BRIM_REACH:
+			continue
+		_brim_hit[key] = true
+		apply_reaction_strike(e, "knockdown", int(d), 1, {
+			"attack_id": next_attack_id("brimstone"), "wall": wb.y if d > 0 else wb.x,
+			"duration": 0.9, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+		})
+	var left: float = $Camera.position.x - 480.0
+	if (d > 0.0 and x > left + 1140.0) or (d < 0.0 and x < left - 180.0):
+		_end_brimstone()
+
+
+# Hell Belle's charge knocks down every grounded fighter in her path (once each).
+func belle_trample(belle: Node2D) -> void:
+	var b := wave_bounds()
+	var charge_id := int(belle.get_meta("charge_id", 0))
+	for o in enemies.duplicate():
+		if o == belle or not is_instance_valid(o) or o.has_method("is_boss_body"):
+			continue
+		if (o.has_method("is_flying") and o.is_flying()) or bool(o.get("down")):
+			continue
+		var ahead: float = (o.position.x - belle.position.x) * float(belle.get("r_dir"))
+		if absf(o.position.x - belle.position.x) < 75.0 and ahead >= 0.0 and absf(o.position.y - belle.position.y) < 23.0:
+			var key := "%d_%d" % [belle.get_instance_id(), charge_id]
+			if str(o.get_meta("trampled", "")) == key:
+				continue
+			o.set_meta("trampled", key)
+			apply_reaction_strike(o, "knockdown", int(belle.get("r_dir")), 1, {
+				"attack_id": next_attack_id("belle"), "wall": b.y if int(belle.get("r_dir")) > 0 else b.x,
+				"duration": 0.9, "fall_duration": 0.14, "allow_grounded": false, "breaks_armor": true,
+			})
+
+
+func ice_blocks(from: Vector2, to_x: float) -> bool:
+	return current_level == 5 and is_instance_valid(level2_street) and level2_street.ice_blocks(from, to_x)
+
+
 func start_sour() -> void:
 	sour_t = SOUR_TIME
 
@@ -4595,6 +5110,19 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				start_ankle_latch(e)
 			if react == "sour" or str(e.get("last_contact")) == "acid":
 				start_sour()
+			if str(e.get("last_contact")) == "cream" and is_instance_valid(level2_street):
+				level2_street.blind(feet)
+			match str(e.get("last_contact")):
+				"flash":
+					stun_t = FLASH_STUN
+					if is_instance_valid(level2_street):
+						level2_street.flash()
+				"cable":
+					cable_t = CABLE_TIME
+					cable_to = e.position.x + 52.0 * float(e.get("r_dir"))
+				"hook":
+					cable_t = 0.39
+					cable_to = e.position.x + 69.0 * float(e.get("r_dir"))
 			var hit_shake: float = float(e.last_hit_shake) if "last_hit_shake" in e else 0.0
 			if hit_shake > 0.0:
 				camera_shake_time = maxf(camera_shake_time, hit_shake)
@@ -4862,13 +5390,13 @@ func has_next_level() -> bool:
 func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 	match gate_state:
 		"open":
-			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level == 3 else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
+			var reached_exit: bool = feet.x >= COAST_EXIT_X if current_level in [3, 5, 7, 8] else (absf(feet.x - LEVEL_EXIT_X) <= GATE_ENTER_HALF_W and feet.y <= STREET_TOP_Y + 22.0)
 			if current_zone == 3 and reached_exit:
 				gate_state = "entering"
 				gate_t = 0.0
 		"entering":
 			gate_t += dt
-			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level == 3 else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
+			var exit_to := Vector2(COAST_EXIT_X + 160.0, feet.y) if current_level in [3, 5, 7, 8] else Vector2(LEVEL_EXIT_X, STREET_TOP_Y)
 			feet = feet.move_toward(exit_to, 120.0 * dt)
 			actor.modulate.a = clampf(1.0 - (gate_t - 0.4) / 0.9, 0.0, 1.0)
 			if gate_t >= 1.5:
@@ -4881,6 +5409,10 @@ func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 
 func exit_prompt_text() -> String:
 	match current_level:
+		8: return "LET HIM SLEEP  >"
+		7: return "SIGN OFF  >"
+		6: return "INTO THE RIFT  ^"
+		5: return "OFF THE GRIDDLE  >"
 		4: return "THE GILDED DOORS  ^"
 		3: return "TO THE WHIRLPOOL  >"
 		2: return "TAKE THE LIFT  v"
@@ -4888,11 +5420,15 @@ func exit_prompt_text() -> String:
 
 
 func exit_x() -> float:
-	return COAST_EXIT_X if current_level == 3 else LEVEL_EXIT_X
+	return COAST_EXIT_X if current_level in [3, 5, 7, 8] else LEVEL_EXIT_X
 
 
 func level_tagline() -> String:
 	match current_level:
+		8: return "Fox U is fed. The last batch is done."
+		7: return "Transmission ended"
+		6: return "Out of the Open Inferno"
+		5: return "Butter believe it!"
 		4: return "When life gives you lemons..."
 		3: return "The Crimson Coast is clear"
 		2: return "Going down: the lift to the basement"
@@ -5054,6 +5590,30 @@ func enemy_hit_reaction(e) -> String:
 			return "bull_rush"
 		"acid":
 			return "sour"
+		# Level 5 dairy
+		"tackle":
+			return "backhand"
+		"toast_hit", "cream", "dive":
+			return "jab"
+		"knife":
+			return "cross"
+		"charge", "ram":
+			return "bull_rush"
+		# Level 7 TMN
+		"flash", "cable", "hop", "hook", "choc", "choc_slam":
+			return "jab"
+		"uppercut":
+			return "cross"
+		"bash":
+			return "backhand"
+		"gallop":
+			return "bull_rush"
+		"static":
+			return "backhand"
+		"slate":
+			return "cross"
+		"churn":
+			return "hammer"
 	if str(e.get("archetype_id")) == "heavy":
 		return "backhand"
 	_light_hit_flip = not _light_hit_flip
@@ -5488,6 +6048,8 @@ func burn_getup_time(e: Node) -> float:
 func _fire_fx(e: Node2D) -> void:
 	if is_instance_valid(fx) and is_instance_valid(e):
 		fx.embers(e.position)
+	if current_level == 5 and is_instance_valid(level2_street) and is_instance_valid(e):
+		level2_street.melt_near(e.position)
 
 
 func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, attack_id: Variant = null) -> bool:
@@ -5509,10 +6071,16 @@ func fire_strike(e: Sprite2D, dmg: int, push_dir: int, green: bool = false, atta
 			return false
 		e.crab_burn(green)
 		var cb := wave_bounds()
-		return apply_reaction_strike(e, "knockdown", push_dir, dmg, {
+		var at := e.position
+		var stick := str(e.get("archetype_id")) == "stick"
+		var landed := apply_reaction_strike(e, "knockdown", push_dir, dmg, {
 			"attack_id": aid, "wall": cb.y if push_dir > 0 else cb.x,
 			"duration": 0.9, "fall_duration": 0.14, "allow_grounded": true, "breaks_armor": true,
 		})
+		# A Butter Stick beaten with fire melts into a slick.
+		if stick and current_level == 5 and (not is_instance_valid(e) or int(e.get_meta("life", 0)) <= 0) and is_instance_valid(level2_street):
+			level2_street.add_slick(at.x, at.y)
+		return landed
 	var bounds := wave_bounds()
 	var ko: bool = apply_reaction_strike(e, "knockdown", push_dir, dmg, {
 		"attack_id": aid,

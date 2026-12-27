@@ -47,7 +47,16 @@ const RIVAL_LAYOUT := {
 }
 const RIVAL_IDS := ["knife", "blocker", "acrobat", "charger", "bottle",
 	"red_snapper", "blue_shell", "sand_creeper", "coconut", "fiddler", "ghost",
-	"lemon_head", "punk", "zester", "pucker", "rolling", "squeeze", "drop"]
+	"lemon_head", "punk", "zester", "pucker", "rolling", "squeeze", "drop",
+	"stick", "toast", "spreader", "whip", "belle", "bruiser", "croissant",
+	"snap", "feedback", "dead_air", "big_rig", "cut",
+	"pearl", "pip", "collector", "lockjaw", "brimstone", "overbaked"]
+# Level 5 (Butter kit): seven dairy enemies, same 192 x 160 cells and layout
+# as the citrus ones (tools/convert_kit_enemies.py). Attacks: enemies/rival.gd.
+const BUTTER_IDS := ["stick", "toast", "spreader", "whip", "belle", "bruiser", "croissant"]
+const TMN_IDS := ["snap", "feedback", "dead_air", "big_rig", "cut"]
+const BONE_IDS := ["pearl", "pip", "collector", "lockjaw", "brimstone"]
+const BOSS_ADD_IDS := ["overbaked"]
 # Level 4 (Lemon kit): seven citrus enemies, 192 x 160 cells with the foot at
 # (96,144); converted by tools/convert_kit_enemies.py, so they keep their
 # width and use CITRUS_LAYOUT. Attacks: enemies/rival.gd.
@@ -61,7 +70,8 @@ const CITRUS_LAYOUT := {
 # Enemies from the level kits (crabs, citrus): their own burn / Rosa fire /
 # freeze strips instead of the human 24-frame burn.
 static func is_kit_enemy(archetype_id: String) -> bool:
-	return is_crab(archetype_id) or CITRUS_IDS.has(archetype_id.strip_edges().to_lower())
+	var key := archetype_id.strip_edges().to_lower()
+	return is_crab(key) or CITRUS_IDS.has(key) or BUTTER_IDS.has(key) or TMN_IDS.has(key) or BONE_IDS.has(key) or BOSS_ADD_IDS.has(key)
 # Level 3 (Crimson Coast kit): six crabs. Their sheets are converted from the
 # kit's 160x112 cells into this game's set (kit_scripts/convert_crabs.py), so
 # they use RIVAL_LAYOUT like the other rivals. Attacks: enemies/rival.gd.
@@ -350,6 +360,36 @@ const CITRUS_SPECS := {
 	"drop": ["Lemon Drop", 2, 125.0, false, Vector2(22.0, 4.0)],
 }
 
+const BUTTER_SPECS := {
+	"stick": ["Butter Stick", 2, 111.0, false, Vector2(30.0, 5.0)],
+	"toast": ["Toast Punk", 3, 75.0, false, Vector2(28.0, 5.0)],
+	"spreader": ["The Spreader", 4, 77.0, true, Vector2(32.0, 5.5)],
+	"whip": ["Whipped Cream", 3, 72.0, false, Vector2(30.0, 5.0)],
+	"belle": ["Hell Belle", 5, 89.0, true, Vector2(46.0, 7.0)],
+	"bruiser": ["Churn Bruiser", 7, 54.0, true, Vector2(44.0, 7.0)],
+	"croissant": ["Flying Croissant", 2, 125.0, false, Vector2(24.0, 4.0)],
+}
+# Level 7 (TMN kit): HP and walk speed from the prototype (tour.gd).
+const TMN_SPECS := {
+	"snap": ["Snap", 3, 107.0, false, Vector2(28.0, 5.0)],
+	"feedback": ["Feedback", 4, 96.0, false, Vector2(32.0, 5.0)],
+	"dead_air": ["Dead Air", 4, 119.0, false, Vector2(34.0, 5.5)],
+	"big_rig": ["Big Rig", 6, 79.0, true, Vector2(46.0, 7.0)],
+	"cut": ["Cut", 4, 123.0, false, Vector2(32.0, 5.5)],
+}
+# Level 6 Boneyard cast (Level 6 Combat kit): HP and walk speed from its tour.gd.
+const BONE_SPECS := {
+	"pearl": ["Pearl", 4, 132.0, false, Vector2(30.0, 5.0)],
+	"pip": ["Pip", 3, 164.0, false, Vector2(24.0, 4.0)],
+	"collector": ["The Collector", 4, 92.0, false, Vector2(30.0, 5.0)],
+	"lockjaw": ["Lockjaw", 6, 80.0, true, Vector2(46.0, 7.0)],
+	"brimstone": ["Brimstone", 5, 174.0, true, Vector2(70.0, 8.0)],
+}
+# Fox U's summons (Level 8 kit): 2 HP, 144 x 112 cells like the crabs.
+const BOSS_ADD_SPECS := {
+	"overbaked": ["Overbaked", 2, 112.0, false, Vector2(34.0, 5.0)],
+}
+
 const SHEET_KEYS := ["walk", "punch", "hurt", "lean", "launch", "reactions", "rift_reach"]
 
 
@@ -367,7 +407,7 @@ static func layout(archetype_id: String) -> Dictionary:
 
 static func normalize_id(archetype_id: String) -> String:
 	var key := archetype_id.strip_edges().to_lower()
-	return key if (SPECS.has(key) or CRAB_SPECS.has(key) or CITRUS_SPECS.has(key)) else STANDARD_ID
+	return key if (SPECS.has(key) or CRAB_SPECS.has(key) or CITRUS_SPECS.has(key) or BUTTER_SPECS.has(key) or TMN_SPECS.has(key) or BONE_SPECS.has(key) or BOSS_ADD_SPECS.has(key)) else STANDARD_ID
 
 
 static func get_spec(archetype_id: String) -> Dictionary:
@@ -378,6 +418,18 @@ static func get_spec(archetype_id: String) -> Dictionary:
 	if CITRUS_SPECS.has(key):
 		var c2: Array = CITRUS_SPECS[key]
 		return _crab(key, c2[0], c2[1], c2[2], c2[3], c2[4], CITRUS_LAYOUT)
+	if BUTTER_SPECS.has(key):
+		var c3: Array = BUTTER_SPECS[key]
+		return _crab(key, c3[0], c3[1], c3[2], c3[3], c3[4], CITRUS_LAYOUT)
+	if TMN_SPECS.has(key):
+		var c4: Array = TMN_SPECS[key]
+		return _crab(key, c4[0], c4[1], c4[2], c4[3], c4[4], CITRUS_LAYOUT)
+	if BOSS_ADD_SPECS.has(key):
+		var c6: Array = BOSS_ADD_SPECS[key]
+		return _crab(key, c6[0], c6[1], c6[2], c6[3], c6[4])
+	if BONE_SPECS.has(key):
+		var c5: Array = BONE_SPECS[key]
+		return _crab(key, c5[0], c5[1], c5[2], c5[3], c5[4], CITRUS_LAYOUT)
 	return SPECS[normalize_id(archetype_id)]
 
 
