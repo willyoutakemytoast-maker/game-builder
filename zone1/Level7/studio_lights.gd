@@ -40,11 +40,14 @@ func _c(hex: String) -> Color:
 	return _colors[hex]
 
 
+# The backdrops are drawn in even 2 x 2 pixels (tools/pixel_clean.py), so the
+# lights snap to that grid too and are never thinner than one art pixel.
 func _lamp(u: float, v: float, w: int, h: int, hex: String) -> void:
-	var x := roundi(u * 2560.0 / 1672.0)
+	var x := roundi(u * 2560.0 / 1672.0) & ~1
 	if x + w < view_left - 4.0 or x > view_left + 964.0:
 		return
-	draw_rect(Rect2(x, TOP + roundi(v * 330.0 / ART_H[zone]), w, h), _c(hex))
+	var y := (TOP + roundi(v * 330.0 / ART_H[zone])) & ~1
+	draw_rect(Rect2(x, y, maxi(2, (w + 1) & ~1), maxi(2, (h + 1) & ~1)), _c(hex))
 
 
 func _draw() -> void:
