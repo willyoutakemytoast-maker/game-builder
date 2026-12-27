@@ -60,7 +60,15 @@ const BACKDROPS := {
 		2: preload("res://Level5/zone2/backdrop.png"),
 		3: preload("res://Level5/zone3/backdrop.png"),
 	},
+	6: {
+		1: preload("res://Level6/zone1/backdrop.png"),
+		2: preload("res://Level6/zone2/backdrop.png"),
+		3: preload("res://Level6/zone3/backdrop.png"),
+	},
 }
+# Level 6 (Serpent kit): the animated scenery over the upper backdrop.
+const InfernoSky := preload("res://Level6/inferno_sky.gd")
+var sky: Node2D = null
 const L5_ART := {
 	"pool": preload("res://Level5/fx/pool.png"),       # 4 x 160x60, pivot (80,52)
 	"ice": preload("res://Level5/fx/ice.png"),         # 4 x 160x96, pivot (80,88)
@@ -145,6 +153,8 @@ func _ready() -> void:
 	backdrop.position = Vector2(0, TOP)
 	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(backdrop)
+	sky = InfernoSky.new()
+	add_child(sky)
 	tiles_layer = Node2D.new()
 	tiles_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tiles_layer.draw.connect(_draw_tiles)
@@ -159,7 +169,7 @@ func _ready() -> void:
 
 
 func set_level_zone(lv: int, z: int) -> void:
-	level = clampi(lv, 2, 5)
+	level = clampi(lv, 2, 6)
 	set_zone(z)
 
 
@@ -167,6 +177,12 @@ func set_zone(z: int) -> void:
 	zone = clampi(z, 1, 3)
 	if is_instance_valid(backdrop):
 		backdrop.texture = BACKDROPS[level][zone]
+	if is_instance_valid(sky):
+		sky.visible = level == 6
+		sky.set_process(level == 6)
+		if level == 6:
+			sky.set_stage(zone - 1)
+			sky.view_left = _view_left
 	shock_t = -1.0
 	shock_tiles.clear()
 	shock_wait = 1.6
@@ -183,6 +199,8 @@ func set_zone(z: int) -> void:
 
 func set_view(left: float) -> void:
 	_view_left = clampf(left, 0.0, float(LIMIT))
+	if is_instance_valid(sky):
+		sky.view_left = _view_left
 
 
 func near_edge(_x: float) -> float:

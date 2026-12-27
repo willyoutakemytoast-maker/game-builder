@@ -360,7 +360,36 @@ var slip_t := 0.0
 var skid_drift := 0.0
 var _butter_seen := {}
 var _l5_prev_feet := Vector2.ZERO
-const LAST_LEVEL := 5
+# ---- Level 6 · The Open Inferno (Serpent kit, res://Level6) ----
+# Scenery-only kit: animated Boneyard, Boiling Sea and Final Rift. Enemies,
+# hazards and bosses are still to come, so the waves are a placeholder remix
+# of earlier levels' enemies (boss slots open, final view at x 1600). The exit
+# is the rift at x 2080, the club seal in the portal.
+const L6_ZONE1_WAVES := [   # The Boneyard
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 1, "knife"], [3, false, "left", 2, "standard"], [2, false, "right", 0, "speed"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[4, true, "right", 0, "zester"], [3, false, "left", 2, "bottle"], [3, false, "right", 1, "acrobat"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,
+		"thugs": [[5, true, "right", 1, "blocker"], [2, false, "left", 0, "stick"], [3, false, "right", 2, "fiddler"], [2, false, "left", 2, "croissant"]]},
+]
+const L6_ZONE2_WAVES := [   # The Boiling Sea
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 1, "charger"], [4, true, "left", 0, "spreader"], [3, false, "right", 2, "coconut"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[7, true, "right", 0, "squeeze"], [3, false, "left", 2, "punk"], [2, false, "right", 1, "speed"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # mini-boss slot
+		"thugs": [[5, true, "right", 1, "belle"], [3, false, "left", 0, "knife"], [6, true, "right", 2, "heavy"]]},
+]
+const L6_ZONE3_WAVES := [   # The Final Rift
+	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
+		"thugs": [[3, false, "right", 1, "ghost"], [3, false, "left", 2, "acrobat"], [4, true, "right", 0, "zester"]]},
+	{"trigger": 1140.0, "camera": 800.0, "min_x": 854.0, "max_x": 1700.0,
+		"thugs": [[7, true, "right", 0, "bruiser"], [3, false, "left", 2, "whip"], [5, true, "right", 1, "blocker"]]},
+	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
+		"thugs": [[5, true, "right", 1, "belle"], [6, true, "left", 0, "heavy"], [3, false, "right", 2, "bottle"], [2, false, "left", 2, "croissant"]]},
+]
+const LAST_LEVEL := 6
 const LEVEL_EXIT_X := 2080.0          # Level 1 club doors / Level 2 freight lift
 const COAST_EXIT_X := 2190.0          # Level 3: on toward the whirlpool
 const Level2StreetScript := preload("res://level2/street.gd")
@@ -371,6 +400,8 @@ const SHOCK_DAMAGE := 1
 
 
 func zone_waves(level: int, zone: int) -> Array:
+	if level >= 6:
+		return [L6_ZONE1_WAVES, L6_ZONE2_WAVES, L6_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 5:
 		return [L5_ZONE1_WAVES, L5_ZONE2_WAVES, L5_ZONE3_WAVES][clampi(zone, 1, 3) - 1].duplicate(true)
 	if level >= 4:
@@ -5123,6 +5154,7 @@ func _step_level2_exit(dt: float, attack_pressed: bool) -> bool:
 
 func exit_prompt_text() -> String:
 	match current_level:
+		6: return "INTO THE RIFT  ^"
 		5: return "OFF THE GRIDDLE  >"
 		4: return "THE GILDED DOORS  ^"
 		3: return "TO THE WHIRLPOOL  >"
@@ -5136,6 +5168,7 @@ func exit_x() -> float:
 
 func level_tagline() -> String:
 	match current_level:
+		6: return "Out of the Open Inferno"
 		5: return "Butter believe it!"
 		4: return "When life gives you lemons..."
 		3: return "The Crimson Coast is clear"

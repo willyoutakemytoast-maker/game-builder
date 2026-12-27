@@ -1,0 +1,176 @@
+extends RefCounted
+## CPU reference renderer for the three parallax layers. Pass seconds, not frames.
+const ROOT = "res://Level6/motion/"
+const SKY = [1728,1808,1912]
+var assets = {}
+var target: Image
+var offset: int
+var time: float
+var flyers = []
+
+func _init():
+	for id in ["plate1","plate2","plate3","west","arch","far","terraces","eruption","whorl","leviathan","rock1","rock2","rock3","rock4","souls","dragon"]:
+		var tex = load(ROOT + id + ".png")
+		assets[id] = tex.get_image()
+		if assets[id].get_format()!=Image.FORMAT_RGBA8:assets[id].convert(Image.FORMAT_RGBA8)
+	for size in [29,38,51,72]:
+		var sprite=assets.dragon.duplicate()
+		sprite.resize(size*4,roundi(size*.9)*2,Image.INTERPOLATE_BILINEAR)
+		flyers.append(sprite)
+
+func draw(canvas:Image, zone:int, camera:int, seconds:float) -> int:
+	target=canvas
+	time=seconds
+	offset=roundi(camera*(SKY[zone]-960)/1600.0)
+	target.blit_rect(assets["plate"+str(zone+1)],Rect2i(offset,0,960,330),Vector2i(0,44))
+	match zone:
+		0: boneyard()
+		1: sea()
+		2: rift()
+	return offset
+
+func pixel(x,y,w,h,color):
+	var u=roundi(x)-offset
+	var v=roundi(y)
+	if u+w>0 and u<960 and v>=0 and v+h<=330:
+		target.fill_rect(Rect2i(u,v+44,w,h),Color(color))
+
+func strip(id,x,y,fps):
+	var image=assets[id]
+	var w=int(image.get_width()/4)
+	var h=int(image.get_height()/5)
+	if x+w<=offset or x>=offset+960:return
+	var k=int(time*fps+0.000001)%20
+	target.blend_rect(image,Rect2i(k%4*w,int(k/4)*h,w,h),Vector2i(x-offset,y+44))
+
+func boneyard():
+	strip("eruption",1500,0,15)
+	# Staggered wingbeats. Each flock crosses the empty sky above the canyon.
+	for i in 9:
+		var scale_id=[2,0,1,3,0,1,0,1,2][i]
+		var speed=[54,66,87,109][scale_id]
+		var x=1850-fposmod(time*speed+[950,840,783,702,523,365,267,119,1050][i],2050)
+		if x<offset-85 or x>offset+960:continue
+		var a=flyers[scale_id]
+		var w=int(a.get_width()/4)
+		var h=int(a.get_height()/2)
+		var k=int(time*(11.3-scale_id*.78)+i*1.23)%8
+		var y=78+31*sin(i*7.74+time*.88)+19*cos(i*2.8+time*.52)+3.5*sin(k*TAU/8)
+		target.blend_rect(a,Rect2i(k%4*w,int(k/4)*h,w,h),Vector2i(roundi(x)-offset,44+roundi(y)-int(h/2)))
+	# Far-off ejecta. Each spark follows a ballistic arc then cools.
+	if offset>404:
+		for i in 63:
+			var phase=fposmod(time*(.51+.11*(i%5))+i*.618,1)
+			var reach=(i*169%235)-117
+			var height=48+i*23%95
+			var x=1585+reach*phase
+			var y=116+phase*(32+absf(reach)*.28)-4*height*phase*(1-phase)
+			var size=1+i%3
+			pixel(x,y,size,size,"ffe998" if phase<.64 else "ff681a")
+			pixel(x-2*reach/105,y+(1-2*phase)*4,2,2,"f34016")
+	# A few angled comets, with small granular wakes.
+	for i in 5:
+		var f=fposmod(time*(.22+.036*i)+.287*i,1.0)
+		if f>.68:continue
+		var x=1490-(i*137%604)-f*324
+		var y=-15+f*233
+		var size=1+roundi(sin(f*PI/.68)*(1+i%3))
+		for j in range(29,-1,-1):
+			var r=maxi(1,int(size*(1.0-j/27.0)))
+			if j>14 and (i*77+j*37+int(time*15))%4<2:continue
+			pixel(x+3*j-r,y-j*2.1-r,2*r,2*r,"e2481b" if j>7 else "ff890a")
+		pixel(x-1,y-1,size,size,"ffffbd")
+
+# The normalized 8 s clock is shared by the body, contact ripples, falls and pool.
+const LOOP_SEC := 8.0
+const CELS := 160
+const CELL := Vector2i(416, 80)
+const ORIGIN := Vector2i(742, 222)
+
+static func loop_frame(seconds: float) -> int:
+	return floori(fposmod(seconds, LOOP_SEC) * CELS / LOOP_SEC + 0.000001) % CELS
+
+func sea():
+	var f := loop_frame(time)
+	var cycle := float(f) / CELS
+	# Whole revolutions per lap. Sample once at the requested phase.
+	time = cycle * LOOP_SEC
+	strip("west",80,0,15)
+	strip("arch",328,112,15)
+	strip("far",534,161,10)
+	strip("terraces",1538,35,12.5)
+	draw_serpent(target, Vector2i(ORIGIN.x-offset, ORIGIN.y+44), f)
+	for j in 34:
+		var phase=cycle*TAU*(1+j%2)+j*3.87
+		if cos(phase)<.12:continue
+		var x=posmod(j*437+89,1790)+roundi(7*sin(phase))
+		pixel(x,288+j*17%38,1+roundi((3+j%11)*cos(phase)),1,"ff6c0c" if j%3 else "ce3309")
+
+# Draw the complete sprite with the contact line at local y=59.
+func draw_serpent(canvas: Image, origin: Vector2i, frame: int):
+	if origin.x >= canvas.get_width() or origin.x + CELL.x <= 0:return
+	var a := TAU * float(posmod(frame,CELS)) / CELS
+	var surface := origin.y + 59
+	var body: Image = assets.leviathan
+	var glide := 36.0*sin(a-.16)+3.0*sin(2*a+.23)
+	for i in 2:
+		var p := a - 1.52*i
+		var left := origin.x + (60 if i==0 else 251) - roundi(glide + 5.0*sin(p))
+		var width := 181 if i==0 else 105
+		var submerge := 21.0 if i==0 else 12.0
+		var start := -1
+		var stop := -1
+		# Let a rolling crest move from the front to the tail. A column
+		# keeps its painted width as it passes through the pool surface.
+		var run := 0
+		var prev := -1
+		for col in range(width+1):
+			var u := float(col)/width-.5
+			var drop := roundi(submerge*(1.0-cos(p-1.08*u)))
+			if col==width or drop!=prev:
+				if col>run:
+					canvas.blend_rect(body,Rect2i(191*i+run,0,col-run,58-prev),Vector2i(left+run,surface-58+prev))
+				run=col
+				prev=drop
+			if col==width:break
+			if body.get_pixel(191*i+col,55-drop).a>.4:
+				if start<0:start=col
+				stop=col
+		if start<0:continue
+		# Two small wakes widen from the point where each coil meets the pool.
+		for side in 2:
+			var edge := left+(start if side==0 else stop)
+			var sign_x := -1 if side==0 else 1
+			for j in 3:
+				var t := fposmod(4*a/TAU+.38*i+.17*side+j/3.0,1.0)
+				var w := roundi((13.0 if i==0 else 9.0)*sin(t*PI))
+				if w<=0:continue
+				var center := edge+sign_x*roundi(15*t-3)
+				var color := Color("ffcb47") if t<.42 else Color("ff7515") if t<.72 else Color("de3b0e")
+				canvas.fill_rect(Rect2i(center-(w>>1),surface+floori(5*t),w,1),color)
+
+func rift():
+	strip("whorl",1316,0,15)
+	for i in 4:
+		var a=assets["rock"+str(i+1)]
+		var phase=time*(.92+i*.18)+i*1.74
+		var x=[128,500,444,1731][i]+roundi(4*sin(phase*.6))
+		var y=[75,102,173,43][i]+roundi([9,13,7,11][i]*cos(phase))
+		target.blend_rect(a,Rect2i(Vector2i.ZERO,a.get_size()),Vector2i(x-offset,44+y))
+	# The spirits rise at slightly different speeds. Each trail lags behind its head.
+	for i in 4:
+		var clip=[Rect2i(0,60,138,77),Rect2i(67,91,112,62),Rect2i(171,7,165,108),Rect2i(440,86,95,58)][i]
+		var p=time*(.56+.09*i)+3.43*i
+		var x=594+clip.position.x+roundi(61*sin(p*.47))
+		var y=62+clip.position.y+roundi(-23*sin(p*.47)+8*sin(p*2.1))
+		for k in range(0,clip.size.x,3):
+			var wave=roundi(6*(1.0-float(k)/clip.size.x)*sin(time*4+k*.063+i))
+			target.blend_rect(assets.souls,Rect2i(k,113*i,mini(3,clip.size.x-k),clip.size.y),Vector2i(x+k-offset,y+44+wave))
+		for n in 15:
+			var d=fposmod(time*.73+n*.73,1)
+			pixel(x+clip.size.x-14-80*d,y+9+44*d+8*sin(n*13+d),1+n%2,1+n%2,"baf3ca" if d<.32 else "509aaf")
+	for i in 82:
+		var t=fposmod(time*.35+i*.617,1)
+		var a=i*8.18+time*2+t
+		var r=62+t*32
+		pixel(1432+r*cos(a),95+r*sin(a),2+i%2,2,"fff68b" if i%4==0 else "ff9516")
