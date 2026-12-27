@@ -33,9 +33,9 @@ const TIMELINES := {
 	# Level 5 (Butter kit): skid on a slick (0.64 s) and the slip (1 s), from each
 	# hero's Level5/heroes/<Hero>.png (4 x 2). Tiles -11..-18 = butter frames 0..7.
 	"skid": {"tiles": [[-11, 0.107], [-12, 0.107], [-11, 0.107], [-12, 0.107], [-11, 0.107], [-12, 0.107]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
-	# Level 8: Mags throws a perfect muffin (Level8/boss/mags_toss.png, 4 x 1;
-	# the muffin leaves her hand on frame 2). Tiles -21..-24.
-	"toss": {"tiles": [[-21, 0.1], [-22, 0.1], [-23, 0.14], [-24, 0.16]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
+	# Level 8: every hero throws a perfect muffin (Level8/boss/<hero>_toss.png,
+	# 4 x 1 at 8 fps; the hand opens on the third frame, at 0.25 s). Tiles -21..-24.
+	"toss": {"tiles": [[-21, 0.125], [-22, 0.125], [-23, 0.125], [-24, 0.125]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 	"slip": {"tiles": [[-11, 0.111], [-12, 0.111], [-13, 0.111], [-14, 0.111], [-15, 0.222], [-16, 0.111], [-17, 0.111], [-18, 0.111]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 }
 const SOUR_CELL := Vector2(192, 160)
@@ -106,9 +106,29 @@ func has_toss() -> bool:
 	return sprite_frames != null and sprite_frames.has_animation(&"toss")
 
 
+# Each hero's muffin-throw sheet, and the hand at release (from the feet, facing
+# right, in sheet pixels) where the muffin leaves it.
+const TOSS := {
+	"Enter2Credits": ["credits_toss", Vector2(50, -83)], "Mags": ["mags_toss", Vector2(42, -81)],
+	"Kyubi": ["kyubi_toss", Vector2(51, -92)], "Comet-Eclipse": ["comet_toss", Vector2(52, -88)],
+	"Bowman": ["bowman_toss", Vector2(56, -91)], "E-Va": ["eva_toss", Vector2(46, -85)],
+}
+const TOSS_RELEASE := 0.25
+
+
+# Where the muffin leaves the hand, from the feet, in world pixels.
+func toss_hand(face: float) -> Vector2:
+	var k := _key()
+	var off: Vector2 = TOSS[k][1] if TOSS.has(k) else Vector2(38, -76)
+	var s := global_scale.y if is_inside_tree() else 1.0
+	return Vector2(off.x * face, off.y) * s
+
+
 func _add_toss(frames: SpriteFrames, k: String) -> void:
-	var path := "res://Level8/boss/mags_toss.png"
-	if k != "Mags" or not ResourceLoader.exists(path) or frames.has_animation(&"toss"):
+	if not TOSS.has(k):
+		return
+	var path := "res://Level8/boss/%s.png" % TOSS[k][0]
+	if not ResourceLoader.exists(path) or frames.has_animation(&"toss"):
 		return
 	var sheet: Texture2D = load(path)
 	frames.add_animation(&"toss")

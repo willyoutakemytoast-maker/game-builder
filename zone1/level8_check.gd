@@ -85,6 +85,33 @@ func _run() -> void:
 				expect(g.EnemyArchetypesRef.normalize_id(id) == id, "%s is an enemy the game has" % id)
 	expect(kinds.size() >= 30, "a mix of returning enemies (%d kinds)" % kinds.size())
 
+	# --- The Level 8 pixel-art pack: crates, the Overbaked's new sheet, every hero's throw.
+	for z in [1, 2, 3]:
+		g.debug_goto(8, z)
+		var crates: Array = g.zone2_props.filter(func(p): return is_instance_valid(p) and str(p.kind) == "muffin_crate")
+		expect(crates.size() == 2, "Zone %d has two muffin crates (%d)" % [z, crates.size()])
+		for c in crates:
+			expect(c.position.x < 1600.0, "crates stay out of the Fox U arena (x %.0f)" % c.position.x)
+	g.debug_goto(8, 1)
+	calm(g)
+	var drops0: int = g.support_drops.size() if "support_drops" in g else -1
+	var crate = g.zone2_props.filter(func(p): return is_instance_valid(p) and str(p.kind) == "muffin_crate")[0]
+	crate.take_hit(crate.position.x - 40.0)
+	for i in 10:
+		crate.step(DT)
+	if drops0 >= 0:
+		expect(g.support_drops.size() == drops0 + 1, "a broken crate drops one support")
+	var ob_sheets: Dictionary = g.EnemyArchetypesRef.load_sheets("overbaked")
+	expect(ob_sheets["walk"].get_size() == Vector2(768, 320), "the Overbaked walks on the new 192x160 sheet")
+	expect(ResourceLoader.exists("res://enemies/overbaked/getup.png"), "the new get-up row is kept for later")
+	for id in ["enter2credits", "mags_noctis", "comet_eclipse", "bowman", "e_va", "dark_kyubi"]:
+		expect(g.select_character(id), "%s can be picked" % id)
+		g.hero_react._ensure_frames()
+		expect(g.hero_react.has_toss(), "%s has a muffin throw" % id)
+		var hand: Vector2 = g.hero_toss_hand(1.0)
+		expect(hand.x > 20.0 and hand.y < -50.0, "%s throws from the hand, up and in front (%s)" % [id, hand])
+	g.select_character("enter2credits")
+
 	# --- The Overbaked: slam close up, spit from range.
 	for plan in [[600.0, "choc_slam"], [800.0, "choc"]]:
 		g.debug_goto(8, 1)
@@ -172,6 +199,8 @@ func _run() -> void:
 				g._process(DT)
 				t2 += DT
 			expect(fox.fed == want, "the throw lands: %d fed" % fox.fed)
+			if form == 0 and k == 0:
+				expect(fox.last_release_wait >= 0.24, "the muffin leaves the hand on the release frame (%.2f s)" % fox.last_release_wait)
 		expect(fox.fed == fed_before + 3, "three muffins a form")
 		fed_before = fox.fed
 		run(g, 2.6)

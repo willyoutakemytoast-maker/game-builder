@@ -45,6 +45,8 @@ var drops: Array = []          # Sprite2D muffins on the floor
 var carrying := false
 var request := false
 var flight := 0.0
+var release := 0.0            # the throw's wind-up: the muffin is still in the hand
+var last_release_wait := 0.0  # for checks: how long the last muffin stayed in the hand
 var origin := Vector2.ZERO
 var ending := 0.0
 var ring_t := -1.0             # the landing burst
@@ -84,6 +86,7 @@ func reset() -> void:
 	elapsed = 0.0
 	ending = 0.0
 	flight = 0.0
+	release = 0.0
 	carrying = false
 	request = false
 	ring_t = -1.0
@@ -172,6 +175,16 @@ func step(dt: float) -> void:
 		return
 	elapsed += dt
 	timer -= dt
+	if release > 0.0:
+		# The hand opens on the throw's third frame; then the muffin flies.
+		release = maxf(0.0, release - dt)
+		last_release_wait += dt
+		if release <= 0.0:
+			var face := 1.0 if game.feet.x < FOX_X else -1.0
+			origin = game.feet + game.hero_toss_hand(face)
+			flight = FLIGHT
+		_redraw()
+		return
 	if flight > 0.0:
 		flight = maxf(0.0, flight - dt)
 		if flight <= 0.0:
@@ -215,9 +228,8 @@ func step(dt: float) -> void:
 	if state == "rest" and request and carrying and _hero_free():
 		request = false
 		carrying = false
-		var face := 1.0 if game.feet.x < FOX_X else -1.0
-		origin = game.feet + Vector2(face * 38.0, -76.0)
-		flight = FLIGHT
+		release = game.TOSS_RELEASE
+		last_release_wait = 0.0
 		game.hurt = maxf(game.hurt, 0.53)
 		game.play_muffin_toss()
 		_set_state("catch", 1.1)
