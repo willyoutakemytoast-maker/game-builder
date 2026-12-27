@@ -74,6 +74,15 @@ func current_rates(min_rarity: int = COMMON) -> Array:
 
 
 # keys: the support keys still in the drop pool. Returns the key picked.
+# A drop chosen by need rather than by the roll (demo.gacha_pick): it still
+# counts towards both pity counters like any other drop of its rarity.
+func record(key: String) -> void:
+	var tier := rarity_of(key)
+	since_epic = 0 if tier >= EPIC else since_epic + 1
+	since_legend = 0 if tier == LEGENDARY else since_legend + 1
+	history.append([key, tier])
+
+
 func roll(rng: RandomNumberGenerator, keys: Array, min_rarity: int = COMMON) -> String:
 	if keys.is_empty():
 		return ""
