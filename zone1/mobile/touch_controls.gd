@@ -10,6 +10,11 @@ extends CanvasLayer
 # Shown on touch screens only (or with --touch on the command line for testing).
 
 const Controls := preload("res://controls.gd")
+# Key presses made from touches carry this device id. The game's inputs hear a
+# touch the moment it lands (touched / held below) instead of waiting a frame
+# for the made-up key press, so they ignore the key press itself; menus still
+# get it as an ordinary key.
+const TOUCH_DEVICE := 32767
 
 const STICK_AREA := 0.42         # left part of the screen that starts the stick
 const STICK_RADIUS := 64.0
@@ -105,13 +110,38 @@ func _key_for(action: String) -> int:
 	return int(ks[0]) if not ks.is_empty() else KEY_NONE
 
 
+var _held := {}                  # keycode -> true while a touch holds it
+var _listeners: Array = []       # weakrefs to PlayerInput objects
+
+
+# PlayerInput calls this so it hears touches straight away.
+func listen(who: Object) -> void:
+	_listeners.append(weakref(who))
+
+
+func held(code: int) -> bool:
+	return _held.has(code)
+
+
 func _send_key(code: int, down: bool) -> void:
 	if code == KEY_NONE:
 		return
+	if down:
+		_held[code] = true
+	else:
+		_held.erase(code)
+	if down:
+		for w in _listeners.duplicate():
+			var who = w.get_ref()
+			if who == null:
+				_listeners.erase(w)
+			elif who.has_method("touched"):
+				who.touched(code)
 	var ev := InputEventKey.new()
 	ev.keycode = code
 	ev.physical_keycode = code
 	ev.pressed = down
+	ev.device = TOUCH_DEVICE
 	Input.parse_input_event(ev)
 
 

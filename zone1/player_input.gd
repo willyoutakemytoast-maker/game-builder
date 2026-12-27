@@ -96,7 +96,33 @@ func _pad_pressed(bindings: Array, event: InputEvent) -> bool:
 			return true
 	return false
 
+# Touch controls (android branch): a touch reaches us the moment it lands, so
+# the key press made from it is not counted again.
+const TOUCH_DEVICE := 32767
+var _touch: Node = null
+
+
+func _touch_controls() -> Node:
+	if _touch == null or not is_instance_valid(_touch):
+		var loop := Engine.get_main_loop()
+		_touch = loop.root.get_node_or_null("/root/TouchControls") if loop is SceneTree else null
+		if _touch != null and _touch.has_method("listen"):
+			_touch.listen(self)
+	return _touch
+
+
+func touched(code: int) -> void:
+	if code in attack_keys:
+		attack_taps += 1
+	elif code in special_keys:
+		special_tapped = true
+	elif code in support_keys:
+		support_tapped = true
+
+
 func handle_event(event: InputEvent) -> void:
+	if event is InputEventKey and event.device == TOUCH_DEVICE and _touch_controls() != null:
+		return
 	if event is InputEventJoypadMotion and _matches_pad(event.device):
 		# Track trigger release so the next pull counts again.
 		if event.axis_value <= Controls.TRIGGER_PULL:
@@ -127,8 +153,11 @@ func handle_event(event: InputEvent) -> void:
 			support_tapped = true
 
 func _any_key_pressed(keys: Array) -> bool:
+	var touch := _touch_controls()
 	for k in keys:
 		if Input.is_key_pressed(k):
+			return true
+		if touch != null and touch.has_method("held") and touch.held(k):
 			return true
 	return false
 

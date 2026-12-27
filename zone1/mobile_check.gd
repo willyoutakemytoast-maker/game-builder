@@ -78,6 +78,22 @@ func _run() -> void:
 	touch(0, Vector2(150, 420), false)
 	await frames(40)
 
+	# Touches reach the game the moment they land, and count once.
+	var pin = g.player_inputs[0]
+	pin.attack_taps = 0
+	touch(5, tc.BUTTONS["attack"]["pos"], true)
+	expect(pin.attack_taps == 1, "an ATK touch is counted at once, before the next frame (%d)" % pin.attack_taps)
+	await frames(3)
+	expect(pin.attack_taps <= 1, "and only once: the key press made from it isn't counted again (%d)" % pin.attack_taps)
+	touch(5, tc.BUTTONS["attack"]["pos"], false)
+	touch(6, Vector2(150, 420), true)
+	drag(6, Vector2(210, 420))
+	expect(pin.get_move_vector().x > 0.0, "the stick moves the hero in the same frame it is pushed")
+	touch(6, Vector2(210, 420), false)
+	expect(pin.get_move_vector() == Vector2.ZERO, "and stops the moment it is let go")
+	expect(ProjectSettings.get_setting("input_devices/buffering/agile_event_flushing", false), "phones read input more than once a frame (agile flushing)")
+	await frames(40)
+
 	# Special button.
 	var charges: int = g.bonk_charges
 	touch(2, tc.BUTTONS["special"]["pos"], true)
