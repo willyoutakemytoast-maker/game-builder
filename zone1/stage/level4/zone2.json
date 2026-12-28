@@ -108,6 +108,13 @@
    "y": 246,
    "frames": 8,
    "fps": 8
+  },
+  {
+   "file": "z2_vat_ambient.png",
+   "x": 66,
+   "y": 100,
+   "frames": 8,
+   "fps": 8
   }
  ]
 }

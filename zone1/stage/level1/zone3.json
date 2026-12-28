@@ -108,6 +108,20 @@
    "y": 129,
    "frames": 8,
    "fps": 7
+  },
+  {
+   "file": "z3_red_clouds_ambient.png",
+   "x": 447,
+   "y": 22,
+   "frames": 12,
+   "fps": 5
+  },
+  {
+   "file": "z3_club_neon_ambient.png",
+   "x": 1814,
+   "y": 50,
+   "frames": 10,
+   "fps": 8
   }
  ]
 }

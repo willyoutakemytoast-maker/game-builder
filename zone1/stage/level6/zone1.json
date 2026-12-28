@@ -94,6 +94,20 @@
    "y": 18,
    "frames": 12,
    "fps": 4
+  },
+  {
+   "file": "z1_west_cloud_ambient.png",
+   "x": 340,
+   "y": 17,
+   "frames": 12,
+   "fps": 5
+  },
+  {
+   "file": "z1_east_cloud_ambient.png",
+   "x": 1930,
+   "y": 15,
+   "frames": 12,
+   "fps": 6
   }
  ]
 }
