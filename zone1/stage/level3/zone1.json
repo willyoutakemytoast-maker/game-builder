@@ -1,90 +1,113 @@
 {
-  "foreground": [
-    {
-      "file": "fg_1F1.png",
-      "x": 320,
-      "y": 477
-    },
-    {
-      "file": "fg_1F2.png",
-      "x": 980,
-      "y": 476
-    },
-    {
-      "file": "fg_1F3.png",
-      "x": 1640,
-      "y": 477
-    },
-    {
-      "file": "fg_1F4.png",
-      "x": 2305,
-      "y": 478
-    }
-  ],
-  "doors": [
-    {
-      "id": "1A",
-      "open": "z1_1A_open.png",
-      "front": "z1_1A_front.png",
-      "rect": [
-        117,
-        166,
-        166,
-        159
-      ],
-      "exit": [
-        200,
-        365
-      ],
-      "face": "right"
-    },
-    {
-      "id": "1B",
-      "open": "z1_1B_open.png",
-      "front": "z1_1B_front.png",
-      "rect": [
-        770,
-        214,
-        65,
-        112
-      ],
-      "exit": [
-        804,
-        365
-      ],
-      "face": "right"
-    },
-    {
-      "id": "1C",
-      "open": "z1_1C_open.png",
-      "front": "z1_1C_front.png",
-      "rect": [
-        1300,
-        228,
-        64,
-        98
-      ],
-      "exit": [
-        1338,
-        365
-      ],
-      "face": "left"
-    },
-    {
-      "id": "1D",
-      "open": "z1_1D_open.png",
-      "front": "z1_1D_front.png",
-      "rect": [
-        2460,
-        240,
-        100,
-        87
-      ],
-      "exit": [
-        2445,
-        365
-      ],
-      "face": "left"
-    }
-  ]
+ "foreground": [
+  {
+   "file": "fg_1F1.png",
+   "x": 320,
+   "y": 477
+  },
+  {
+   "file": "fg_1F2.png",
+   "x": 980,
+   "y": 476
+  },
+  {
+   "file": "fg_1F3.png",
+   "x": 1640,
+   "y": 477
+  },
+  {
+   "file": "fg_1F4.png",
+   "x": 2305,
+   "y": 478
+  }
+ ],
+ "doors": [
+  {
+   "id": "1A",
+   "open": "z1_1A_open.png",
+   "front": "z1_1A_front.png",
+   "rect": [
+    117,
+    166,
+    166,
+    159
+   ],
+   "exit": [
+    200,
+    365
+   ],
+   "face": "right"
+  },
+  {
+   "id": "1B",
+   "open": "z1_1B_open.png",
+   "front": "z1_1B_front.png",
+   "rect": [
+    770,
+    214,
+    65,
+    112
+   ],
+   "exit": [
+    804,
+    365
+   ],
+   "face": "right"
+  },
+  {
+   "id": "1C",
+   "open": "z1_1C_open.png",
+   "front": "z1_1C_front.png",
+   "rect": [
+    1300,
+    228,
+    64,
+    98
+   ],
+   "exit": [
+    1338,
+    365
+   ],
+   "face": "left"
+  },
+  {
+   "id": "1D",
+   "open": "z1_1D_open.png",
+   "front": "z1_1D_front.png",
+   "rect": [
+    2460,
+    240,
+    100,
+    87
+   ],
+   "exit": [
+    2445,
+    365
+   ],
+   "face": "left"
+  }
+ ],
+ "ambient": [
+  {
+   "file": "z1_flag_ambient.png",
+   "x": 691,
+   "y": 6,
+   "frames": 8,
+   "fps": 8
+  },
+  {
+   "file": "z1_wheel_ambient.png",
+   "x": 1281,
+   "y": 8,
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "file": "z1_sea_ambient.png",
+   "x": 1930,
+   "y": 257,
+   "frames": 8,
+   "fps": 8
+  }
+ ]
 }

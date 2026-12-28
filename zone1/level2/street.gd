@@ -131,6 +131,7 @@ const LANE_Y := [399.0, 450.0, 503.0]
 # Zone 2 conveyors: [x, lane, direction]
 const BELTS := [[470.0, 1, 1], [1020.0, 0, -1], [1450.0, 2, 1], [2060.0, 1, -1]]
 const BELT_SPEED := 59.0
+const BELT_BANK := preload("res://Level4/fx/belt_bank.png")   # 3 x 256x170
 const SHOCK_TEX := preload("res://level2/zone1/shock_tile.png")
 const SHOCK_EVERY := 3.2            # seconds between discharges while a wave is on
 const PATTERNS := ["lane", "checker", "columns"]
@@ -580,11 +581,17 @@ func blind(at: Vector2) -> void:
 		milk_tex = load(MILK_PATH)
 	if milk_tex != null:
 		milk_splats.clear()
+		# Spread like Blooper ink: a loose 4 x 2 grid over the screen, one
+		# splat per slot with jitter, 5-7 of the 8 slots used.
+		var slots: Array = []
+		for gx in 4:
+			for gy in 2:
+				slots.append(Vector2(130.0 + gx * 233.0, 140.0 + gy * 200.0))
+		slots.shuffle()
 		var n := randi_range(5, 7)
 		for i in n:
-			# Spread over the screen, a little heavier around the hero.
-			var sx := clampf(lerpf(randf_range(60.0, 900.0), at.x - _view_left, 0.25), 40.0, 920.0)
-			var sy := randf_range(70.0, 430.0)
+			var sx: float = slots[i].x + randf_range(-60.0, 60.0)
+			var sy: float = slots[i].y + randf_range(-45.0, 45.0)
 			milk_splats.append({"pos": Vector2(sx, sy), "row": randi() % 6, "flip": randf() < 0.5,
 				"delay": float(i) * 0.05, "age": 0.0, "scale": 1.0})
 
@@ -697,14 +704,10 @@ func _draw_citrus_floor() -> void:
 			var bx: float = b[0]
 			var d: int = int(b[2])
 			var f := int(clock * 8.0) % 3
-			for lane in 3:
-				var by: float = LANE_Y[lane] + 7.0
-				tiles_layer.draw_set_transform(Vector2(bx, by), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
-				tiles_layer.draw_texture_rect_region(L4_ART["belt"], Rect2(Vector2(-128, -24), Vector2(256, 48)), Rect2(f * 256, 0, 256, 48))
-				tiles_layer.draw_set_transform(Vector2.ZERO)
-				for j in 8:
-					var mx := bx + float(posmod(j * 28 + int(clock * BELT_SPEED) * d + 2800, 224)) - 112.0
-					tiles_layer.draw_rect(Rect2(mx, by - 18.0, 6, 2), Color("ffdb62"))
+			# Kane's belt bank: one machine across all three lanes (screen y 375-545).
+			tiles_layer.draw_set_transform(Vector2(bx, 375.0), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
+			tiles_layer.draw_texture_rect_region(BELT_BANK, Rect2(Vector2(-128, 0), Vector2(256, 170)), Rect2(f * 256, 0, 256, 170))
+			tiles_layer.draw_set_transform(Vector2.ZERO)
 	for h in citrus:
 		var t: float = h["t"]
 		var x: float = h["x"]
