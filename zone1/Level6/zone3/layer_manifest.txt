@@ -1,0 +1,128 @@
+{
+  "zone": "Level 6 Zone 3 \u2014 The Final Rift",
+  "backdrop": {
+    "file": "backdrop.png",
+    "size": [
+      2560,
+      496
+    ],
+    "floor_y": 330,
+    "portal_center": [
+      2080,
+      95
+    ],
+    "seal_clear_size": [
+      96,
+      96
+    ]
+  },
+  "plate": {
+    "file": "motion/plate3.png",
+    "size": [
+      1912,
+      330
+    ],
+    "scroll_factor": 0.595,
+    "screen_top_y": 44,
+    "portal_center": [
+      1432,
+      95
+    ],
+    "seal_clear_size": [
+      96,
+      96
+    ]
+  },
+  "atlases": [
+    {
+      "file": "motion/whorl.png",
+      "size": [
+        928,
+        975
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "cell": [
+        232,
+        195
+      ],
+      "frames": 20,
+      "fps": 15,
+      "plate_anchor": [
+        1316,
+        0
+      ],
+      "note": "Palette flow along painted vortex rim. No second portal or change inside seal footprint."
+    },
+    {
+      "file": "motion/souls.png",
+      "size": [
+        170,
+        452
+      ],
+      "grid": [
+        1,
+        4
+      ],
+      "cell": [
+        170,
+        113
+      ],
+      "frames": 4,
+      "note": "Four distinct spirit source cuts; retain existing per-spirit clip dimensions and procedural wave slices."
+    }
+  ],
+  "rocks": [
+    {
+      "file": "motion/rock1.png",
+      "size": [
+        96,
+        90
+      ],
+      "frames": 1,
+      "base_plate_anchor": [
+        128,
+        75
+      ]
+    },
+    {
+      "file": "motion/rock2.png",
+      "size": [
+        115,
+        108
+      ],
+      "frames": 1,
+      "base_plate_anchor": [
+        500,
+        102
+      ]
+    },
+    {
+      "file": "motion/rock3.png",
+      "size": [
+        49,
+        52
+      ],
+      "frames": 1,
+      "base_plate_anchor": [
+        444,
+        173
+      ]
+    },
+    {
+      "file": "motion/rock4.png",
+      "size": [
+        169,
+        100
+      ],
+      "frames": 1,
+      "base_plate_anchor": [
+        1731,
+        43
+      ]
+    }
+  ],
+  "seal": "Existing game adds club seal separately; no seal baked. Keep prior motion-on/off coordinates and particles."
+}
