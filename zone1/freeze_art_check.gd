@@ -61,6 +61,17 @@ func _run() -> void:
 				if cg.get_pixel(x, y).a > 0.5:
 					clow = maxi(clow, y)
 		expect(clow == 124, "%s ends its get-up on y 124 (%d)" % [n, clow])
+	# Levels 4 and 5 (192x160 cells, walk foot line y 143): the get-up ends on walk frame 1.
+	for n in ["lemon_head", "punk", "zester", "pucker", "rolling", "squeeze", "drop", "stick", "toast", "spreader", "whip", "belle", "bruiser", "croissant"]:
+		var mg: Image = load("res://enemies/%s/getup.png" % n).get_image()
+		var ml: Image = load("res://enemies/%s/lean.png" % n).get_image()
+		var mw: Image = load("res://enemies/%s/walk.png" % n).get_image()
+		expect(mg.get_width() == 768 and mg.get_height() == 160, "%s get-up strip is 4 cells of 192x160" % n)
+		expect(ml.get_width() == 384 and ml.get_height() == 160, "%s stomach-hit strip is 2 cells of 192x160" % n)
+		expect(ml.get_region(Rect2i(0, 0, 192, 160)).get_data() != ml.get_region(Rect2i(192, 0, 192, 160)).get_data(), "%s has two different stomach-hit frames" % n)
+		expect(mg.get_region(Rect2i(576, 0, 192, 160)).get_data() == mw.get_region(Rect2i(0, 0, 192, 160)).get_data(), "%s ends its get-up on walk frame 1" % n)
+	var obl: Image = load("res://enemies/overbaked/lean.png").get_image()
+	expect(obl.get_region(Rect2i(0, 0, 192, 160)).get_data() != obl.get_region(Rect2i(192, 0, 192, 160)).get_data(), "the Overbaked has two different stomach-hit frames")
 	var atk: Image = load("res://enemies/overbaked/attack.png").get_image()
 	expect(atk.get_width() == 768 and atk.get_height() == 160, "Overbaked attack row is 768x160")
 	var g = load("res://demo.tscn").instantiate()
