@@ -25,6 +25,15 @@ const GOLD := Color("ffcb78")
 const PAPER := Color("fff3dd")
 const DIM := Color("b8afcd")
 const NEON := Color("ff3b4e")
+# VIP Guest List select screen (Kane's idea 004, Mark approved 2026-12-28).
+const VIP_ROPE := preload("res://menu/vip/vip_velvet_rope.png")          # 560x108, pivot (280,107), in front of the hero
+const VIP_CLIPBOARD := preload("res://menu/vip/vip_guest_list_clipboard.png")   # 300x380, writing rect (36,77,228,192)
+const VIP_SPOT := preload("res://menu/vip/vip_spotlight_cone.png")       # 392x388, pivot (196,387), behind the hero
+const VIP_STAMP := preload("res://menu/vip/vip_admitted_stamp.png")      # 5 x 232x82 at 12 fps, on confirm
+const VIP_HERO_FEET := Vector2(270, 410)
+const VIP_BOARD_AT := Vector2(610, 44)
+const INK_DARK := Color("1d1424")
+var rope_layer := Node2D.new()
 const MINT := Color("48efb8")
 
 var screen := "title"             # title, select, controls
@@ -64,6 +73,10 @@ func _ready() -> void:
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.visible = false
 	add_child(preview)
+	rope_layer.name = "VipRope"
+	rope_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(rope_layer)   # after the preview: the velvet rope sits in front of the hero
+	rope_layer.draw.connect(_draw_vip_rope)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	sign_glow.material = add
@@ -114,6 +127,7 @@ func _process(dt: float) -> void:
 	sign_glow.visible = screen != "select"
 	sign_glow.queue_redraw()
 	queue_redraw()
+	rope_layer.queue_redraw()
 
 
 # ------------------------------------------------------------------- input
@@ -507,29 +521,23 @@ func _draw_select() -> void:
 	draw_rect(Rect2(0, 0, W, 22), Color("07040f"))
 	draw_rect(Rect2(0, 518, W, 22), Color("07040f"))
 	var info: Dictionary = Characters.get_by_index(hero_i)
-	_text(Vector2(0, 62), "SELECT YOUR FIGHTER", 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
-	# Spotlight under the preview (drawn before the preview sprite, which is a child).
-	var spot := Vector2(270, 412)
-	for i in 5:
-		var r := 110.0 - i * 18.0
-		draw_set_transform(spot, 0.0, Vector2(1.0, 0.28))
-		draw_circle(Vector2.ZERO, r, Color(1.0, 0.8, 0.45, 0.05 + i * 0.03))
-		draw_set_transform(Vector2.ZERO)
-	draw_colored_polygon(PackedVector2Array([Vector2(230, 22), Vector2(310, 22), Vector2(380, 412), Vector2(160, 412)]), Color(1.0, 0.85, 0.55, 0.06))
-	# Info panel.
-	var px := 500.0
-	draw_rect(Rect2(px, 110, 410, 230), Color(0.05, 0.03, 0.1, 0.88))
-	draw_rect(Rect2(px, 110, 410, 3), NEON)
-	_text(Vector2(px + 22, 156), str(info["hud_name"]), 34, GOLD)
-	_text(Vector2(px + 22, 196), "WEAPON", 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-	_text(Vector2(px + 110, 196), str(info["weapon"]), 16, PAPER)
-	_text(Vector2(px + 22, 228), "STYLE", 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-	_text(Vector2(px + 110, 228), str(info["style"]), 15, PAPER, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
-	_text(Vector2(px + 22, 262), "RANGE", 12, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
+	_text(Vector2(40, 62), "TONIGHT'S GUEST LIST", 26, GOLD)
+	# Kane's gold spotlight behind the hero (the preview sprite is a child, drawn after).
+	draw_texture(VIP_SPOT, VIP_HERO_FEET - Vector2(196, 387), Color(1, 1, 1, 0.6))
+	# The guest-list clipboard with the hero's details written on it.
+	draw_texture(VIP_CLIPBOARD, VIP_BOARD_AT)
+	var wx := VIP_BOARD_AT.x + 36.0
+	var wy := VIP_BOARD_AT.y + 77.0
+	_text(Vector2(wx, wy + 26), str(info["hud_name"]), 22, INK_DARK, HORIZONTAL_ALIGNMENT_LEFT, 228.0)
+	_text(Vector2(wx, wy + 56), "WEAPON", 11, Color(INK_DARK, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
+	_text(Vector2(wx + 72, wy + 56), str(info["weapon"]), 14, INK_DARK)
+	_text(Vector2(wx, wy + 84), "STYLE", 11, Color(INK_DARK, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
+	_text(Vector2(wx, wy + 102), str(info["style"]), 12, INK_DARK, HORIZONTAL_ALIGNMENT_LEFT, 228.0, body_font)
+	_text(Vector2(wx, wy + 138), "RANGE", 11, Color(INK_DARK, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
 	var pips := _range_pips(float(info.get("reach", 100.0)))
 	for i in 5:
-		draw_rect(Rect2(px + 110 + i * 26, 250, 20, 12), MINT if i < pips else Color("312944"))
-	_text(Vector2(px + 22, 312), "%d / %d" % [hero_i + 1, Characters.count()], 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
+		draw_rect(Rect2(wx + 72 + i * 26, wy + 128, 20, 11), Color("2f8f6a") if i < pips else Color(INK_DARK, 0.18))
+	_text(Vector2(wx, wy + 176), "GUEST %d OF %d" % [hero_i + 1, Characters.count()], 11, Color(INK_DARK, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
 	# Roster cards along the bottom.
 	var n := Characters.count()
 	var card_w := 120.0
@@ -555,6 +563,12 @@ func _draw_select() -> void:
 		_text(Vector2(W - x0 + 14, 482), ">", 24, GOLD)
 	_text(Vector2(0, 534), "Left / Right   Choose        Enter   Fight        Esc   Back", 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
 	if ready_t >= 0.0:
-		var k := clampf(ready_t / 0.15, 0.0, 1.0)
-		draw_rect(Rect2(0, 236, W, 64), Color(0.02, 0.0, 0.05, 0.75 * k))
-		_neon(Vector2(0, 284), "READY!", 48, Color(MINT, k))
+		# ADMITTED stamp lands on the clipboard on the confirm press (no extra step).
+		var sf := mini(4, int(ready_t * 12.0))
+		draw_texture_rect_region(VIP_STAMP, Rect2(VIP_BOARD_AT + Vector2(34, 269), Vector2(232, 82)), Rect2(sf * 232, 0, 232, 82))
+
+
+func _draw_vip_rope() -> void:
+	if screen != "select":
+		return
+	rope_layer.draw_texture(VIP_ROPE, VIP_HERO_FEET + Vector2(-280, 8 - 107))
