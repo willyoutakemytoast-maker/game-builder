@@ -13,6 +13,11 @@ const ART_H := [244, 241, 250]
 
 static var motion_on := true
 
+# Server Vault (zone 0) is the redrawn native 2560 backdrop with its rack lights
+# painted on; each blinks off (a dark bezel drawn over it) part of the time.
+const VAULT := preload("res://Level7/zone1/vault_lights.gd")
+const BEZEL := "081621"
+
 var zone := 0
 var view_left := 0.0
 var clock := 0.0
@@ -54,14 +59,13 @@ func _draw() -> void:
 	var frame := int(clock * 10.0)
 	match zone:
 		0:
-			for r in 6:
-				if r == 2:
+			var lights: Array = VAULT.LIGHTS
+			for i in lights.size():
+				var l: Array = lights[i]
+				if l[0] + l[2] < view_left - 4.0 or l[0] > view_left + 964.0:
 					continue
-				for j in 11:
-					var row := 97 + j * 10
-					var col := 68 + 90 * r + (j * 29 + r * 3) % 42
-					if (int(frame / 3) + j * 17 + r * 7) % 7 < 2:
-						_lamp(col, row, 4, 2, "68fff6" if j % 3 else "ffc14b")
+				if (int(frame / 3) + i * 17 + (i % 6) * 7) % 7 < 2:
+					draw_rect(Rect2(l[0], TOP + l[1], l[2], l[3]), _c(BEZEL))
 		1:
 			for k in [[526, 42, 29, 21], [531, 98, 44, 34], [1176, 105, 47, 31]]:
 				if k[0] * 1.53 < view_left - 110.0 or k[0] * 1.53 > view_left + 980.0:
