@@ -43,6 +43,11 @@ func _run() -> void:
 				if gu.get_pixel(x, y).a > 0.5:
 					glow = maxi(glow, y)
 		expect(glow == 143, "%s ends its get-up on the walk foot line y 143 (%d)" % [n, glow])
+	for n in L6 + L7:
+		var ln: Image = load("res://enemies/%s/lean.png" % n).get_image()
+		var lcw := 224 if L6.has(n) else 192
+		expect(ln.get_width() == lcw * 2 and ln.get_height() == 160, "%s stomach-hit strip is 2 cells of %dx160" % [n, lcw])
+		expect(ln.get_region(Rect2i(0, 0, lcw, 160)).get_data() != ln.get_region(Rect2i(lcw, 0, lcw, 160)).get_data(), "%s has two different stomach-hit frames" % n)
 	var atk: Image = load("res://enemies/overbaked/attack.png").get_image()
 	expect(atk.get_width() == 768 and atk.get_height() == 160, "Overbaked attack row is 768x160")
 	var g = load("res://demo.tscn").instantiate()
