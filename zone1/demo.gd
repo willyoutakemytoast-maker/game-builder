@@ -2706,7 +2706,8 @@ func _hook_fx(e: Node) -> void:
 
 
 func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
-	var arch := archetype if not archetype.is_empty() else "standard"
+	var art := archetype if not archetype.is_empty() else "standard"
+	var arch := EnemyArchetypesRef.role_of(art)   # Level 2 House Staff play as their role
 	var is_rival := EnemyArchetypesRef.is_rival(arch)
 	var e: Thug = RivalScript.new() if is_rival else Thug.new()
 	if is_rival:
@@ -2718,8 +2719,8 @@ func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, a
 		e.host = self
 		if arch == "acrobat":
 			e.set_meta("head_shift", -8)      # afterburn: her head flame sits off-centre
-	if arch != "standard":
-		e.configure_archetype(arch, WALK_PACE)
+	if arch != "standard" or art != arch:
+		e.configure_archetype(art, WALK_PACE)
 	else:
 		e.walk_speed *= WALK_PACE
 	e.position = at
@@ -6184,6 +6185,9 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 		e.get_meta("afterburn").extinguish()
 	var b: Node2D = BurnScript.new()
 	b.kind = _burn_kind(e)
+	var own_getup := "res://enemies/%s/burn_getup.png" % str(e.get("art_id")) if "art_id" in e and not str(e.get("art_id")).is_empty() else ""
+	if not own_getup.is_empty() and ResourceLoader.exists(own_getup):
+		b.getup_tex = load(own_getup)
 	b.green = green
 	b.z_index = 3                       # above the fire streams
 	b.scale = Vector2(1.0 if push_dir >= 0 else -1.0, 1.0)   # the art falls away to the right

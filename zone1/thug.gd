@@ -10,6 +10,8 @@ const ThugShockScript := preload("res://reactions/shock/shock.gd")
 const DOWN_FRAME := 0.12
 const DOWN_HOLD := 0.28
 var archetype_id := "standard"
+# Level 2 House Staff: the art folder (empty = the role's own art).
+var art_id := ""
 var walk_sheet: Texture2D = WALK
 var punch_sheet: Texture2D = PUNCH
 var kick_sheet: Texture2D = null
@@ -117,9 +119,10 @@ func set_reaction_profile(next_profile: EnemyReactionProfile) -> void:
 		reaction.bind(self, next_profile)
 
 func configure_archetype(next_id: String, pace_mult: float = 1.0) -> void:
-	archetype_id = EnemyArchetypesScript.normalize_id(next_id)
+	art_id = next_id.strip_edges().to_lower() if EnemyArchetypesScript.is_art_alias(next_id) else ""
+	archetype_id = EnemyArchetypesScript.normalize_id(EnemyArchetypesScript.role_of(next_id))
 	var spec: Dictionary = EnemyArchetypesScript.get_spec(archetype_id)
-	var sheets: Dictionary = EnemyArchetypesScript.load_sheets(archetype_id)
+	var sheets: Dictionary = EnemyArchetypesScript.load_sheets(archetype_id, art_id)
 	walk_sheet = sheets["walk"]
 	punch_sheet = sheets["punch"]
 	kick_sheet = sheets.get("kick", null)
@@ -131,10 +134,10 @@ func configure_archetype(next_id: String, pace_mult: float = 1.0) -> void:
 	lay_hurt = lay["hurt"]
 	punch_frames = int(lay["punch_frames"])
 	impact_frame = int(lay["impact"])
-	var shock_path := "res://enemies/%s/shock.png" % archetype_id
+	var shock_path := EnemyArchetypesScript.art_path(art_id, archetype_id, "shock")
 	shock_sheet = load(shock_path) if ResourceLoader.exists(shock_path) else null
-	var freeze_path := "res://enemies/%s/freeze.png" % archetype_id
-	var getup_path := "res://enemies/%s/getup.png" % archetype_id
+	var freeze_path := EnemyArchetypesScript.art_path(art_id, archetype_id, "freeze")
+	var getup_path := EnemyArchetypesScript.art_path(art_id, archetype_id, "getup")
 	freeze_sheet = load(freeze_path) if ResourceLoader.exists(freeze_path) else null
 	getup_sheet = load(getup_path) if ResourceLoader.exists(getup_path) else null
 	freeze_art_drawn = freeze_sheet != null
