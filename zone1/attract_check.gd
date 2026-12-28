@@ -13,10 +13,14 @@ func _initialize():
 func _process(_d):
 	n += 1
 	if n == 2:
-		check(intro.shots.size() == 6, "intro has 6 shots (%d)" % intro.shots.size())
+		check(intro.layered, "intro plays Kane's production draw lists")
+		check(intro.shots.size() == 12, "6 story shots + 6 cast cards (%d)" % intro.shots.size())
+		var cast: Array = intro.shots.filter(func(x): return x.has("hero"))
+		check(cast.size() == 6 and cast.all(func(x): return is_equal_approx(float(x["seconds"]), 1.5)), "cast reel: 6 heroes, 1.5 s each")
+		check(intro.frame_list(intro.shots[0], 0.0).size() > 0 and intro.frame_list(intro.shots[0], 99.0) == intro.shots[0]["frames"][-1], "shots animate frame by frame and hold the last frame")
 		var total := 0.0
 		for s in intro.shots: total += float(s["seconds"])
-		check(total > 15.0 and total < 20.0, "intro runs about 17 s (%.1f)" % total)
+		check(total > 24.0 and total < 28.0, "intro + cast reel runs about 26 s (%.1f)" % total)
 		check(GS.intro_seen, "intro marks itself seen")
 		intro.set_process(false); intro.set_process_unhandled_input(false); intro.queue_free()
 		GS.chosen_hero = "mags_noctis"; GS.hero_before_demo = "mags_noctis"; GS.attract = true

@@ -2434,6 +2434,7 @@ func reset_wave() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	corpses.clear()
+	clear_smashes()
 	clear_daggers()
 	clear_support_drops()
 	_spawn_zone2_props()
@@ -3014,7 +3015,165 @@ func rival_blocks(e: Node) -> bool:
 		# Third blocked hit in a row: the guard shatters.
 		camera_shake_time = maxf(camera_shake_time, 0.12)
 		camera_shake_amp = maxf(camera_shake_amp, 4.0)
+		if smash_ready():
+			make_dizzy(e)
 	return true
+
+
+# --- Dizzy + background smash (Mark, 2026-12-28) ----------------------------
+# A guard break leaves the enemy dizzy (stars over his head, no attacking).
+# The hero's next combo hit smashes him into the background: he flies back,
+# shrinks and crashes against the back wall. Regular enemies are knocked out
+# for good; heavies (tough / mini-boss) take SMASH_HEAVY_DMG and drop back in;
+# bosses can't be smashed. Specials, supports and fire don't smash. Off until
+# Kane's dizzy stars and crash art are in the project.
+const DIZZY_TIME := 2.4
+const SMASH_TIME := 0.55
+const SMASH_HEAVY_DMG := 4
+const SMASH_RISE := 70.0          # how far above the street's back edge he hits the wall
+const DIZZY_STARS_PATH := "res://fx/dizzy_stars.png"   # 6 x 64x32
+const SMASH_CRASH_PATH := "res://fx/smash_crash.png"   # 6 x 128x128
+static var smash_force := false
+static var smash_off := false     # checks that test the plain guard break
+var smash_clock := 0.0
+var smashes: Array = []   # {e, t, from, to, facing, heavy, scale}
+var crashes: Array = []   # {pos, t, scale}
+var _smash_layer: Node2D = null
+var _dizzy_tex: Texture2D = null
+var _crash_tex: Texture2D = null
+
+
+func smash_ready() -> bool:
+	if smash_off:
+		return false
+	return smash_force or (ResourceLoader.exists(DIZZY_STARS_PATH) and ResourceLoader.exists(SMASH_CRASH_PATH))
+
+
+func make_dizzy(e: Node) -> void:
+	if not is_instance_valid(e) or e.has_method("is_boss_body"):
+		return
+	if e.has_method("stagger"):
+		e.stagger(DIZZY_TIME, true)
+	e.set_meta("dizzy_until", smash_clock + DIZZY_TIME)
+
+
+func is_dizzy(e: Node) -> bool:
+	if not smash_ready() or not is_instance_valid(e) or e.has_method("is_boss_body"):
+		return false
+	if float(e.get_meta("dizzy_until", -1.0)) <= smash_clock:
+		return false
+	# Knocked about by something else since: the daze is over.
+	return "stunned" in e and float(e.stunned) > 0.0
+
+
+func _smash_heavy(e: Node) -> bool:
+	return bool(e.get_meta("tough", false)) or str(e.get_meta("rank", "normal")) == "miniboss"
+
+
+func start_smash(e: Sprite2D, facing: int) -> bool:
+	var heavy := _smash_heavy(e)
+	e.remove_meta("dizzy_until")
+	var from := e.position
+	var killed := hit_enemy(e, SMASH_HEAVY_DMG if heavy else maxi(1, int(e.get_meta("life", 1))), false)
+	if killed:
+		if not corpses.has(e):
+			return true          # a rift took him: nothing left to fly
+		corpses.erase(e)
+		heavy = false
+	e.set_meta("smashing", true)
+	if e.has_method("clear_hazards"):
+		e.clear_hazards()
+	var to := Vector2(clampf(from.x + facing * 60.0, _smash_view_left() + 40.0, _smash_view_left() + 920.0), STREET_TOP_Y - SMASH_RISE)
+	smashes.append({"e": e, "t": 0.0, "from": from, "to": to, "facing": facing, "heavy": heavy, "scale": e.scale})
+	e.z_index = -1
+	camera_shake_time = maxf(camera_shake_time, 0.1)
+	camera_shake_amp = maxf(camera_shake_amp, 3.0)
+	play_sfx("hit_finisher")
+	return true
+
+
+func _smash_view_left() -> float:
+	var cam := get_viewport().get_camera_2d() if is_inside_tree() else null
+	return (cam.get_screen_center_position().x - 480.0) if cam != null else 0.0
+
+
+func step_smashes(dt: float) -> void:
+	smash_clock += dt
+	_ensure_smash_layer()
+	for c in crashes.duplicate():
+		c["t"] = float(c["t"]) + dt
+		if float(c["t"]) >= 0.5:
+			crashes.erase(c)
+	for s in smashes.duplicate():
+		var e: Sprite2D = s["e"]
+		if not is_instance_valid(e):
+			smashes.erase(s)
+			continue
+		s["t"] = float(s["t"]) + dt
+		var u := clampf(float(s["t"]) / SMASH_TIME, 0.0, 1.0)
+		var k := 1.0 - pow(1.0 - u, 2.0)
+		var from: Vector2 = s["from"]
+		var to: Vector2 = s["to"]
+		e.position = from.lerp(to, k) + Vector2(0, -sin(u * PI) * 60.0)
+		e.scale = (s["scale"] as Vector2) * lerpf(1.0, 0.45, k)
+		e.rotation = float(s["facing"]) * k * TAU
+		if u < 1.0:
+			continue
+		smashes.erase(s)
+		crashes.append({"pos": to - Vector2(0, 40.0 * absf(e.scale.y)), "t": 0.0, "scale": 0.8})
+		play_sfx("thud")
+		camera_shake_time = maxf(camera_shake_time, 0.14)
+		camera_shake_amp = maxf(camera_shake_amp, 5.0)
+		if bool(s["heavy"]) and enemies.has(e):
+			# He drops back into the fight from the back lane.
+			e.remove_meta("smashing")
+			e.rotation = 0.0
+			e.z_index = 0
+			e.position = Vector2(to.x, STREET_TOP_Y + 4.0)
+			apply_depth_scale(e, e.position.y)
+			if e.has_method("apply_knockdown"):
+				e.apply_knockdown(-int(s["facing"]), 0.78, 0.16, false, null)
+		else:
+			e.queue_free()
+	if is_instance_valid(_smash_layer):
+		_smash_layer.queue_redraw()
+
+
+func clear_smashes() -> void:
+	for s in smashes:
+		if is_instance_valid(s["e"]) and not enemies.has(s["e"]):
+			s["e"].queue_free()
+	smashes.clear()
+	crashes.clear()
+
+
+func _ensure_smash_layer() -> void:
+	if is_instance_valid(_smash_layer) or not smash_ready():
+		return
+	_smash_layer = Node2D.new()
+	_smash_layer.name = "SmashLayer"
+	_smash_layer.z_index = 40
+	add_child(_smash_layer)
+	_smash_layer.draw.connect(_draw_smash_layer)
+	if ResourceLoader.exists(DIZZY_STARS_PATH):
+		_dizzy_tex = load(DIZZY_STARS_PATH)
+	if ResourceLoader.exists(SMASH_CRASH_PATH):
+		_crash_tex = load(SMASH_CRASH_PATH)
+
+
+func _draw_smash_layer() -> void:
+	if _dizzy_tex != null:
+		var f := int(smash_clock * 10.0) % 6
+		for e in enemies:
+			if is_instance_valid(e) and e.visible and is_dizzy(e):
+				var sc: float = absf(e.scale.y)
+				var head: Vector2 = e.position - Vector2(32.0 * sc, 132.0 * sc)
+				_smash_layer.draw_texture_rect_region(_dizzy_tex, Rect2(head, Vector2(64, 32) * sc), Rect2(f * 64, 0, 64, 32))
+	if _crash_tex != null:
+		for c in crashes:
+			var f2 := mini(5, int(float(c["t"]) * 12.0))
+			var sz: float = 128.0 * float(c["scale"])
+			_smash_layer.draw_texture_rect_region(_crash_tex, Rect2((c["pos"] as Vector2) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Rect2(f2 * 128, 0, 128, 128))
 
 
 func start_wave() -> void:
@@ -3285,6 +3444,8 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 		return false
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
+	if _hero_strike > 0 and _special_strike <= 0 and is_dizzy(e):
+		return start_smash(e, facing)
 	if rival_blocks(e):
 		return false
 	# A burning enemy plays the burn through (flung back, landing, face-up
@@ -5280,6 +5441,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	rival_gate = maxf(0.0, rival_gate - dt)
 	step_daggers(dt)
 	step_burns(dt)
+	step_smashes(dt)
 	_step_boss_fleeing(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
@@ -5303,6 +5465,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		apply_depth_scale(e, e.position.y)
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		if e.get_meta("smashing", false):
 			continue
 		if e.has_method("is_boss_body"):
 			e.boss_step(dt, feet, active_bounds)

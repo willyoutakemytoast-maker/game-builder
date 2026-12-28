@@ -50,6 +50,7 @@ func _run_for(e: Sprite2D, player: Vector2, seconds: float) -> int:
 
 
 func _run() -> void:
+	preload("res://demo.gd").smash_off = true   # plain guard break here; smash_check covers the dizzy smash
 	demo = load("res://demo.tscn").instantiate()
 	root.add_child(demo)
 	await process_frame
