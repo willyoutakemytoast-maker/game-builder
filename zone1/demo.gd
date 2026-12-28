@@ -3053,6 +3053,17 @@ const SMASH_POSES := {
 	"bowman": "res://fx/smash/bowman_smash.png",
 	"enter2credits": "res://fx/smash/panda_smash.png",
 }
+# Kane's floor attack per hero (Mark: a move of its own for a downed enemy):
+# same 5-frame layout, contact on frame 3. Plays when a hero's hit lands on an
+# enemy lying on the floor (the combo's stomp hit), whatever else is going on.
+const FLOOR_POSES := {
+	"mags_noctis": "res://fx/smash/mags_floor_attack.png",
+	"comet_eclipse": "res://fx/smash/comet_floor_attack.png",
+	"e_va": "res://fx/smash/eva_floor_attack.png",
+	"dark_kyubi": "res://fx/smash/kyubi_floor_attack.png",
+	"bowman": "res://fx/smash/bowman_floor_attack.png",
+	"enter2credits": "res://fx/smash/panda_floor_attack.png",
+}
 const SMASH_POSE_FPS := 12.0
 const SMASH_POSE_FROM := 2            # the pose starts at contact (frame 3)
 var smash_pose: Sprite2D = null
@@ -3076,8 +3087,8 @@ func _hero_visual() -> Array:
 	return [hero, sc, Vector2(0, hero.position.y) * sc, Vector2.ZERO]
 
 
-func play_smash_pose(facing: int) -> void:
-	var path: String = SMASH_POSES.get(character_id, "")
+func play_smash_pose(facing: int, poses: Dictionary = SMASH_POSES) -> void:
+	var path: String = poses.get(character_id, "")
 	if path == "" or not ResourceLoader.exists(path):
 		return
 	if not is_instance_valid(smash_pose):
@@ -3598,6 +3609,8 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 				e.apply_stomp(facing, ko, attack_id)
 			elif rx != null:
 				rx.start_stomp(facing, ko, attack_id)
+			if _hero_strike > 0 and _special_strike <= 0:
+				play_smash_pose(facing, FLOOR_POSES)
 	return true
 
 # --- Hero reach: one rule for every playable character -------------------------
