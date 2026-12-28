@@ -10,6 +10,9 @@ extends Node
 
 const BEAST_TEX := preload("res://Comet/Comet-Beast.png")
 
+const LIGHT_COLUMN := preload("res://Comet/fx/light_column.png")
+const TF_SPARKS := preload("res://Comet/fx/transformation_sparks.png")
+const CRIMSON_AURA := preload("res://Comet/fx/crimson_aura.png")
 const DURATION := 8.50
 const TRANSFORM_IN := 0.36
 const TRANSFORM_OUT := 0.24
@@ -98,43 +101,25 @@ class _BeastAuraDraw extends Node2D:
 		var rem: float = ctrl.remaining_time()
 		var flash_end := 1.0 if rem > 1.5 else (0.45 + 0.55 * absf(sin(t * 16.0)))
 
-		# 1. Transform-in / transform-out crimson-magenta shockwave burst
+		# Kane's Comet art (Comet/fx): light column (8 x 112x320 at 12 fps,
+		# floor anchor 56,303) and transformation sparks (8 x 224x224 at 16 fps,
+		# once, centre 112,112) on the transform in and out; the crimson aura
+		# (8 x 320x320 at 12 fps, feet anchor 160,290) behind her while
+		# transformed. Same phases and timing as before.
 		if t < ctrl.TRANSFORM_IN:
 			var u := clampf(t / ctrl.TRANSFORM_IN, 0.0, 1.0)
-			var rad := Vector2(1.0, 0.28) * (24.0 + u * 130.0)
-			var pts := PackedVector2Array()
-			for i in 37:
-				pts.append(Vector2.from_angle(TAU * float(i) / 36.0) * rad)
-			draw_polyline(pts, Color(1.0, 0.16, 0.48, (1.0 - u) * 0.95), 4.0, false)
-			var col_w := (1.0 - u) * 58.0
-			if col_w > 2.0:
-				draw_rect(Rect2(-col_w * 0.5, -165.0, col_w, 168.0), Color(0.95, 0.12, 0.42, (1.0 - u) * 0.45))
-				draw_rect(Rect2(-col_w * 0.22, -165.0, col_w * 0.44, 168.0), Color(1.0, 0.72, 0.90, (1.0 - u) * 0.65))
+			var cf := int(t * 12.0) % 8
+			draw_texture_rect_region(ctrl.LIGHT_COLUMN, Rect2(Vector2(-56, -303), Vector2(112, 320)), Rect2(cf * 112, 0, 112, 320), Color(1, 1, 1, 1.0 - u))
+			var sf := int(t * 16.0)
+			if sf < 8:
+				draw_texture_rect_region(ctrl.TF_SPARKS, Rect2(Vector2(-112, -60 - 112), Vector2(224, 224)), Rect2(sf * 224, 0, 224, 224))
 		elif t > ctrl.DURATION - ctrl.TRANSFORM_OUT:
-			var u := clampf((t - (ctrl.DURATION - ctrl.TRANSFORM_OUT)) / ctrl.TRANSFORM_OUT, 0.0, 1.0)
-			var rad := Vector2(1.0, 0.28) * (75.0 * (1.0 - u) + 12.0)
-			var pts := PackedVector2Array()
-			for i in 33:
-				pts.append(Vector2.from_angle(TAU * float(i) / 32.0) * rad)
-			draw_polyline(pts, Color(1.0, 0.20, 0.55, (1.0 - u) * 0.9), 3.0, false)
-
-		# 2. Feral crimson-magenta ground aura & rising blood-sparks around feet
-		var aura_pts := PackedVector2Array()
-		var pulse := 1.0 + 0.06 * sin(t * 9.0)
-		for i in 32:
-			aura_pts.append(Vector2.from_angle(TAU * float(i) / 32.0) * Vector2(52.0, 11.0) * pulse)
-		draw_colored_polygon(aura_pts, Color(0.65, 0.05, 0.24, 0.28 * flash_end))
-		var aura_ring := aura_pts.duplicate()
-		aura_ring.append(aura_pts[0])
-		draw_polyline(aura_ring, Color(1.0, 0.22, 0.52, 0.72 * flash_end), 2.0, false)
-
-		for j in 12:
-			var fj := float(j)
-			var life := fmod(t * 1.6 + fj * 0.37, 1.0)
-			var x := sin(fj * 4.7 + t * 2.5) * 44.0
-			var y := -life * 120.0
-			var col := Color(1.0, 0.20, 0.46, (1.0 - life) * 0.85 * flash_end) if j % 2 == 0 else Color(1.0, 0.60, 0.88, (1.0 - life) * 0.8 * flash_end)
-			draw_rect(Rect2(roundf(x - 1.5), roundf(y - 2.0), 3.0, 4.0), col)
+			var to: float = t - (ctrl.DURATION - ctrl.TRANSFORM_OUT)
+			var sf2 := int(to * 16.0)
+			if sf2 < 8:
+				draw_texture_rect_region(ctrl.TF_SPARKS, Rect2(Vector2(-112, -60 - 112), Vector2(224, 224)), Rect2(sf2 * 224, 0, 224, 224))
+		var af := int(t * 12.0) % 8
+		draw_texture_rect_region(ctrl.CRIMSON_AURA, Rect2(Vector2(-160, -290), Vector2(320, 320)), Rect2(af * 320, 0, 320, 320), Color(1, 1, 1, flash_end))
 
 		# 3. Quadruped paw-strike dust puffs
 		for d in ctrl._dust_puffs:
