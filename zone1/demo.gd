@@ -91,9 +91,11 @@ var player_launch_dir := 1.0
 
 const Zone2StreetScript := preload("res://zone2/street.gd")
 const Zone2PropScript := preload("res://zone2/prop.gd")
+const StageDressingScript := preload("res://fx/stage_dressing.gd")
 var current_zone := 1
 var zone2_street: Node2D = null
 var zone2_props: Array = []
+var dressing: Node2D = null          # foreground cutouts and doors (fx/stage_dressing.gd)
 var zone1_waves: Array = []
 var _prop_hit_cd := 0.0
 
@@ -619,6 +621,9 @@ func _ready() -> void:
 	zone3_street.z_index = -10
 	zone3_street.visible = false
 	add_child(zone3_street)
+	dressing = StageDressingScript.new()
+	dressing.z_index = -5                 # over the zone backdrop, under the fighters
+	add_child(dressing)
 	level2_street = Level2StreetScript.new()
 	level2_street.z_index = -10
 	level2_street.visible = false
@@ -1624,6 +1629,9 @@ func _collect_p1_taps() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(fx):
 		fx.step(delta)
+	if is_instance_valid(dressing):
+		var hsc := depth_scale(feet.y)
+		dressing.step(delta, Rect2(feet - Vector2(32.0, 118.0) * hsc, Vector2(64.0, 118.0) * hsc))
 	var menu_paused: bool = $HUD/Display.tuning or $HUD/Display.selecting_character
 	if is_instance_valid(lilreaper) and lilreaper.requiem != null and is_instance_valid(lilreaper.requiem.audio):
 		lilreaper.requiem.audio.stream_paused = menu_paused
@@ -1872,6 +1880,8 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if is_instance_valid(dressing):
+		dressing.build(current_level, current_zone, $Actors)
 	if L267_PROPS.has(current_level):
 		for k in 4:
 			var kind7: String = L267_PROPS[current_level][current_zone - 1][k]
@@ -2933,6 +2943,7 @@ func start_wave() -> void:
 	elif str(wave.get("boss", "")) == "breaker":
 		spawn_breaker()
 	var slots := {"left": 0, "right": 0, "bottom": 0}
+	var door_used := false
 	for spec in wave.thugs:
 		var entry: String = spec[2]
 		var lane: int = spec[3]
@@ -2942,9 +2953,30 @@ func start_wave() -> void:
 		slots[entry] = slot + 1
 		if entry == "bottom":
 			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry, arch, rank)
+		elif not door_used and _door_entry(spec, entry, arch, rank):
+			door_used = true
 		else:
 			var x := offscreen_x(entry == "left", slot)
 			spawn_thug(Vector2(x, lane_y(x, lane)), lane, spec[0], spec[1], entry, arch, rank)
+
+# Arcade-style entrance: one enemy per wave steps out of a doorway that is on
+# screen (fx/stage_dressing.gd), instead of walking in from the edge. Same
+# spawn moment, HP and AI. False when the zone has no free door in view.
+func _door_entry(spec: Array, entry: String, arch: String, rank: String) -> bool:
+	if not is_instance_valid(dressing) or not StageDressingScript.doors_on:
+		return false
+	var cam: float = waves[wave_index].camera
+	var wave_id := current_zone * 100 + wave_index
+	var d: Dictionary = dressing.free_door(cam + 100.0, cam + 860.0, wave_id)
+	if d.is_empty():
+		return false
+	dressing.open_door(d, wave_id)
+	var e := spawn_thug(d["exit"], int(spec[3]), spec[0], spec[1], entry, arch, rank)
+	if is_instance_valid(e):
+		e.flip_h = str(d["face"]) == "right"
+		e.set_meta("door", str(d["id"]))
+	return true
+
 
 func note_kill(_tough: bool) -> void:
 	wave_kills += 1
