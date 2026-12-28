@@ -3377,6 +3377,7 @@ func step_status_fx(dt: float) -> void:
 		if seen["frozen"] and not frozen:
 			status_burst("shard", _status_body(e), sc)      # thaw: the ice shatters off
 		seen["frozen"] = frozen
+		_sync_frost_coat(e, frozen)
 		var r := _status_burning(e)
 		if not r.is_empty():
 			if not seen["burning"]:
@@ -3395,6 +3396,45 @@ func step_status_fx(dt: float) -> void:
 	_ensure_status_layer()
 	if is_instance_valid(_status_layer):
 		_status_layer.queue_redraw()
+
+
+# Frosted tint (Mark, 2026-12-28): a frozen enemy without its own ice art gets
+# a frosted coat over its own frame, which follows its pose until it thaws.
+const FROST_COAT_SHADER := preload("res://fx/status/frost_coat.gdshader")
+var _frost_mat: ShaderMaterial = null
+
+
+func _sync_frost_coat(e: Sprite2D, frozen: bool) -> void:
+	var coat: Sprite2D = e.get_node_or_null("FrostCoat")
+	var want: bool = frozen and e.get("freeze_art_drawn") != true and e.visible
+	if not want:
+		if coat != null:
+			coat.queue_free()
+		return
+	if coat == null:
+		if _frost_mat == null:
+			_frost_mat = ShaderMaterial.new()
+			_frost_mat.shader = FROST_COAT_SHADER
+		coat = Sprite2D.new()
+		coat.name = "FrostCoat"
+		coat.material = _frost_mat
+		coat.show_behind_parent = false
+		e.add_child(coat)
+	coat.texture = e.texture
+	coat.centered = e.centered
+	coat.offset = e.offset
+	coat.flip_h = e.flip_h
+	coat.flip_v = e.flip_v
+	coat.hframes = e.hframes
+	coat.vframes = e.vframes
+	coat.frame = e.frame
+	coat.region_enabled = e.region_enabled
+	coat.region_rect = e.region_rect
+	coat.modulate = Color(1, 1, 1, 1)
+
+
+func has_frost_coat(e: Node) -> bool:
+	return is_instance_valid(e) and e.get_node_or_null("FrostCoat") != null and not e.get_node("FrostCoat").is_queued_for_deletion()
 
 
 func clear_status_fx() -> void:

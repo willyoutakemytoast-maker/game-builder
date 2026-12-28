@@ -48,9 +48,11 @@ func _run() -> void:
 	e.apply_freeze("check", 1.0)
 	demo.step_status_fx(DT)
 	expect(demo.status_overlays(e).has("ice"), "a frozen enemy glints")
+	expect(demo.has_frost_coat(e), "a frozen enemy without ice art gets the frosted coat")
 	e.release_freeze("check")
 	demo.step_status_fx(DT)
 	expect(not demo.status_overlays(e).has("ice"), "glints stop on the thaw")
+	expect(not demo.has_frost_coat(e), "the frosted coat comes off on the thaw")
 	expect(demo.status_bursts.any(func(b): return b["kind"] == "shard"), "the ice shatters off on the thaw")
 
 	# Burn: an ember burst when it catches, flames while it burns.
