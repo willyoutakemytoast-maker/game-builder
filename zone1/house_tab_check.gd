@@ -34,6 +34,8 @@ func _run() -> void:
 		quit(1)
 		return
 	expect(hud.RECEIPT.get_width() == 360 and hud.RECEIPT.get_height() == 420, "Kane's receipt is 360x420")
+	for path in hud.ROW_ICONS:
+		expect(ResourceLoader.exists(path) and load(path).get_width() == 42, "row icon %s is in (42x42)" % path)
 	expect(hud.PAID_STAMP.get_width() == 1000 and hud.PAID_STAMP.get_height() == 90, "the stamp is 5 frames of 200x90")
 
 	g.debug_goto(2, 1)
