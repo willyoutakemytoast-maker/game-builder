@@ -1,90 +1,120 @@
 {
-  "foreground": [
-    {
-      "file": "fg_3F1.png",
-      "x": 280,
-      "y": 477
-    },
-    {
-      "file": "fg_3F2.png",
-      "x": 950,
-      "y": 478
-    },
-    {
-      "file": "fg_3F3.png",
-      "x": 1620,
-      "y": 477
-    },
-    {
-      "file": "fg_3F4.png",
-      "x": 2290,
-      "y": 478
-    }
-  ],
-  "doors": [
-    {
-      "id": "3A",
-      "open": "z3_3A_open.png",
-      "front": "z3_3A_front.png",
-      "rect": [
-        0,
-        260,
-        128,
-        68
-      ],
-      "exit": [
-        128,
-        373
-      ],
-      "face": "right"
-    },
-    {
-      "id": "3B",
-      "open": "z3_3B_open.png",
-      "front": "z3_3B_front.png",
-      "rect": [
-        820,
-        258,
-        140,
-        70
-      ],
-      "exit": [
-        886,
-        373
-      ],
-      "face": "right"
-    },
-    {
-      "id": "3C",
-      "open": "z3_3C_open.png",
-      "front": "z3_3C_front.png",
-      "rect": [
-        1370,
-        172,
-        250,
-        151
-      ],
-      "exit": [
-        1500,
-        373
-      ],
-      "face": "left"
-    },
-    {
-      "id": "3D",
-      "open": "z3_3D_open.png",
-      "front": "z3_3D_front.png",
-      "rect": [
-        2435,
-        260,
-        125,
-        68
-      ],
-      "exit": [
-        2440,
-        373
-      ],
-      "face": "left"
-    }
-  ]
+ "foreground": [
+  {
+   "file": "fg_3F1.png",
+   "x": 280,
+   "y": 477
+  },
+  {
+   "file": "fg_3F2.png",
+   "x": 950,
+   "y": 478
+  },
+  {
+   "file": "fg_3F3.png",
+   "x": 1620,
+   "y": 477
+  },
+  {
+   "file": "fg_3F4.png",
+   "x": 2290,
+   "y": 478
+  }
+ ],
+ "doors": [
+  {
+   "id": "3A",
+   "open": "z3_3A_open.png",
+   "front": "z3_3A_front.png",
+   "rect": [
+    0,
+    260,
+    128,
+    68
+   ],
+   "exit": [
+    128,
+    373
+   ],
+   "face": "right"
+  },
+  {
+   "id": "3B",
+   "open": "z3_3B_open.png",
+   "front": "z3_3B_front.png",
+   "rect": [
+    820,
+    258,
+    140,
+    70
+   ],
+   "exit": [
+    886,
+    373
+   ],
+   "face": "right"
+  },
+  {
+   "id": "3C",
+   "open": "z3_3C_open.png",
+   "front": "z3_3C_front.png",
+   "rect": [
+    1370,
+    172,
+    250,
+    151
+   ],
+   "exit": [
+    1500,
+    373
+   ],
+   "face": "left"
+  },
+  {
+   "id": "3D",
+   "open": "z3_3D_open.png",
+   "front": "z3_3D_front.png",
+   "rect": [
+    2435,
+    260,
+    125,
+    68
+   ],
+   "exit": [
+    2440,
+    373
+   ],
+   "face": "left"
+  }
+ ],
+ "ambient": [
+  {
+   "file": "z3_steam_ambient.png",
+   "x": 15,
+   "y": 1,
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "file": "z3_conveyor_ambient.png",
+   "x": 820,
+   "y": 113,
+   "frames": 12,
+   "fps": 10
+  },
+  {
+   "file": "z3_gear_spokes_ambient.png",
+   "x": 999,
+   "y": 162,
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "file": "z3_boiler_gauge_ambient.png",
+   "x": 713,
+   "y": 145,
+   "frames": 8,
+   "fps": 6
+  }
+ ]
 }
