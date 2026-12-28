@@ -2001,9 +2001,104 @@ func _step_zone2_props(dt: float, attacking: bool) -> void:
 		if not is_instance_valid(p):
 			continue
 		p.step(dt)
+		if p.has_method("jet_active") and p.jet_active():
+			_hydrant_jet_push(p, dt)
 		if attacking and _prop_hit_cd <= 0.0 and p.intact and hero_reaches_prop(p):
 			_prop_hit_cd = 0.22
 			p.take_hit(feet.x)
+
+# Prop surprises (Mark's idea): breaking a plain prop sometimes explodes
+# (2 damage and a launch to enemies close by) or pops a cork/bolt into the
+# nearest enemy's eye (1 damage, stunned 1.2 s). Only with Kane's art in
+# props/ (surprise_boom, surprise_pop, eye_hit); otherwise never.
+const SURPRISE_BOOM_CHANCE := 0.15
+const SURPRISE_POP_CHANCE := 0.15
+const SURPRISE_KINDS_SKIP := ["hydrant", "fusebox", "brazier", "dispenser", "acid_barrel", "butter_crate", "cream_drum"]
+const BOOM_RADIUS := 120.0
+const POP_RANGE := 420.0
+static var surprises_on := true
+static var surprises_force := false        # tests: run without the art
+var surprise_roll: Callable = func() -> float: return randf()   # tests replace this
+
+func surprises_ready() -> bool:
+	if surprises_force:
+		return true
+	return surprises_on and ResourceLoader.exists("res://props/surprise_boom.png") \
+		and ResourceLoader.exists("res://props/surprise_pop.png") and ResourceLoader.exists("res://props/eye_hit.png")
+
+func _prop_surprise(kind: String, at: Vector2) -> String:
+	if not surprises_ready() or SURPRISE_KINDS_SKIP.has(kind):
+		return ""
+	var r: float = surprise_roll.call()
+	if r < SURPRISE_BOOM_CHANCE:
+		fx.play_once("res://props/surprise_boom.png", at - Vector2(0, 40), 8, 18.0)
+		play_sfx("break", 4.0)
+		boss_shake(0.18, 6.0)
+		var bounds := wave_bounds()
+		for e in enemies.duplicate():
+			if is_instance_valid(e) and enemies.has(e) and e.position.distance_to(at) <= BOOM_RADIUS:
+				var dir := 1 if e.position.x >= at.x else -1
+				apply_reaction_strike(e, "launch", dir, 2, {"attack_id": next_attack_id("prop_boom"),
+					"wall": bounds.x if dir < 0 else bounds.y, "breaks_armor": true})
+		return "boom"
+	if r < SURPRISE_BOOM_CHANCE + SURPRISE_POP_CHANCE:
+		var best: Node2D = null
+		var best_d := POP_RANGE
+		for e in enemies:
+			if is_instance_valid(e) and e.visible and e.position.distance_to(at) < best_d:
+				best = e; best_d = e.position.distance_to(at)
+		if best == null:
+			return ""
+		var target: Node2D = best
+		var head := Vector2(0, -92.0)
+		var pop := Sprite2D.new()
+		pop.texture = load("res://props/surprise_pop.png") if ResourceLoader.exists("res://props/surprise_pop.png") else null
+		pop.hframes = 4
+		pop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pop.z_index = 5
+		pop.position = at - Vector2(0, 40)
+		fx.add_child(pop)
+		var tw := pop.create_tween()
+		var flight := 0.28
+		tw.tween_method(func(u: float):
+			if is_instance_valid(target):
+				var to: Vector2 = target.position + head * absf(target.scale.y)
+				pop.position = (at - Vector2(0, 40)).lerp(to, u) - Vector2(0, 60.0 * 4.0 * u * (1.0 - u))
+			pop.frame = int(u * 12.0) % 4, 0.0, 1.0, flight)
+		tw.tween_callback(func():
+			pop.queue_free()
+			if is_instance_valid(target) and enemies.has(target):
+				fx.play_once("res://props/eye_hit.png", head, 6, 10.0, target)
+				play_sfx("hit_heavy")
+				hit_enemy(target, 1, false)
+				if is_instance_valid(target) and target.has_method("stagger"):
+					target.stagger(1.2, true))
+		return "pop"
+	return ""
+
+
+# The hydrant's water keeps running for its loop time: any enemy standing in
+# the stream (same lane band, within the jet's reach) is pushed along it and,
+# the first time it's caught, knocked off balance (1 damage). Visual stream in
+# zone2/prop.gd.
+const JET_PUSH_SPEED := 150.0
+func _hydrant_jet_push(p: Node2D, dt: float) -> void:
+	var dir: int = p.jet_dir()
+	var bounds := wave_bounds()
+	var cast_id := "hydrant_%d" % p.get_instance_id()
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or not enemies.has(e):
+			continue
+		var dx: float = (e.position.x - p.position.x) * float(dir)
+		if absf(e.position.y - p.position.y) > p.JET_LANE or dx < -20.0 or dx > p.JET_REACH:
+			continue
+		if not e.has_meta(cast_id):
+			e.set_meta(cast_id, true)
+			apply_reaction_strike(e, "lean", dir, 1, {
+				"attack_id": next_attack_id("hydrant_jet"), "wall": bounds.x if dir < 0 else bounds.y,
+				"knockback": 60.0, "lean_level": 1, "breaks_armor": true})
+		elif e.get_meta("entered", false):
+			e.position.x = clampf(e.position.x + float(dir) * JET_PUSH_SPEED * dt, bounds.x, bounds.y)
 
 # Breakables use the same reach rule as enemies, with each hero's own weapon:
 # yo-yo, sword, fists, whip, or Kyubi's fox orbit. Bowman's daggers break
@@ -2031,6 +2126,7 @@ func _prop_fx(world_pos: Vector2) -> void:
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
 	_prop_fx(world_pos)
+	_prop_surprise(kind, world_pos)
 	if PROP_HEAL_2.has(kind):
 		hp = mini(MAX_HP, hp + 2)
 	elif PROP_HEAL_3.has(kind):
@@ -2078,22 +2174,7 @@ func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> vo
 	elif kind == "hydrant":
 		camera_shake_time = maxf(camera_shake_time, 0.16)
 		camera_shake_amp = maxf(camera_shake_amp, 5.0)
-		var bounds := wave_bounds()
-		var jet_dir: int = int(prop._jet_dir) if is_instance_valid(prop) and "_jet_dir" in prop else 1
-		for e in enemies.duplicate():
-			if not is_instance_valid(e) or not enemies.has(e):
-				continue
-			var jet_dx: float = (e.position.x - world_pos.x) * float(jet_dir)
-			if absf(e.position.y - world_pos.y) <= 44.0 and jet_dx >= -24.0 and jet_dx <= 190.0:
-				var push_dir := jet_dir
-				var wall := bounds.x if push_dir < 0 else bounds.y
-				apply_reaction_strike(e, "lean", push_dir, 1, {
-					"attack_id": next_attack_id("hydrant_jet"),
-					"wall": wall,
-					"knockback": 72.0,
-					"lean_level": 1,
-					"breaks_armor": true,
-				})
+		# The jet itself runs in _hydrant_jet_push while the water flows.
 	elif kind == "fusebox":
 		camera_shake_time = maxf(camera_shake_time, 0.22)
 		camera_shake_amp = maxf(camera_shake_amp, 7.5)
@@ -2943,8 +3024,19 @@ func start_wave() -> void:
 	elif str(wave.get("boss", "")) == "breaker":
 		spawn_breaker()
 	var slots := {"left": 0, "right": 0, "bottom": 0}
+	# Door entrance this wave? Sometimes, for one random edge enemy.
+	var door_pick := -1
+	if StageDressingScript.doors_on and randf() < StageDressingScript.door_chance:
+		var edge: Array = []
+		for k in wave.thugs.size():
+			if str(wave.thugs[k][2]) != "bottom":
+				edge.append(k)
+		if not edge.is_empty():
+			door_pick = int(edge.pick_random())
 	var door_used := false
+	var spec_i := -1
 	for spec in wave.thugs:
+		spec_i += 1
 		var entry: String = spec[2]
 		var lane: int = spec[3]
 		var arch: String = str(spec[4]) if spec.size() >= 5 else "standard"
@@ -2953,7 +3045,7 @@ func start_wave() -> void:
 		slots[entry] = slot + 1
 		if entry == "bottom":
 			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry, arch, rank)
-		elif not door_used and _door_entry(spec, entry, arch, rank):
+		elif spec_i == door_pick and not door_used and _door_entry(spec, entry, arch, rank):
 			door_used = true
 		else:
 			var x := offscreen_x(entry == "left", slot)

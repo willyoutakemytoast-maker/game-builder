@@ -1,5 +1,7 @@
 extends SceneTree
 func _initialize() -> void:
+	# Scripted waves here assume edge entrances; doors have stage_dressing_check.
+	preload("res://fx/stage_dressing.gd").doors_on = false
 	call_deferred("check")
 
 func lanes_used(demo) -> int:

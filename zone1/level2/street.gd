@@ -17,7 +17,8 @@ extends Node2D
 #   ahead, by the hero, during waves:
 #     Zone 1 falling fruit (every 4.4 s): Sour on impact (0.23 s).
 #     Zone 2 hydraulic press (every 5.7 s): 2 damage and a knockdown (0.23 s);
-#       four conveyor belts push fighters along at 59 px/s.
+#       four conveyor belts, each across all three lanes, push fighters
+#       along at 59 px/s.
 #     Zone 3 dripping pipe (every 4.8 s): an acid pool, Sour for 1.64 s.
 #     Broken dispensers and barrels leave an acid pool too (add_pool).
 #   Level 5 (Butter kit, res://Level5), marked 0.82 s ahead by the hero:
@@ -406,8 +407,10 @@ func citrus_hits(p: Vector2) -> Array:
 func belt_push(p: Vector2) -> float:
 	if level != 4 or zone != 2:
 		return 0.0
+	# Each belt is a band across all three lanes (Mark: floor hazards span
+	# the whole floor, so they can't be side-stepped by changing lanes).
 	for b in BELTS:
-		if absf(p.x - float(b[0])) < 117.0 and absf(p.y - LANE_Y[int(b[1])]) < 22.0:
+		if absf(p.x - float(b[0])) < 117.0 and p.y >= LANE_Y[0] - 26.0 and p.y <= LANE_Y[2] + 26.0:
 			return float(b[2]) * BELT_SPEED
 	return 0.0
 
@@ -610,15 +613,16 @@ func _draw_citrus_floor() -> void:
 	if level == 4 and zone == 2:
 		for b in BELTS:
 			var bx: float = b[0]
-			var by: float = LANE_Y[int(b[1])] + 7.0
 			var d: int = int(b[2])
 			var f := int(clock * 8.0) % 3
-			tiles_layer.draw_set_transform(Vector2(bx, by), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
-			tiles_layer.draw_texture_rect_region(L4_ART["belt"], Rect2(Vector2(-128, -24), Vector2(256, 48)), Rect2(f * 256, 0, 256, 48))
-			tiles_layer.draw_set_transform(Vector2.ZERO)
-			for j in 8:
-				var mx := bx + float(posmod(j * 28 + int(clock * BELT_SPEED) * d + 2800, 224)) - 112.0
-				tiles_layer.draw_rect(Rect2(mx, by - 18.0, 6, 2), Color("ffdb62"))
+			for lane in 3:
+				var by: float = LANE_Y[lane] + 7.0
+				tiles_layer.draw_set_transform(Vector2(bx, by), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
+				tiles_layer.draw_texture_rect_region(L4_ART["belt"], Rect2(Vector2(-128, -24), Vector2(256, 48)), Rect2(f * 256, 0, 256, 48))
+				tiles_layer.draw_set_transform(Vector2.ZERO)
+				for j in 8:
+					var mx := bx + float(posmod(j * 28 + int(clock * BELT_SPEED) * d + 2800, 224)) - 112.0
+					tiles_layer.draw_rect(Rect2(mx, by - 18.0, 6, 2), Color("ffdb62"))
 	for h in citrus:
 		var t: float = h["t"]
 		var x: float = h["x"]

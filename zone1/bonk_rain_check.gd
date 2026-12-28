@@ -8,6 +8,8 @@ var failures := 0
 const DT := 1.0 / 60.0
 
 func _initialize() -> void:
+	# Scripted waves here assume edge entrances; doors have stage_dressing_check.
+	preload("res://fx/stage_dressing.gd").doors_on = false
 	call_deferred("run")
 
 func expect(ok: bool, label: String) -> void:

@@ -236,3 +236,32 @@ func hit_flash(pos: Vector2, kind: String, flip: bool = false) -> bool:
 		tw.tween_interval(1.0 / HIT_FPS)
 	tw.tween_callback(s.queue_free)
 	return true
+
+
+# Play a strip of equal square-ish cells once at pos (Kane's effect art).
+# parent = null puts it in the drawn-hits layer; a node makes it follow that
+# node (e.g. an enemy's head). Returns false if the art isn't there.
+func play_once(path: String, pos: Vector2, frames: int, fps: float, parent: Node2D = null) -> bool:
+	if not ResourceLoader.exists(path):
+		return false
+	var tex: Texture2D = load(path)
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.hframes = maxi(1, frames)
+	s.position = pos
+	s.z_index = 5
+	if parent != null:
+		parent.add_child(s)
+	else:
+		if _hits_layer == null:
+			_hits_layer = Node2D.new()
+			_hits_layer.name = "DrawnHits"
+			add_child(_hits_layer)
+		_hits_layer.add_child(s)
+	var tw := s.create_tween()
+	for i in s.hframes:
+		tw.tween_callback(func(): s.frame = i)
+		tw.tween_interval(1.0 / fps)
+	tw.tween_callback(s.queue_free)
+	return true
