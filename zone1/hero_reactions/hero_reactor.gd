@@ -36,6 +36,11 @@ const TIMELINES := {
 	# Level 8: every hero throws a perfect muffin (Level8/boss/<hero>_toss.png,
 	# 4 x 1 at 8 fps; the hand opens on the third frame, at 0.25 s). Tiles -21..-24.
 	"toss": {"tiles": [[-21, 0.125], [-22, 0.125], [-23, 0.125], [-24, 0.125]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
+	# Snap's camera flash (FLASH_STUN 0.57 s): the dazed loop twice. Feedback's
+	# cable and the Collector's hook: the pulled stumble once. Kane's strips in
+	# hero_reactions/moves/<hero>_dazed.png and _pulled.png (4 x 1). Tiles -31..-34, -41..-44.
+	"dazed": {"tiles": [[-31, 0.071], [-32, 0.071], [-33, 0.071], [-34, 0.071], [-31, 0.071], [-32, 0.071], [-33, 0.071], [-34, 0.073]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
+	"pulled": {"tiles": [[-41, 0.09], [-42, 0.09], [-43, 0.1], [-44, 0.12]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 	"slip": {"tiles": [[-11, 0.111], [-12, 0.111], [-13, 0.111], [-14, 0.111], [-15, 0.222], [-16, 0.111], [-17, 0.111], [-18, 0.111]], "push": 0.0, "arc": 0.0, "down": false, "free": true},
 }
 const SOUR_CELL := Vector2(192, 160)
@@ -93,6 +98,8 @@ func _ensure_frames() -> bool:
 		_add_sour(_frames_cache[k], k)
 		_add_butter(_frames_cache[k], k)
 		_add_toss(_frames_cache[k], k)
+		_add_move(_frames_cache[k], k, &"dazed")
+		_add_move(_frames_cache[k], k, &"pulled")
 	if hero_key != k:
 		hero_key = k
 		sprite_frames = _frames_cache[k]
@@ -141,6 +148,28 @@ func _add_toss(frames: SpriteFrames, k: String) -> void:
 		frames.add_frame(&"toss", at)
 
 
+func has_clip(c: StringName) -> bool:
+	return _ensure_frames() and sprite_frames.has_animation(c)
+
+
+func _add_move(frames: SpriteFrames, k: String, c: StringName) -> void:
+	if not TOSS.has(k) or frames.has_animation(c):
+		return
+	var prefix: String = str(TOSS[k][0]).trim_suffix("_toss")
+	var path := "res://hero_reactions/moves/%s_%s.png" % [prefix, c]
+	if not ResourceLoader.exists(path):
+		return
+	var sheet: Texture2D = load(path)
+	frames.add_animation(c)
+	frames.set_animation_loop(c, false)
+	for i in 4:
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(i * 192, 0, 192, 160)
+		at.filter_clip = true
+		frames.add_frame(c, at)
+
+
 func _add_butter(frames: SpriteFrames, k: String) -> void:
 	var path := "res://Level5/heroes/%s.png" % k
 	if not ResourceLoader.exists(path) or frames.has_animation(&"butter"):
@@ -174,6 +203,12 @@ func _add_sour(frames: SpriteFrames, k: String) -> void:
 # Show one source tile (0..11) using whichever generated clip contains it;
 # -1..-4 are the Sour strip's frames.
 func _tile(tile: int) -> void:
+	if tile <= -31:
+		var mc := &"pulled" if tile <= -41 else &"dazed"
+		if sprite_frames != null and sprite_frames.has_animation(mc):
+			animation = mc
+			frame = (-tile - 41) if tile <= -41 else (-tile - 31)
+		return
 	if tile <= -21:
 		if sprite_frames != null and sprite_frames.has_animation(&"toss"):
 			animation = &"toss"

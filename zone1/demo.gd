@@ -349,6 +349,22 @@ const L5_ZONE3_WAVES := [   # The Golden Griddle (hot spots)
 	{"trigger": 1940.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # boss slot
 		"thugs": [[4, true, "right", 1, "spreader"], [3, false, "left", 0, "whip"], [7, true, "right", 2, "bruiser"], [2, false, "left", 2, "stick"]]},
 ]
+# Levels 2, 6 and 7: four breakables per zone (x 440-1580, clear of the zone-end
+# arenas). Two heal 2, one drops a support; zone 3 has the heal-3 prop.
+const L267_PROPS := {
+	2: [["speaker_stack", "champagne_bucket", "vip_stanchion", "speaker_stack"],
+		["champagne_bucket", "vip_stanchion", "speaker_stack", "champagne_bucket"],
+		["boiler_valve_drum", "speaker_stack", "vip_stanchion", "champagne_bucket"]],
+	6: [["bone_pile", "brimstone_urn", "soul_lantern", "bone_pile"],
+		["brimstone_urn", "bone_pile", "soul_lantern", "brimstone_urn"],
+		["obsidian_shard", "bone_pile", "soul_lantern", "brimstone_urn"]],
+	7: [["server_crate", "flight_case", "camera_dolly", "server_crate"],
+		["flight_case", "server_crate", "camera_dolly", "flight_case"],
+		["water_cooler", "flight_case", "camera_dolly", "server_crate"]],
+}
+const PROP_HEAL_2 := ["speaker_stack", "champagne_bucket", "bone_pile", "brimstone_urn", "flight_case", "server_crate"]
+const PROP_HEAL_3 := ["boiler_valve_drum", "obsidian_shard", "water_cooler"]
+const PROP_SUPPORT := ["vip_stanchion", "soul_lantern", "camera_dolly"]
 const L5_PROPS := [["milk", "butter_crate", "churn"], ["cream_drum", "churn", "milk"], ["toast_stack", "golden_cow", "cream_drum"]]
 # Slicks: a skid carries the hero 0.64 s (steer to slow it); attacking during
 # it, or running onto butter mid-swing, is a 1 s slip (no damage).
@@ -1848,6 +1864,15 @@ func _clear_zone2_props() -> void:
 
 func _spawn_zone2_props() -> void:
 	_clear_zone2_props()
+	if L267_PROPS.has(current_level):
+		for k in 4:
+			var kind7: String = L267_PROPS[current_level][current_zone - 1][k]
+			var p7: Node2D = Zone2PropScript.new()
+			p7.setup(kind7, Vector2(440.0 + k * 380.0, L3_LANE_Y[(k + current_zone) % 3]))
+			p7.broken.connect(_on_zone2_prop_broken)
+			$Actors.add_child(p7)
+			zone2_props.append(p7)
+		return
 	if current_level == 8:
 		# Two muffin crates per zone, kept clear of the Fox U arena (x 1600+).
 		for k in 2:
@@ -1987,7 +2012,14 @@ func _prop_fx(world_pos: Vector2) -> void:
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
 	_prop_fx(world_pos)
-	if kind == "newspaper_box" or kind == "gold_urn" or kind == "muffin_crate":
+	if PROP_HEAL_2.has(kind):
+		hp = mini(MAX_HP, hp + 2)
+	elif PROP_HEAL_3.has(kind):
+		hp = mini(MAX_HP, hp + 3)
+	elif PROP_SUPPORT.has(kind):
+		if not support_drop_pool.is_empty():
+			spawn_prop_support_drop(world_pos, gacha_pick())
+	elif kind == "newspaper_box" or kind == "gold_urn" or kind == "muffin_crate":
 		if not support_drop_pool.is_empty():
 			spawn_prop_support_drop(world_pos, gacha_pick())
 	elif kind == "lucky_crate":
@@ -5128,6 +5160,14 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			# Hit reaction: light hits recoil, heavy ones knock the hero down.
 			# (Bosses play their own reactions through boss_hit_player.)
 			var react := "" if (e.has_method("is_boss_body") or not ENEMY_HIT_REACTIONS) else enemy_hit_reaction(e)
+			# Snap's flash dazes, Feedback's cable and the Collector's hook pull
+			# (drawn hero strips), in place of the plain recoil.
+			if react != "" and is_instance_valid(hero_react) and not bool(hero_react.TIMELINES[react]["down"]):
+				var move_contact := str(e.get("last_contact"))
+				if move_contact == "flash" and hero_react.has_clip(&"dazed"):
+					react = "dazed"
+				elif (move_contact == "cable" or move_contact == "hook") and hero_react.has_clip(&"pulled"):
+					react = "pulled"
 			var knockdown: bool = react != "" and bool(hero_react.TIMELINES[react]["down"])
 			if knockdown and is_instance_valid(hero_react) and hero_react.play_hit(react, e.position.x):
 				var dur := 0.0
