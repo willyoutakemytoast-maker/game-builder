@@ -154,16 +154,16 @@ func step(dt: float) -> void:
 	queue_redraw()
 
 
-func _draw_star(canvas: CanvasItem, p: Vector2, r: float, core: Color, glow: Color) -> void:
-	var q := p.round()
-	var arm := maxf(2.0, roundf(r))
-	var thick := maxf(1.0, roundf(r * 0.2))
-	canvas.draw_rect(Rect2(q - Vector2(arm, thick), Vector2(arm * 2.0, thick * 2.0)), glow)
-	canvas.draw_rect(Rect2(q - Vector2(thick, arm * 1.25), Vector2(thick * 2.0, arm * 2.5)), glow)
-	var ca := maxf(1.0, roundf(arm * 0.65))
-	canvas.draw_rect(Rect2(q - Vector2(ca, 1.0), Vector2(ca * 2.0, 2.0)), core)
-	canvas.draw_rect(Rect2(q - Vector2(1.0, ca * 1.2), Vector2(2.0, ca * 2.4)), core)
-	canvas.draw_rect(Rect2(q - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color.WHITE)
+# Kane's glint (reaper/fx/requiem_glint.png, 6 x 48x48 at 12 fps, anchor
+# 24,24; drawn cross ~35 px), sized to the old cross and faded the same way.
+const REQUIEM_GLINT := preload("res://reaper/fx/requiem_glint.png")
+
+
+func _draw_star(canvas: CanvasItem, p: Vector2, r: float, core: Color, _glow: Color) -> void:
+	var span := maxf(4.0, roundf(r)) * 2.5
+	var k := span / 35.0
+	var f := int(Time.get_ticks_msec() / 83) % 6
+	canvas.draw_texture_rect_region(REQUIEM_GLINT, Rect2(p.round() - Vector2(24, 24) * k, Vector2(48, 48) * k), Rect2(f * 48, 0, 48, 48), Color(1, 1, 1, core.a))
 
 
 func flash(p: Vector2, angle: float, age: float) -> void:

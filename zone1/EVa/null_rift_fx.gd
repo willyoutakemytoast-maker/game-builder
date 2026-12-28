@@ -12,6 +12,8 @@ const REACH_CELL := Vector2i(128, 144)
 const REACH_THRESHOLDS := [0.08, 0.18, 0.31, 0.46, 0.83]
 const SINK := 0.92
 const PORTAL_RADIUS := Vector2(55.0, 16.0)
+const RIFT_GLITCH := preload("res://EVa/fx/rift_glitch.png")     # Kane: 8 x 160x160
+const RIFT_SPARKLE := preload("res://EVa/fx/rift_sparkle.png")   # Kane: 6 x 48x48
 
 signal target_held(target: Node)
 signal target_pulse(target: Node, damage: int, tick_index: int, facing: int)
@@ -48,14 +50,9 @@ class _CasterFxDraw extends Node2D:
 			return
 		var side: float = float(ctrl._cast_facing)
 		var seed := int(t * 14.0)
-		# Cyan / magenta digital glitch bars around E-Va.
-		for j in 13:
-			var dx := 51.0 * sin(float(seed) * 35.0 + float(j) * 42.0)
-			var y := float((seed * 13 + j * 43) % 90 + 17)
-			var c := Color("06ffda") if j % 2 == 0 else Color("ec45ff")
-			var w := float(3 + (j * 7 + seed) % 15)
-			var h := float(1 + j % 2)
-			draw_rect(Rect2(Vector2(roundf(dx - w * 0.5), roundf(y - 112.0 - h * 0.5)), Vector2(w, h)), c)
+		# Kane's glitch field (EVa/fx/rift_glitch.png, 8 x 160x160, anchor 80,80)
+		# over the old bar area around E-Va (x +-51, y -95..-5).
+		draw_texture_rect_region(ctrl.RIFT_GLITCH, Rect2(Vector2(-80, -56 - 80), Vector2(160, 160)), Rect2((seed % 8) * 160, 0, 160, 160))
 		# Glitch slices of the extended-hand pose offset sideways.
 		if ctrl.owner_sprite is AnimatedSprite2D:
 			var spr: AnimatedSprite2D = ctrl.owner_sprite
@@ -73,10 +70,7 @@ class _CasterFxDraw extends Node2D:
 					draw_texture_rect_region(tex, dst, src, Color(1, 1, 1, 0.85))
 		# Orbiting cyan sparks at the extended palm.
 		var palm := Vector2(34.0 * side, -74.0)
-		for j in 4:
-			var v := Vector2.from_angle(t * 4.0 + float(j) * PI / 2.0) * 9.0
-			var q := (palm + v).round()
-			draw_rect(Rect2(q - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color("ccffff"))
+		draw_texture_rect_region(ctrl.RIFT_SPARKLE, Rect2(palm.round() - Vector2(24, 24), Vector2(48, 48)), Rect2((int(t * 12.0) % 6) * 48, 0, 48, 48))
 
 class _PortalsFxDraw extends Node2D:
 	var ctrl = null
