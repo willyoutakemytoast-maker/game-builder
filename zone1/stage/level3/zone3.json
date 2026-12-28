@@ -1,90 +1,120 @@
 {
-  "foreground": [
-    {
-      "file": "fg_3F1.png",
-      "x": 290,
-      "y": 476
-    },
-    {
-      "file": "fg_3F2.png",
-      "x": 960,
-      "y": 478
-    },
-    {
-      "file": "fg_3F3.png",
-      "x": 1790,
-      "y": 476
-    },
-    {
-      "file": "fg_3F4.png",
-      "x": 2320,
-      "y": 478
-    }
-  ],
-  "doors": [
-    {
-      "id": "3A",
-      "open": "z3_3A_open.png",
-      "front": "z3_3A_front.png",
-      "rect": [
-        0,
-        248,
-        135,
-        79
-      ],
-      "exit": [
-        145,
-        365
-      ],
-      "face": "right"
-    },
-    {
-      "id": "3B",
-      "open": "z3_3B_open.png",
-      "front": "z3_3B_front.png",
-      "rect": [
-        910,
-        207,
-        150,
-        120
-      ],
-      "exit": [
-        998,
-        365
-      ],
-      "face": "right"
-    },
-    {
-      "id": "3C",
-      "open": "z3_3C_open.png",
-      "front": "z3_3C_front.png",
-      "rect": [
-        1590,
-        207,
-        146,
-        118
-      ],
-      "exit": [
-        1655,
-        365
-      ],
-      "face": "left"
-    },
-    {
-      "id": "3D",
-      "open": "z3_3D_open.png",
-      "front": "z3_3D_front.png",
-      "rect": [
-        2470,
-        247,
-        90,
-        79
-      ],
-      "exit": [
-        2445,
-        365
-      ],
-      "face": "left"
-    }
-  ]
+ "foreground": [
+  {
+   "file": "fg_3F1.png",
+   "x": 290,
+   "y": 476
+  },
+  {
+   "file": "fg_3F2.png",
+   "x": 960,
+   "y": 478
+  },
+  {
+   "file": "fg_3F3.png",
+   "x": 1790,
+   "y": 476
+  },
+  {
+   "file": "fg_3F4.png",
+   "x": 2320,
+   "y": 478
+  }
+ ],
+ "doors": [
+  {
+   "id": "3A",
+   "open": "z3_3A_open.png",
+   "front": "z3_3A_front.png",
+   "rect": [
+    0,
+    248,
+    135,
+    79
+   ],
+   "exit": [
+    145,
+    365
+   ],
+   "face": "right"
+  },
+  {
+   "id": "3B",
+   "open": "z3_3B_open.png",
+   "front": "z3_3B_front.png",
+   "rect": [
+    910,
+    207,
+    150,
+    120
+   ],
+   "exit": [
+    998,
+    365
+   ],
+   "face": "right"
+  },
+  {
+   "id": "3C",
+   "open": "z3_3C_open.png",
+   "front": "z3_3C_front.png",
+   "rect": [
+    1590,
+    207,
+    146,
+    118
+   ],
+   "exit": [
+    1655,
+    365
+   ],
+   "face": "left"
+  },
+  {
+   "id": "3D",
+   "open": "z3_3D_open.png",
+   "front": "z3_3D_front.png",
+   "rect": [
+    2470,
+    247,
+    90,
+    79
+   ],
+   "exit": [
+    2445,
+    365
+   ],
+   "face": "left"
+  }
+ ],
+ "ambient": [
+  {
+   "file": "z3_lava_ambient.png",
+   "x": 35,
+   "y": 58,
+   "frames": 8,
+   "fps": 8
+  },
+  {
+   "file": "z3_volcano_ambient.png",
+   "x": 599,
+   "y": 9,
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "file": "z3_whirlpool_ambient.png",
+   "x": 1763,
+   "y": 175,
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "file": "z3_surf_ambient.png",
+   "x": 1071,
+   "y": 225,
+   "frames": 8,
+   "fps": 8
+  }
+ ]
 }

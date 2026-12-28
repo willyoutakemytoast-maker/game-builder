@@ -17,7 +17,8 @@ extends Node2D
 #   ahead, by the hero, during waves:
 #     Zone 1 falling fruit (every 4.4 s): Sour on impact (0.23 s).
 #     Zone 2 hydraulic press (every 5.7 s): 2 damage and a knockdown (0.23 s);
-#       four conveyor belts push fighters along at 59 px/s.
+#       four conveyor belts, each across all three lanes, push fighters
+#       along at 59 px/s.
 #     Zone 3 dripping pipe (every 4.8 s): an acid pool, Sour for 1.64 s.
 #     Broken dispensers and barrels leave an acid pool too (add_pool).
 #   Level 5 (Butter kit, res://Level5), marked 0.82 s ahead by the hero:
@@ -102,6 +103,15 @@ const L5_WARN := 0.82
 const POOL_LIFE := 5.2
 const ICE_LIFE := 4.1
 const BLIND_TIME := 1.28
+# Milk splats (Mark: Mario Kart ink, but milk). Kane's sheet: 6 splat shapes
+# x 4 frames (impact, full, drips, thinning), 320x256 cells. Splats pop in at
+# random spots, hold for BLIND_TIME, then slide down and thin out over
+# MILK_DRIP. Without the sheet the old lens splats play.
+const MILK_PATH := "res://Level5/fx/milk_splats.png"
+const MILK_CELL := Vector2(320, 256)
+const MILK_DRIP := 1.1
+var milk_tex: Texture2D = null
+var milk_splats: Array = []      # [{pos (screen), row, flip, delay, age}]
 const L4_ART := {
 	"fall": preload("res://Level4/fx/fall.png"),       # 4 x 112x112, pivot (56,104)
 	"splash": preload("res://Level4/fx/splash.png"),   # 4 x 160x126, pivot (80,118)
@@ -111,11 +121,17 @@ const L4_ART := {
 	"pipe": preload("res://Level4/fx/pipe.png"),       # 3 x 160x240, pivot (108,232)
 }
 const L4_EVERY := {1: 4.4, 2: 5.7, 3: 4.8}
+# Zone 3 acid pipes hang from the ceiling at fixed spots [x, lane], always in
+# view (Mark: they mustn't pop out of nowhere). The one nearest the hero warns
+# and drips; none within reach = no drip that time.
+const L4_PIPES := [[300.0, 0], [640.0, 2], [980.0, 1], [1320.0, 0], [1660.0, 2], [2000.0, 1], [2340.0, 0]]
+const L4_PIPE_REACH := 260.0
 const L4_WARN := 1.05
 const LANE_Y := [399.0, 450.0, 503.0]
 # Zone 2 conveyors: [x, lane, direction]
 const BELTS := [[470.0, 1, 1], [1020.0, 0, -1], [1450.0, 2, 1], [2060.0, 1, -1]]
 const BELT_SPEED := 59.0
+const BELT_BANK := preload("res://Level4/fx/belt_bank.png")   # 3 x 256x170
 const SHOCK_TEX := preload("res://level2/zone1/shock_tile.png")
 const SHOCK_EVERY := 3.2            # seconds between discharges while a wave is on
 const PATTERNS := ["lane", "checker", "columns"]
@@ -373,12 +389,30 @@ func step_citrus(dt: float, live: bool, hero: Vector2, facing: int) -> void:
 		if citrus_wait <= 0.0:
 			citrus_wait = float(L4_EVERY[zone])
 			var x := clampf(hero.x + facing * 36.0, _view_left + 68.0, _view_left + 892.0)
-			_add_citrus(["fall", "press", "pipe"][zone - 1], x, hero.y, L4_WARN)
+			if zone == 3:
+				var best: Array = []
+				var best_d := L4_PIPE_REACH
+				for pp in L4_PIPES:
+					var d := absf(float(pp[0]) - hero.x)
+					if d < best_d and not _pipe_busy(float(pp[0])):
+						best = pp
+						best_d = d
+				if not best.is_empty():
+					_add_citrus("pipe", float(best[0]), LANE_Y[int(best[1])], L4_WARN)
+			else:
+				_add_citrus(["fall", "press", "pipe"][zone - 1], x, hero.y, L4_WARN)
 	_redraw_tiles()
 
 
 func add_pool(x: float, y: float) -> void:
 	_add_citrus("pool", x, y, 0.32)
+
+
+func _pipe_busy(x: float) -> bool:
+	for h in citrus:
+		if h["type"] == "pipe" and absf(float(h["x"]) - x) < 1.0:
+			return true
+	return false
 
 
 func _add_citrus(kind: String, x: float, y: float, delay: float) -> void:
@@ -406,8 +440,10 @@ func citrus_hits(p: Vector2) -> Array:
 func belt_push(p: Vector2) -> float:
 	if level != 4 or zone != 2:
 		return 0.0
+	# Each belt is a band across all three lanes (Mark: floor hazards span
+	# the whole floor, so they can't be side-stepped by changing lanes).
 	for b in BELTS:
-		if absf(p.x - float(b[0])) < 117.0 and absf(p.y - LANE_Y[int(b[1])]) < 22.0:
+		if absf(p.x - float(b[0])) < 117.0 and p.y >= LANE_Y[0] - 26.0 and p.y <= LANE_Y[2] + 26.0:
 			return float(b[2]) * BELT_SPEED
 	return 0.0
 
@@ -453,6 +489,10 @@ func step_butter(dt: float, live: bool, hero: Vector2, facing: int) -> void:
 			_butter_turn += 1
 			add_butter_hazard(kind, x, hero.y, L5_WARN)
 	blind_t = maxf(0.0, blind_t - dt)
+	for m in milk_splats.duplicate():
+		m["age"] = float(m["age"]) + dt
+		if float(m["age"]) - float(m["delay"]) > BLIND_TIME + MILK_DRIP:
+			milk_splats.erase(m)
 	if flash_t > 0.0:
 		flash_t = maxf(0.0, flash_t - dt)
 	_redraw_tiles()
@@ -537,6 +577,23 @@ func butter_hits(p: Vector2) -> Array:
 func blind(at: Vector2) -> void:
 	blind_t = BLIND_TIME
 	blind_at = at
+	if milk_tex == null and ResourceLoader.exists(MILK_PATH):
+		milk_tex = load(MILK_PATH)
+	if milk_tex != null:
+		milk_splats.clear()
+		# Spread like Blooper ink: a loose 4 x 2 grid over the screen, one
+		# splat per slot with jitter, 5-7 of the 8 slots used.
+		var slots: Array = []
+		for gx in 4:
+			for gy in 2:
+				slots.append(Vector2(130.0 + gx * 233.0, 140.0 + gy * 200.0))
+		slots.shuffle()
+		var n := randi_range(5, 7)
+		for i in n:
+			var sx: float = slots[i].x + randf_range(-60.0, 60.0)
+			var sy: float = slots[i].y + randf_range(-45.0, 45.0)
+			milk_splats.append({"pos": Vector2(sx, sy), "row": randi() % 6, "flip": randf() < 0.5,
+				"delay": float(i) * 0.05, "age": 0.0, "scale": 1.0})
 
 
 func _draw_butter_floor() -> void:
@@ -577,7 +634,9 @@ func _draw_butter_top() -> void:
 		top_layer.draw_rect(Rect2(x - 175, y - 157, 53, 7), Color("ffdb92"))
 		var pf := 0 if t < -0.53 else (1 if t < 0.0 else (2 if t < 0.16 else 3))
 		top_layer.draw_texture_rect_region(L5_ART["pipe"], Rect2(Vector2(x - 151, y - 211), Vector2(208, 220)), Rect2(pf * 208, 0, 208, 220))
-	if blind_t > 0.0:
+	if milk_tex != null and not milk_splats.is_empty():
+		_draw_milk()
+	elif blind_t > 0.0:
 		# Cream on the lens: blobs slide down over the top of the screen.
 		var edge := clampf(minf((BLIND_TIME - blind_t) * 7.0, blind_t * 4.0), 0.0, 1.0)
 		for j in 4:
@@ -590,6 +649,30 @@ func _draw_butter_top() -> void:
 			var k := Vector2.from_angle(j * 2.4)
 			var c := blind_at + Vector2(175.0 * k.x, -119.0 + 90.0 * k.y + 56.0 * (1.0 - blind_t))
 			top_layer.draw_texture_rect_region(L5_ART["cream"], Rect2(c - Vector2(40, 32), Vector2(80, 64)), Rect2((1 + j % 2) * 80, 0, 80, 64))
+
+
+func _draw_milk() -> void:
+	for m in milk_splats:
+		var a: float = float(m["age"]) - float(m["delay"])
+		if a < 0.0:
+			continue
+		var f := 1
+		var sc: float = m["scale"]
+		var slide := 0.0
+		var alpha := 1.0
+		if a < 0.09:
+			f = 0
+			sc *= lerpf(0.6, 1.0, a / 0.09)          # pops onto the lens
+		elif a > BLIND_TIME:
+			var u := clampf((a - BLIND_TIME) / MILK_DRIP, 0.0, 1.0)
+			f = 2 if u < 0.5 else 3
+			slide = 70.0 * u * u                       # runs down the screen
+			alpha = 1.0 - clampf((u - 0.55) / 0.45, 0.0, 1.0)
+		var c: Vector2 = Vector2(_view_left, 0.0) + m["pos"] + Vector2(0, slide)
+		var size := MILK_CELL * sc
+		top_layer.draw_set_transform(c, 0.0, Vector2(-1.0 if m["flip"] else 1.0, 1.0))
+		top_layer.draw_texture_rect_region(milk_tex, Rect2(-size * 0.5, size), Rect2(Vector2(f * MILK_CELL.x, int(m["row"]) * MILK_CELL.y), MILK_CELL), Color(1, 1, 1, alpha))
+		top_layer.draw_set_transform(Vector2.ZERO)
 
 
 func _redraw_tiles() -> void:
@@ -607,18 +690,24 @@ func _oval(cx: float, y: float, w: float) -> void:
 
 
 func _draw_citrus_floor() -> void:
+	if level == 4 and zone == 3:
+		for pp in L4_PIPES:
+			var px: float = pp[0]
+			if _pipe_busy(px):
+				continue                      # the active one is drawn on top
+			var py: float = LANE_Y[int(pp[1])]
+			tiles_layer.draw_rect(Rect2(px - 70, 44, 27, maxf(0.0, py - 263.0)), Color("162b23"))
+			tiles_layer.draw_rect(Rect2(px - 64, 44, 6, maxf(0.0, py - 263.0)), Color("588531"))
+			tiles_layer.draw_texture_rect_region(L4_ART["pipe"], Rect2(Vector2(px - 108, py - 232), Vector2(160, 240)), Rect2(0, 0, 160, 240))
 	if level == 4 and zone == 2:
 		for b in BELTS:
 			var bx: float = b[0]
-			var by: float = LANE_Y[int(b[1])] + 7.0
 			var d: int = int(b[2])
 			var f := int(clock * 8.0) % 3
-			tiles_layer.draw_set_transform(Vector2(bx, by), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
-			tiles_layer.draw_texture_rect_region(L4_ART["belt"], Rect2(Vector2(-128, -24), Vector2(256, 48)), Rect2(f * 256, 0, 256, 48))
+			# Kane's belt bank: one machine across all three lanes (screen y 375-545).
+			tiles_layer.draw_set_transform(Vector2(bx, 375.0), 0.0, Vector2(-1.0 if d < 0 else 1.0, 1.0))
+			tiles_layer.draw_texture_rect_region(BELT_BANK, Rect2(Vector2(-128, 0), Vector2(256, 170)), Rect2(f * 256, 0, 256, 170))
 			tiles_layer.draw_set_transform(Vector2.ZERO)
-			for j in 8:
-				var mx := bx + float(posmod(j * 28 + int(clock * BELT_SPEED) * d + 2800, 224)) - 112.0
-				tiles_layer.draw_rect(Rect2(mx, by - 18.0, 6, 2), Color("ffdb62"))
 	for h in citrus:
 		var t: float = h["t"]
 		var x: float = h["x"]
@@ -661,7 +750,7 @@ func _draw_top() -> void:
 				var pf := 2 - roundi(dist * 2.0)
 				top_layer.draw_texture_rect_region(L4_ART["press"], Rect2(Vector2(x - 80, v - 232), Vector2(160, 240)), Rect2(pf * 160, 0, 160, 240))
 			"pipe":
-				if t < 0.72:
+				if true:
 					top_layer.draw_rect(Rect2(x - 70, 44, 27, maxf(0.0, y - 263.0)), Color("162b23"))
 					top_layer.draw_rect(Rect2(x - 64, 44, 6, maxf(0.0, y - 263.0)), Color("588531"))
 					var qf := 0 if t < -0.69 else (1 if t < 0.0 or t > 0.54 else 2)

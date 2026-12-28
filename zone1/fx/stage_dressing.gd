@@ -17,7 +17,10 @@ extends Node2D
 
 static var foreground_on := true
 static var ambient_on := true         # background life loops (#7)
-static var doors_on := false        # pinned for Mark: changes where one enemy per wave appears
+static var doors_on := true
+# Mark: mix doors with edge entrances so players can't camp a door. A wave
+# uses a door only some of the time, with a random enemy and a random door.
+static var door_chance := 0.5
 
 const TOP := 44.0
 const DIM := 0.4
@@ -155,11 +158,12 @@ func _tex(dir: String, file: String) -> Texture2D:
 
 # A door inside [left, right] on screen that hasn't been used this wave.
 func free_door(left: float, right: float, wave_id: int) -> Dictionary:
+	var free: Array = []
 	for d in doors:
 		var x: float = d["exit"].x
 		if x >= left and x <= right and int(d["used_wave"]) != wave_id and float(d["t"]) < 0.0:
-			return d
-	return {}
+			free.append(d)
+	return free.pick_random() if not free.is_empty() else {}
 
 
 func open_door(d: Dictionary, wave_id: int) -> void:

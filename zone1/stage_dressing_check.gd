@@ -28,6 +28,7 @@ func _process(d):
 		var f := FileAccess.open("user://stage_test/zone1.json", FileAccess.WRITE); f.store_string(JSON.stringify(data)); f.close()
 		SD.level_dirs[2] = "user://stage_test"
 		SD.doors_on = true
+		SD.door_chance = 1.0
 		g.debug_goto(2, 1); g.god_mode = true
 		for x in g.enemies.duplicate(): g.hit_enemy(x, 99)
 		g.enemies.clear(); g.wave_active = false
@@ -80,7 +81,8 @@ func _process(d):
 				check(de.visible, "door enemy shows once the door is open")
 	if n == 8:
 		SD.level_dirs.erase(2)
-		SD.doors_on = false
+		SD.doors_on = true
+		SD.door_chance = 0.5
 		print("stage_dressing_check: fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
 	return false

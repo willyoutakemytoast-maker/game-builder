@@ -3,6 +3,8 @@ extends SceneTree
 # 5 waves + Level 1 Mini-Boss, walk-behind foreground parallax, interactive props (crate/hydrant/fusebox).
 
 func _initialize() -> void:
+	# Scripted waves here assume edge entrances; doors have stage_dressing_check.
+	preload("res://fx/stage_dressing.gd").doors_on = false
 	call_deferred("_run")
 
 

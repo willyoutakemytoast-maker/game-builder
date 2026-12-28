@@ -79,6 +79,15 @@ func _process(_d):
 			if alphas[i] != alphas[i - 1]: flips += 1
 		check(Juice.defeat_blink_on, "blink switch on by default")
 		check(zeros > 0 and flips >= 4, "defeated enemy blinks (flips %d, zeros %d, ones %d)" % [flips, zeros, ones])
+		# Milk splats: with a sheet, 5-7 splats pop in, hold, then clear.
+		var st = g.level2_street
+		var img := Image.create(320 * 4, 256 * 6, false, Image.FORMAT_RGBA8); img.fill(Color.WHITE)
+		st.milk_tex = ImageTexture.create_from_image(img)
+		st.blind(Vector2(500, 450))
+		check(st.milk_splats.size() >= 5 and st.milk_splats.size() <= 7, "milk splats placed (%d)" % st.milk_splats.size())
+		for i in 200: st.step_butter(1.0 / 60.0, false, Vector2(500, 450), 1)
+		check(st.milk_splats.is_empty(), "milk splats clear after hold + drip")
+		st.milk_tex = null
 		print("arcade_polish_check: fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
 	return false

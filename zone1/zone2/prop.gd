@@ -73,6 +73,22 @@ const STRIP_PIVOT := Vector2(48, 88)
 const STRIP_FPS := 9.0
 const DEBRIS_HOLD := 1.6
 const DEBRIS_FADE := 0.6
+# Props whose effect loops (hydrant water, fusebox arcs, brazier fire) keep
+# animating to the end and leave quickly once the effect stops, instead of
+# freezing on the last frame with the effect stuck mid-air.
+const LOOPER_HOLD := 0.15
+const LOOPER_FADE := 0.4
+# Hydrant jet: a horizontal stream along the floor in the hit direction while
+# the water runs (the host pushes enemies standing in it).
+const JET_REACH := 260.0
+const JET_LANE := 56.0
+# Kane's jet art (props/hydrant_jet.png): a horizontal strip of equal cells,
+# the nozzle at the left middle of each cell, looping at 12 fps. Until it
+# exists nothing extra is drawn (the break sheet's own water shows).
+const JET_TEX_PATH := "res://props/hydrant_jet.png"
+const JET_FRAMES := 6
+static var _jet_tex: Texture2D = null
+static var _jet_checked := false
 
 var kind := "crate"
 var hp := 2
@@ -203,12 +219,28 @@ func step(dt: float) -> void:
 	var f := floori(break_t * FPS)
 	var looping := float(KINDS[kind]["loop"]) > 0.0
 	if f >= 12:
-		f = (8 + (f - 12) % 4) if (looping and fx_timer > 0.0) else 11
+		f = (8 + (f - 12) % 4) if looping else 11
 	sprite.frame = clampi(f, 0, 11)
-	# Hold the debris, then fade it (loopers fade once their effect stops).
-	var settle := maxf(12.0 / FPS, float(KINDS[kind]["loop"])) + DEBRIS_HOLD
-	sprite.modulate.a = clampf(1.0 - (break_t - settle) / DEBRIS_FADE, 0.0, 1.0)
+	# Hold the debris, then fade it. Loopers keep animating and leave quickly
+	# once their effect stops.
+	if looping:
+		var end := maxf(12.0 / FPS, float(KINDS[kind]["loop"])) + LOOPER_HOLD
+		sprite.modulate.a = clampf(1.0 - (break_t - end) / LOOPER_FADE, 0.0, 1.0)
+	else:
+		var settle := 12.0 / FPS + DEBRIS_HOLD
+		sprite.modulate.a = clampf(1.0 - (break_t - settle) / DEBRIS_FADE, 0.0, 1.0)
+	if is_instance_valid(fx_overlay):
+		fx_overlay.queue_redraw()
 	queue_redraw()
+
+
+# The hydrant's jet is running (for the host's push and the drawn stream).
+func jet_active() -> bool:
+	return kind == "hydrant" and not intact and fx_timer > 0.0
+
+
+func jet_dir() -> int:
+	return _jet_dir
 
 
 func done() -> bool:
@@ -227,6 +259,9 @@ class _PropFxOverlay extends Node2D:
 	var owner_prop = null
 
 	func _draw() -> void:
+		if owner_prop != null and owner_prop.kind == "hydrant" and owner_prop.jet_active():
+			_draw_jet_strip()
+			return
 		if owner_prop == null or owner_prop.kind != "fusebox" or not owner_prop.intact:
 			return
 		var clock: float = owner_prop.clock
@@ -237,3 +272,19 @@ class _PropFxOverlay extends Node2D:
 		var f := int(clock * 20.0) % 4
 		var h: float = owner_prop.intact_height()
 		draw_texture_rect_region(arc_tex, Rect2(-22, -h - 4, 44, 44), Rect2(Vector2(f * cell.x, 0.0), cell), Color(1.0, 0.96, 0.65, 0.9))
+
+	func _draw_jet_strip() -> void:
+		var p = owner_prop
+		if not p._jet_checked:
+			p._jet_checked = true
+			p._jet_tex = load(p.JET_TEX_PATH) if ResourceLoader.exists(p.JET_TEX_PATH) else null
+		var tex: Texture2D = p._jet_tex
+		if tex == null:
+			return
+		var cw := float(tex.get_width()) / float(p.JET_FRAMES)
+		var ch := float(tex.get_height())
+		var f: int = int(p.break_t * 12.0) % int(p.JET_FRAMES)
+		var dir: float = float(p.jet_dir())
+		draw_set_transform(Vector2(0, -30), 0.0, Vector2(dir, 1.0))
+		draw_texture_rect_region(tex, Rect2(Vector2(0, -ch * 0.5), Vector2(cw, ch)), Rect2(Vector2(f * cw, 0), Vector2(cw, ch)))
+		draw_set_transform(Vector2.ZERO)
