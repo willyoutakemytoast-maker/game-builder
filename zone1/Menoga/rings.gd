@@ -14,10 +14,13 @@ func _physics_process(dt):
 		wave.emit(k,rules.radii(age,phase)[k])
 	if age>3.11:age=-1.0
 	queue_redraw()
+# Kane's fire ring: 4 x 400x144 at 8 fps, centreline 192x64, scaled to each
+# wave's radius (same 3:1 squash as before).
+const FIRE_RING := preload("res://Menoga/fx/fire_ring.png")
 func _draw():
 	if age<0:return
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var f := int(age*8.0)%4
 	for r in rules.radii(age,phase).values():
-		draw_set_transform(Vector2.ZERO,0,Vector2(1,1.0/3))
-		draw_arc(Vector2.ZERO,r,0,TAU,128,Color("bf3528ad"),24)
-		draw_arc(Vector2.ZERO,r,0,TAU,128,Color("ff8838"),10)
-		draw_arc(Vector2.ZERO,r,0,TAU,128,Color("fff1a8"),4)
+		var k: float = float(r)/192.0
+		draw_texture_rect_region(FIRE_RING, Rect2(Vector2(-200,-72)*k, Vector2(400,144)*k), Rect2(f*400,0,400,144))
