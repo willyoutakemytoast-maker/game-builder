@@ -1,0 +1,31 @@
+{
+ "note": "Arcade intro (Kane's storyboard v1, Mark approved). Each shot is a 960x540 image in intro/frames/. Kane's production art replaces these files later; timing lives here.",
+ "letterbox_top": 42,
+ "shots": [
+  {
+   "image": "01_Mission_Complete.jpg",
+   "seconds": 3.0
+  },
+  {
+   "image": "02_Credits_And_Muffin.jpg",
+   "seconds": 3.0
+  },
+  {
+   "image": "03_Foxu_Empty_Tin.jpg",
+   "seconds": 3.0
+  },
+  {
+   "image": "04_Foxu_Panic.jpg",
+   "seconds": 2.2,
+   "shake": 6.0
+  },
+  {
+   "image": "05_Mags_Summon.jpg",
+   "seconds": 3.0
+  },
+  {
+   "image": "06_No_Answer.jpg",
+   "seconds": 3.2
+  }
+ ]
+}

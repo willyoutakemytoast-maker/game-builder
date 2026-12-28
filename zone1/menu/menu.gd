@@ -11,6 +11,9 @@ const CLUB := preload("res://zone3/backdrop.png")
 const DOORS := preload("res://zone3/gate_doors.png")
 const STREET := preload("res://street/backdrop_v2.png")
 const GAME_SCENE := "res://demo.tscn"
+const INTRO_SCENE := "res://intro/intro.tscn"
+const ATTRACT_IDLE := 20.0          # seconds on the title with no input -> demo
+var attract_idle := 0.0
 
 const W := 960.0
 const H := 540.0
@@ -67,6 +70,10 @@ func _ready() -> void:
 	sign_glow.draw.connect(_draw_sign_glow)
 	add_child(sign_glow)
 	Controls.ensure_loaded()
+	# Arcade boot: the intro plays once before the first title.
+	if not GameState.intro_seen:
+		get_tree().change_scene_to_file.call_deferred(INTRO_SCENE)
+		return
 	if GameState.chosen_hero != "":
 		hero_i = Characters.index_of(GameState.chosen_hero)
 
@@ -84,6 +91,18 @@ func _process(dt: float) -> void:
 		if ready_t >= 0.6 and leaving < 0.0:
 			leaving = 0.0
 	idle_t += dt
+	# Attract mode: left alone on the title, a bot demo plays (random hero).
+	if screen == "title" and leaving < 0.0 and ready_t < 0.0:
+		attract_idle += dt
+		if attract_idle >= ATTRACT_IDLE:
+			attract_idle = 0.0
+			GameState.attract = true
+			GameState.hero_before_demo = GameState.chosen_hero
+			GameState.chosen_hero = Characters.get_by_index(randi() % Characters.count())["id"]
+			get_tree().change_scene_to_file(GAME_SCENE)
+			return
+	else:
+		attract_idle = 0.0
 	ctrl_msg_t = maxf(0.0, ctrl_msg_t - dt)
 	if capturing:
 		capture_t += dt
@@ -99,6 +118,8 @@ func _process(dt: float) -> void:
 # ------------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_pressed():
+		attract_idle = 0.0
 	if leaving >= 0.0 or ready_t >= 0.0:
 		return
 	if screen == "controls" and _controls_input(event):
