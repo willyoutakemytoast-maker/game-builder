@@ -6290,7 +6290,10 @@ func step_zone3_story(dt: float, attack_pressed: bool) -> bool:
 			return true
 		"bonus":
 			if is_instance_valid(bonus):
-				bonus.step(dt, yo_taps + (1 if bonk_tapped else 0))
+				if bonus is BeatBonus:
+					bonus.step(dt, yo_taps, bonk_tapped)   # ATK and SP are separate here
+				else:
+					bonus.step(dt, yo_taps + (1 if bonk_tapped else 0))
 				if bonus.finished():
 					_end_bonus_round()
 			else:
@@ -6373,6 +6376,7 @@ func level_tagline() -> String:
 # in: a balloon pump race against that level's mini-boss and boss. Winning gives one extra life (it carries into the next level; a
 # new run from the results screen starts at START_LIVES as always).
 const BalloonBonus := preload("res://bonus/balloon_bonus.gd")
+const BeatBonus := preload("res://bonus/beat_bonus.gd")   # Level 2: Drop the Beat
 const BONUS_LIFE_CAP := 9
 var bonus: Node2D = null
 var bonus_layer: CanvasLayer = null
@@ -6387,9 +6391,14 @@ func start_bonus_round() -> void:
 	bonus_layer = CanvasLayer.new()
 	bonus_layer.layer = 50          # above the HUD, below the touch controls
 	add_child(bonus_layer)
-	bonus = BalloonBonus.new()
-	bonus_layer.add_child(bonus)
-	bonus.setup(character_id, BalloonBonus.level_lineup(current_level))
+	if BeatBonus.ready_for_level(current_level):
+		bonus = BeatBonus.new()
+		bonus_layer.add_child(bonus)
+		bonus.setup(character_id, BeatBonus.level_lineup(current_level))
+	else:
+		bonus = BalloonBonus.new()
+		bonus_layer.add_child(bonus)
+		bonus.setup(character_id, BalloonBonus.level_lineup(current_level))
 	yo_taps = 0
 	bonk_tapped = false
 
