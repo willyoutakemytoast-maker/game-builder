@@ -48,6 +48,19 @@ func _run() -> void:
 		var lcw := 224 if L6.has(n) else 192
 		expect(ln.get_width() == lcw * 2 and ln.get_height() == 160, "%s stomach-hit strip is 2 cells of %dx160" % [n, lcw])
 		expect(ln.get_region(Rect2i(0, 0, lcw, 160)).get_data() != ln.get_region(Rect2i(lcw, 0, lcw, 160)).get_data(), "%s has two different stomach-hit frames" % n)
+	# Level 3 crabs: 160x128 cells, walk foot line y 124.
+	for n in ["red_snapper", "blue_shell", "sand_creeper", "coconut", "fiddler", "ghost"]:
+		var cg: Image = load("res://enemies/%s/getup.png" % n).get_image()
+		var cl: Image = load("res://enemies/%s/lean.png" % n).get_image()
+		expect(cg.get_width() == 640 and cg.get_height() == 128, "%s get-up strip is 4 cells of 160x128" % n)
+		expect(cl.get_width() == 320 and cl.get_height() == 128, "%s recoil strip is 2 cells of 160x128" % n)
+		expect(cl.get_region(Rect2i(0, 0, 160, 128)).get_data() != cl.get_region(Rect2i(160, 0, 160, 128)).get_data(), "%s has two different recoil frames" % n)
+		var clow := 0
+		for x in range(480, 640):
+			for y in range(110, 128):
+				if cg.get_pixel(x, y).a > 0.5:
+					clow = maxi(clow, y)
+		expect(clow == 124, "%s ends its get-up on y 124 (%d)" % [n, clow])
 	var atk: Image = load("res://enemies/overbaked/attack.png").get_image()
 	expect(atk.get_width() == 768 and atk.get_height() == 160, "Overbaked attack row is 768x160")
 	var g = load("res://demo.tscn").instantiate()
