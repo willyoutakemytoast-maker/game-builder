@@ -89,13 +89,6 @@
  ],
  "ambient": [
   {
-   "file": "z2_vat_ambient.png",
-   "x": 66,
-   "y": 100,
-   "frames": 8,
-   "fps": 8
-  },
-  {
    "file": "z2_pressure_gauge_ambient.png",
    "x": 451,
    "y": 161,

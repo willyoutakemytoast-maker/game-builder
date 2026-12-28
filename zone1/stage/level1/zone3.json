@@ -89,13 +89,6 @@
  ],
  "ambient": [
   {
-   "file": "z3_red_clouds_ambient.png",
-   "x": 447,
-   "y": 22,
-   "frames": 12,
-   "fps": 5
-  },
-  {
    "file": "z3_west_cascade_ambient.png",
    "x": 369,
    "y": 191,
@@ -108,13 +101,6 @@
    "y": 179,
    "frames": 12,
    "fps": 10
-  },
-  {
-   "file": "z3_club_neon_ambient.png",
-   "x": 1814,
-   "y": 50,
-   "frames": 10,
-   "fps": 8
   },
   {
    "file": "z3_hall_chandelier_ambient.png",
