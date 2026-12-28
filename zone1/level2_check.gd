@@ -13,6 +13,7 @@ var failures := 0
 
 
 func _initialize() -> void:
+	preload("res://fx/stage_dressing.gd").doors_on = false   # wave-scripted check: an enemy hidden behind a door can't be shocked
 	call_deferred("_run")
 
 
