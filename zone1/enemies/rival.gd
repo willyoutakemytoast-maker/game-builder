@@ -163,6 +163,10 @@ const SLAM_RANGE := 82.0
 const CRAB_HOT := 0.63           # burn loop shown after a fire hit
 var crab := false
 var crab_sheets := {}
+# Level 6 and 7 casts: their freeze strip is a looping ice shimmer (drawn art), so
+# it plays all 4 frames and the body is not tinted blue on top of it.
+const FREEZE_LOOP_IDS := TMN_IDS_LOCAL
+var freeze_art_drawn := false
 var crab_hot := 0.0
 var crab_hot_green := false
 var crab_slam := false
@@ -246,6 +250,7 @@ func configure_rival(id: String, slot: int) -> void:
 	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id) or TMN_IDS_LOCAL.has(id) or id == "overbaked"
 	if id == "overbaked":
 		summon_t = SUMMON_TIME
+	freeze_art_drawn = FREEZE_LOOP_IDS.has(id)
 	if crab:
 		for k in ["burn", "rosa_burn", "freeze", "extra", "attack"]:
 			var path := "res://enemies/%s/%s.png" % [id, k]
@@ -462,7 +467,10 @@ func _crab_overlay(dt: float) -> void:
 	texture = crab_sheets[key]
 	hframes = 4
 	vframes = 1
-	frame = 3 if key == "freeze" else int(r_clock * 8.0) % 4
+	if key == "freeze":
+		frame = int(r_clock * 6.0) % 4 if freeze_art_drawn else 3
+	else:
+		frame = int(r_clock * 8.0) % 4
 	offset = lay_walk[2]
 
 

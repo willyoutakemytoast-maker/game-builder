@@ -1,0 +1,54 @@
+extends SceneTree
+# The Level 6 and 7 casts have drawn freeze strips: 4 frames of the enemy in ice,
+# with a shimmer that loops while it is frozen, and no blue tint on top. Other
+# kit enemies keep showing their last freeze frame. The Overbaked's attack row
+# has its redrawn spit wind-up and spit in slots 2 and 4.
+
+const L6 := ["pearl", "pip", "collector", "lockjaw", "brimstone"]
+const L7 := ["snap", "feedback", "dead_air", "big_rig", "cut"]
+
+var failures := 0
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func expect(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("freeze_art_check: " + label)
+		print("FAIL: " + label)
+
+
+func _run() -> void:
+	for n in L6 + L7:
+		var img: Image = load("res://enemies/%s/freeze.png" % n).get_image()
+		var cw := 224 if L6.has(n) else 192
+		expect(img.get_width() == cw * 4 and img.get_height() == 160, "%s freeze strip is 4 cells of %dx160 (%dx%d)" % [n, cw, img.get_width(), img.get_height()])
+		var low := 0
+		for x in img.get_width():
+			for y in range(140, 160):
+				if img.get_pixel(x, y).a > 0.5:
+					low = maxi(low, y)
+		expect(low <= 145, "%s stands on the foot line (lowest pixel %d)" % [n, low])
+	var atk: Image = load("res://enemies/overbaked/attack.png").get_image()
+	expect(atk.get_width() == 768 and atk.get_height() == 160, "Overbaked attack row is 768x160")
+	var g = load("res://demo.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	await process_frame
+	g.debug_goto(7, 1)
+	await process_frame
+	var e = g.spawn_thug(Vector2(600, 450), 1, 50, false, "right", "snap")
+	expect(e != null and e.freeze_art_drawn, "snap is marked as having drawn freeze art")
+	e.apply_freeze("check", 9.0)
+	var seen := {}
+	for i in 60:
+		await physics_frame
+		await process_frame
+		seen[e.frame] = true
+	expect(seen.size() >= 3, "a frozen snap loops its freeze strip (%d frames seen)" % seen.size())
+	expect(e.modulate.b < 1.01 and absf(e.modulate.r - e.modulate.b) < 0.05, "a frozen snap is not tinted blue (%s)" % str(e.modulate))
+	print("freeze_art_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+	quit(1 if failures > 0 else 0)

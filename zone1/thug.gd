@@ -404,6 +404,8 @@ func _apply_frozen_tint() -> void:
 		return
 	if freeze_damage_flash > 0.0:
 		modulate = Color(FROZEN_FLASH_TINT.r, FROZEN_FLASH_TINT.g, FROZEN_FLASH_TINT.b, modulate.a)
+	elif get("freeze_art_drawn") == true:
+		modulate = Color(base_tint.r, base_tint.g, base_tint.b, modulate.a)
 	else:
 		var icy := base_tint.lerp(FROZEN_TINT, 0.35)
 		modulate = Color(icy.r, icy.g, icy.b, modulate.a)
