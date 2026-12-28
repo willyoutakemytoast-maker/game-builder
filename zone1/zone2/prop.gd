@@ -47,6 +47,19 @@ const KINDS := {
 	"acid_barrel": {"strip": preload("res://Level4/props/barrel.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	# Level 8 (pixel-art pack): breaks into one support drop
 	"muffin_crate": {"strip": preload("res://Level8/props/muffin_crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	# Levels 2, 6 and 7 (Kane): two heal 2, one heals 3, one drops a support.
+	"speaker_stack": {"strip": preload("res://level2/props/speaker_stack.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"champagne_bucket": {"strip": preload("res://level2/props/champagne_bucket.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"vip_stanchion": {"strip": preload("res://level2/props/vip_stanchion.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"boiler_valve_drum": {"strip": preload("res://level2/props/boiler_valve_drum.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"bone_pile": {"strip": preload("res://Level6/props/bone_pile.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"brimstone_urn": {"strip": preload("res://Level6/props/brimstone_urn.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"soul_lantern": {"strip": preload("res://Level6/props/soul_lantern.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"obsidian_shard": {"strip": preload("res://Level6/props/obsidian_shard.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"flight_case": {"strip": preload("res://Level7/props/flight_case.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"server_crate": {"strip": preload("res://Level7/props/server_crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"camera_dolly": {"strip": preload("res://Level7/props/camera_dolly.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
+	"water_cooler": {"strip": preload("res://Level7/props/water_cooler.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	# Level 5 (Butter kit)
 	"milk": {"strip": preload("res://Level5/props/milk.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
 	"butter_crate": {"strip": preload("res://Level5/props/crate.png"), "cell": Vector2(160, 144), "pivot": Vector2(80, 136), "hp": 1, "loop": 0.0},
