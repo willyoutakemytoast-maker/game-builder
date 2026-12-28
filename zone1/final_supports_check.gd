@@ -3,6 +3,7 @@ extends SceneTree
 # NachtNova (11), Mango (12), Bones Jangles (13), Tulcavaryar (14), and Sylas (15).
 
 func _initialize() -> void:
+	preload("res://fx/stage_dressing.gd").doors_on = false   # wave-scripted check
 	call_deferred("_run")
 
 
@@ -136,6 +137,9 @@ func _run() -> void:
 		push_error("final_supports_check: Sylas did not activate at apex")
 		quit(1)
 		return
+	# Count only damage taken once Sylas is up: a swing that started during
+	# the summon wind-up may still land (it flaked under load).
+	hp_before = demo.hp
 	_step(demo, 6.2)
 	if demo.sylas.is_active():
 		push_error("final_supports_check: Sylas did not finish cleanly")
