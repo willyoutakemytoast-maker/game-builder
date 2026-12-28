@@ -5160,6 +5160,14 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			# Hit reaction: light hits recoil, heavy ones knock the hero down.
 			# (Bosses play their own reactions through boss_hit_player.)
 			var react := "" if (e.has_method("is_boss_body") or not ENEMY_HIT_REACTIONS) else enemy_hit_reaction(e)
+			# Snap's flash dazes, Feedback's cable and the Collector's hook pull
+			# (drawn hero strips), in place of the plain recoil.
+			if react != "" and is_instance_valid(hero_react) and not bool(hero_react.TIMELINES[react]["down"]):
+				var move_contact := str(e.get("last_contact"))
+				if move_contact == "flash" and hero_react.has_clip(&"dazed"):
+					react = "dazed"
+				elif (move_contact == "cable" or move_contact == "hook") and hero_react.has_clip(&"pulled"):
+					react = "pulled"
 			var knockdown: bool = react != "" and bool(hero_react.TIMELINES[react]["down"])
 			if knockdown and is_instance_valid(hero_react) and hero_react.play_hit(react, e.position.x):
 				var dur := 0.0
