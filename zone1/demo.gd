@@ -2006,6 +2006,50 @@ func _step_zone2_props(dt: float, attacking: bool) -> void:
 		if attacking and _prop_hit_cd <= 0.0 and p.intact and hero_reaches_prop(p):
 			_prop_hit_cd = 0.22
 			p.take_hit(feet.x)
+		if p.intact and SCENERY_KINDS.has(str(p.kind)):
+			_scenery_crash(p)
+
+
+# --- Breakable scenery (Mark approved 2026-12-28; Final Fight / Simpsons) ---
+# One marked prop type per level shatters when an enemy is knocked into it:
+# flung through the air (launch / knockback) or smashed into the background.
+# The prop breaks with its own break art and keeps its usual reward; the
+# enemy takes no extra damage.
+const SCENERY_KINDS := ["champagne_bucket", "citrus_crate", "muffin_crate"]   # Level 2, 4, 8
+const SCENERY_LANE := 30.0
+
+
+func _scenery_hitter(p: Node2D) -> Node2D:
+	var reach: float = (p.intact_half_width() if p.has_method("intact_half_width") else 30.0) + 18.0
+	for s in smashes:
+		var e: Node2D = s["e"]
+		if not is_instance_valid(e):
+			continue
+		var u := clampf(float(s["t"]) / SMASH_TIME, 0.0, 1.0)
+		var ground: Vector2 = (s["from"] as Vector2).lerp(s["to"], 1.0 - pow(1.0 - u, 2.0))
+		if absf(ground.x - p.position.x) < reach and absf(ground.y - p.position.y) < SCENERY_LANE:
+			return e
+	for e in enemies:
+		if not is_instance_valid(e) or not ("reaction" in e) or e.reaction == null:
+			continue
+		if not e.reaction.is_airborne():
+			continue
+		if absf(e.position.x - p.position.x) < reach and absf(e.position.y - p.position.y) < SCENERY_LANE:
+			return e
+	return null
+
+
+func _scenery_crash(p: Node2D) -> void:
+	var e := _scenery_hitter(p)
+	if e == null:
+		return
+	p.hp = 1
+	p.take_hit(e.position.x)
+	play_sfx("break", 3.0)
+	camera_shake_time = maxf(camera_shake_time, 0.12)
+	camera_shake_amp = maxf(camera_shake_amp, 4.0)
+	if is_instance_valid(fx):
+		fx.hit_flash(p.position - Vector2(0, 30), "hit_heavy")
 
 # Prop surprises (Mark's idea): breaking a plain prop sometimes explodes
 # (2 damage and a launch to enemies close by) or pops a cork/bolt into the
