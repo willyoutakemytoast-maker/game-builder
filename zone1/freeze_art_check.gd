@@ -2,7 +2,8 @@ extends SceneTree
 # The Level 6 and 7 casts have drawn freeze strips: 4 frames of the enemy in ice,
 # with a shimmer that loops while it is frozen, and no blue tint on top. Other
 # kit enemies keep showing their last freeze frame. The Overbaked's attack row
-# has its redrawn spit wind-up and spit in slots 2 and 4.
+# has its redrawn spit wind-up and spit in slots 2 and 4. Enemies with a drawn
+# get-up strip play it while recovering from a knockdown.
 
 const L6 := ["pearl", "pip", "collector", "lockjaw", "brimstone"]
 const L7 := ["snap", "feedback", "dead_air", "big_rig", "cut"]
@@ -50,5 +51,19 @@ func _run() -> void:
 		seen[e.frame] = true
 	expect(seen.size() >= 3, "a frozen snap loops its freeze strip (%d frames seen)" % seen.size())
 	expect(e.modulate.b < 1.01 and absf(e.modulate.r - e.modulate.b) < 0.05, "a frozen snap is not tinted blue (%s)" % str(e.modulate))
+	# A drawn get-up strip plays through the recovery (the Overbaked has one).
+	g.debug_goto(8, 1)
+	await process_frame
+	var ob = g.spawn_overbaked(Vector2(820, 450))
+	ob.summon_t = 0.0
+	await process_frame
+	ob.reaction.start_knockdown(1)
+	var getup_frames := {}
+	for i in 120:
+		await physics_frame
+		await process_frame
+		if ob.reaction.is_recovering() and ob.texture == ob.crab_sheets.get("getup"):
+			getup_frames[ob.frame] = true
+	expect(getup_frames.size() >= 3, "the Overbaked plays its get-up frames while recovering (%d seen)" % getup_frames.size())
 	print("freeze_art_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

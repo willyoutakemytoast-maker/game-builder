@@ -252,7 +252,7 @@ func configure_rival(id: String, slot: int) -> void:
 		summon_t = SUMMON_TIME
 	freeze_art_drawn = FREEZE_LOOP_IDS.has(id)
 	if crab:
-		for k in ["burn", "rosa_burn", "freeze", "extra", "attack"]:
+		for k in ["burn", "rosa_burn", "freeze", "extra", "attack", "getup"]:
 			var path := "res://enemies/%s/%s.png" % [id, k]
 			if ResourceLoader.exists(path):
 				crab_sheets[k] = load(path)
@@ -455,6 +455,18 @@ func _crab_overlay(dt: float) -> void:
 	if not crab:
 		return
 	crab_hot = maxf(0.0, crab_hot - dt)
+	# Drawn get-up (4 frames) over the reaction's own recovery window, so the
+	# timing is unchanged: push up, kneel, rise, stand.
+	if crab_sheets.has("getup") and reaction != null and reaction.is_recovering() and not is_frozen():
+		var window: float = maxf(0.01, reaction.profile.getup_kneel_threshold)
+		var u := clampf(1.0 - reaction.down_timer / window, 0.0, 0.999)
+		texture = crab_sheets["getup"]
+		hframes = 4
+		vframes = 1
+		frame = int(u * 4.0)
+		offset = lay_walk[2]
+		rotation = 0.0
+		return
 	var key := ""
 	if is_frozen():
 		key = "freeze"
