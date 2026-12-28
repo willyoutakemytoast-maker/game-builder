@@ -1,90 +1,134 @@
 {
-  "foreground": [
-    {
-      "file": "fg_1F1.png",
-      "x": 470,
-      "y": 476
-    },
-    {
-      "file": "fg_1F2.png",
-      "x": 1140,
-      "y": 479
-    },
-    {
-      "file": "fg_1F3.png",
-      "x": 1760,
-      "y": 476
-    },
-    {
-      "file": "fg_1F4.png",
-      "x": 2280,
-      "y": 479
-    }
-  ],
-  "doors": [
-    {
-      "id": "1A",
-      "open": "z1_1A_open.png",
-      "front": "z1_1A_front.png",
-      "rect": [
-        116,
-        122,
-        202,
-        206
-      ],
-      "exit": [
-        216,
-        390
-      ],
-      "face": "right"
-    },
-    {
-      "id": "1B",
-      "open": "z1_1B_open.png",
-      "front": "z1_1B_front.png",
-      "rect": [
-        690,
-        232,
-        200,
-        94
-      ],
-      "exit": [
-        790,
-        390
-      ],
-      "face": "right"
-    },
-    {
-      "id": "1C",
-      "open": "z1_1C_open.png",
-      "front": "z1_1C_front.png",
-      "rect": [
-        2223,
-        147,
-        122,
-        179
-      ],
-      "exit": [
-        2240,
-        390
-      ],
-      "face": "left"
-    },
-    {
-      "id": "1D",
-      "open": "z1_1D_open.png",
-      "front": "z1_1D_front.png",
-      "rect": [
-        2386,
-        133,
-        131,
-        195
-      ],
-      "exit": [
-        2444,
-        390
-      ],
-      "face": "left"
-    }
-  ]
+ "foreground": [
+  {
+   "file": "fg_1F1.png",
+   "x": 470,
+   "y": 476
+  },
+  {
+   "file": "fg_1F2.png",
+   "x": 1140,
+   "y": 479
+  },
+  {
+   "file": "fg_1F3.png",
+   "x": 1760,
+   "y": 476
+  },
+  {
+   "file": "fg_1F4.png",
+   "x": 2280,
+   "y": 479
+  }
+ ],
+ "doors": [
+  {
+   "id": "1A",
+   "open": "z1_1A_open.png",
+   "front": "z1_1A_front.png",
+   "rect": [
+    116,
+    122,
+    202,
+    206
+   ],
+   "exit": [
+    216,
+    390
+   ],
+   "face": "right"
+  },
+  {
+   "id": "1B",
+   "open": "z1_1B_open.png",
+   "front": "z1_1B_front.png",
+   "rect": [
+    690,
+    232,
+    200,
+    94
+   ],
+   "exit": [
+    790,
+    390
+   ],
+   "face": "right"
+  },
+  {
+   "id": "1C",
+   "open": "z1_1C_open.png",
+   "front": "z1_1C_front.png",
+   "rect": [
+    2223,
+    147,
+    122,
+    179
+   ],
+   "exit": [
+    2240,
+    390
+   ],
+   "face": "left"
+  },
+  {
+   "id": "1D",
+   "open": "z1_1D_open.png",
+   "front": "z1_1D_front.png",
+   "rect": [
+    2386,
+    133,
+    131,
+    195
+   ],
+   "exit": [
+    2444,
+    390
+   ],
+   "face": "left"
+  }
+ ],
+ "ambient": [
+  {
+   "file": "z1_crowd_left_ambient.png",
+   "x": 650,
+   "y": 127,
+   "frames": 8,
+   "fps": 5
+  },
+  {
+   "file": "z1_crowd_center_ambient.png",
+   "x": 957,
+   "y": 151,
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "file": "z1_crowd_right_ambient.png",
+   "x": 1446,
+   "y": 127,
+   "frames": 8,
+   "fps": 5
+  },
+  {
+   "file": "z1_disco_ambient.png",
+   "x": 986,
+   "y": 0,
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "file": "z1_dj_meter_ambient.png",
+   "x": 1970,
+   "y": 164,
+   "frames": 8,
+   "fps": 8
+  },
+  {
+   "file": "z1_club_sign_ambient.png",
+   "x": 1885,
+   "y": 60,
+   "frames": 8,
+   "fps": 4
+  }
+ ]
 }

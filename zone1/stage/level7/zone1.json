@@ -1,90 +1,120 @@
 {
-  "foreground": [
-    {
-      "file": "fg_1F1.png",
-      "x": 270,
-      "y": 477
-    },
-    {
-      "file": "fg_1F2.png",
-      "x": 940,
-      "y": 478
-    },
-    {
-      "file": "fg_1F3.png",
-      "x": 1600,
-      "y": 477
-    },
-    {
-      "file": "fg_1F4.png",
-      "x": 2280,
-      "y": 478
-    }
-  ],
-  "doors": [
-    {
-      "id": "1A",
-      "open": "z1_1A_open.png",
-      "front": "z1_1A_front.png",
-      "rect": [
-        64,
-        89,
-        199,
-        240
-      ],
-      "exit": [
-        165,
-        373
-      ],
-      "face": "right"
-    },
-    {
-      "id": "1B",
-      "open": "z1_1B_open.png",
-      "front": "z1_1B_front.png",
-      "rect": [
-        573,
-        89,
-        199,
-        240
-      ],
-      "exit": [
-        675,
-        373
-      ],
-      "face": "right"
-    },
-    {
-      "id": "1C",
-      "open": "z1_1C_open.png",
-      "front": "z1_1C_front.png",
-      "rect": [
-        1074,
-        97,
-        230,
-        232
-      ],
-      "exit": [
-        1188,
-        373
-      ],
-      "face": "left"
-    },
-    {
-      "id": "1D",
-      "open": "z1_1D_open.png",
-      "front": "z1_1D_front.png",
-      "rect": [
-        2069,
-        98,
-        143,
-        230
-      ],
-      "exit": [
-        2140,
-        373
-      ],
-      "face": "left"
-    }
-  ]
+ "foreground": [
+  {
+   "file": "fg_1F1.png",
+   "x": 270,
+   "y": 477
+  },
+  {
+   "file": "fg_1F2.png",
+   "x": 940,
+   "y": 478
+  },
+  {
+   "file": "fg_1F3.png",
+   "x": 1600,
+   "y": 477
+  },
+  {
+   "file": "fg_1F4.png",
+   "x": 2280,
+   "y": 478
+  }
+ ],
+ "doors": [
+  {
+   "id": "1A",
+   "open": "z1_1A_open.png",
+   "front": "z1_1A_front.png",
+   "rect": [
+    64,
+    89,
+    199,
+    240
+   ],
+   "exit": [
+    165,
+    373
+   ],
+   "face": "right"
+  },
+  {
+   "id": "1B",
+   "open": "z1_1B_open.png",
+   "front": "z1_1B_front.png",
+   "rect": [
+    573,
+    89,
+    199,
+    240
+   ],
+   "exit": [
+    675,
+    373
+   ],
+   "face": "right"
+  },
+  {
+   "id": "1C",
+   "open": "z1_1C_open.png",
+   "front": "z1_1C_front.png",
+   "rect": [
+    1074,
+    97,
+    230,
+    232
+   ],
+   "exit": [
+    1188,
+    373
+   ],
+   "face": "left"
+  },
+  {
+   "id": "1D",
+   "open": "z1_1D_open.png",
+   "front": "z1_1D_front.png",
+   "rect": [
+    2069,
+    98,
+    143,
+    230
+   ],
+   "exit": [
+    2140,
+    373
+   ],
+   "face": "left"
+  }
+ ],
+ "ambient": [
+  {
+   "file": "z1_conduit_ambient.png",
+   "x": 272,
+   "y": 14,
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "file": "z1_depth_ambient.png",
+   "x": 1480,
+   "y": 107,
+   "frames": 8,
+   "fps": 5
+  },
+  {
+   "file": "z1_gauge_ambient.png",
+   "x": 2218,
+   "y": 128,
+   "frames": 8,
+   "fps": 6
+  },
+  {
+   "file": "z1_vent_ambient.png",
+   "x": 2493,
+   "y": 255,
+   "frames": 8,
+   "fps": 5
+  }
+ ]
 }
