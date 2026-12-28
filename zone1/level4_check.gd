@@ -152,10 +152,16 @@ func _run() -> void:
 		st.citrus_wait = 0.01
 		st.step_citrus(0.02, true, g.feet, 1)
 		var kind: String = ["fall", "press", "pipe"][z - 1]
+		if kind == "pipe":
+			var near_pipe := false
+			for pp in st.L4_PIPES:
+				if st.citrus.size() == 1 and absf(float(st.citrus[0]["x"]) - float(pp[0])) < 1.0: near_pipe = true
+			expect(near_pipe, "the drip comes from one of the fixed ceiling pipes")
 		expect(st.citrus.size() == 1 and st.citrus[0]["type"] == kind, "Zone %d: the %s is announced" % [z, kind])
 		expect(st.citrus_hits(g.feet).is_empty(), "the warning itself is harmless (%s)" % kind)
 		var h: Dictionary = st.citrus[0]
 		h["x"] = g.feet.x
+		h["y"] = g.feet.y      # zone 3 drips come from the nearest fixed pipe's lane
 		h["t"] = 0.05
 		var crab = g.spawn_thug(Vector2(g.feet.x + 20.0, 450), 1, 7, true, "right", "squeeze")
 		crab.set_meta("entered", true)

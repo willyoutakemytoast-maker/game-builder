@@ -3027,11 +3027,19 @@ func start_wave() -> void:
 	# Door entrance this wave? Sometimes, for one random edge enemy.
 	var door_pick := -1
 	if StageDressingScript.doors_on and randf() < StageDressingScript.door_chance:
+		# Mark: set-piece entrances suit the heavies, so a tough or heavyweight
+		# enemy gets the door when the wave has one; otherwise any edge enemy.
 		var edge: Array = []
+		var heavy: Array = []
 		for k in wave.thugs.size():
 			if str(wave.thugs[k][2]) != "bottom":
 				edge.append(k)
-		if not edge.is_empty():
+				var role := EnemyArchetypesRef.role_of(str(wave.thugs[k][4]) if wave.thugs[k].size() >= 5 else "standard")
+				if bool(wave.thugs[k][1]) or role in ["heavy", "blocker", "charger"]:
+					heavy.append(k)
+		if not heavy.is_empty():
+			door_pick = int(heavy.pick_random())
+		elif not edge.is_empty():
 			door_pick = int(edge.pick_random())
 	var door_used := false
 	var spec_i := -1
