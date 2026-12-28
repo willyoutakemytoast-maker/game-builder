@@ -199,6 +199,7 @@ func live_count() -> int:
 const HIT_FPS := 30.0
 var _hit_sheets := {}
 var drawn_hits := 0               # for tests
+var _hits_layer: Node2D = null
 
 
 func _hit_sheet(kind: String) -> Texture2D:
@@ -223,7 +224,11 @@ func hit_flash(pos: Vector2, kind: String, flip: bool = false) -> bool:
 	s.position = pos
 	s.flip_h = flip
 	s.z_index = 5
-	add_child(s)
+	if _hits_layer == null:
+		_hits_layer = Node2D.new()
+		_hits_layer.name = "DrawnHits"
+		add_child(_hits_layer)
+	_hits_layer.add_child(s)
 	drawn_hits += 1
 	var tw := s.create_tween()
 	for i in count:

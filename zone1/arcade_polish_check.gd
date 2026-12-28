@@ -45,6 +45,11 @@ func _process(_d):
 		check(g.sfx.plays == before + 1, "a hit plays one sound (%d -> %d)" % [before, g.sfx.plays])
 		check(g.fx.drawn_hits == hits_before + 1, "a drawn hit flash plays when its sheet exists")
 		check(g.fx.hit_flash(Vector2.ZERO, "hit_nonexistent") == false, "a missing sheet draws nothing")
+		for k in ["hit_light", "hit_heavy", "hit_finisher", "hit_block", "hit_fire", "hit_ice", "hit_shock"]:
+			check(ResourceLoader.exists("res://fx/hits/%s.png" % k), "Kane's %s is installed" % k)
+		var d0: int = g.fx.drawn_hits
+		e.apply_freeze("test", 0.3)
+		check(g.fx.drawn_hits == d0 + 1, "freezing an enemy plays the ice flash")
 		var f = e.get_node_or_null("HitFlash")
 		check(f != null and f.visible, "hit flash shows on the enemy")
 		if f != null:
