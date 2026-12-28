@@ -14,10 +14,11 @@ const CLIPS := {
 	"hero_hurt": preload("res://sfx/hero_hurt.wav"),
 	"thud": preload("res://sfx/thud.wav"),
 	"break": preload("res://sfx/break.wav"),
+	"heartbeat": preload("res://sfx/heartbeat.wav"),   # LAST CALL, 1 HP
 }
 # Loudness per clip (dB) and the shortest gap between two plays of one clip.
 const VOLUME := {"hit_light": -7.0, "hit_heavy": -5.0, "hit_finisher": -3.0, "hit_block": -8.0,
-	"hero_hurt": -5.0, "thud": -9.0, "break": -6.0}
+	"hero_hurt": -5.0, "thud": -9.0, "break": -6.0, "heartbeat": -12.0}
 const MIN_GAP_MS := 45
 const VOICES := 8
 

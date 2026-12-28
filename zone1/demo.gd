@@ -5692,7 +5692,62 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	step_idle_anim(dt, attack, special_press)
 	step_respawn_guard(dt)   # last, so the blink wins over the hit tint
 
+# --- LAST CALL low-health warning (Mark approved, 2026-12-28) ---------------
+# At 2 HP or less a small neon LAST CALL sign lights by the health bar (one
+# short shake as it comes on), the hero idles worn out (idle_anim_fx), and at
+# 1 HP the sign pulses slowly with a quiet heartbeat. Reduced-flash mode holds
+# the sign steady with no flicker, shake or pulse. Nothing changes gameplay.
+const LAST_CALL_HP := 2
+const HEARTBEAT_EVERY := 0.95
+static var reduced_flash := false
+var last_call_t := -1.0          # seconds since health dropped into LAST CALL; -1 = not low
+var _heartbeat_t := 0.0
+
+
+func is_last_call() -> bool:
+	return hp > 0 and hp <= LAST_CALL_HP
+
+
+func step_last_call(dt: float) -> void:
+	if is_last_call():
+		last_call_t = 0.0 if last_call_t < 0.0 else last_call_t + dt
+	else:
+		last_call_t = -1.0
+	if idle_anim != null:
+		idle_anim.low_health = is_last_call()
+	if hp == 1:
+		_heartbeat_t -= dt
+		if _heartbeat_t <= 0.0:
+			play_sfx("heartbeat")
+			_heartbeat_t = HEARTBEAT_EVERY
+	else:
+		_heartbeat_t = 0.0
+
+
+# Sign frame (0 off, 1-2 lighting, 3 lit, 4 dim) for the HUD.
+func last_call_frame() -> int:
+	if last_call_t < 0.0:
+		return 0
+	if reduced_flash:
+		return 3
+	if last_call_t < 0.11:
+		return 1
+	if last_call_t < 0.24:
+		return 2
+	if hp == 1:
+		return 3 if fmod(last_call_t - 0.24, 1.5) < 0.75 else 4
+	return 3
+
+
+# Short shake of the health bar as LAST CALL comes on (x offset, HUD pixels).
+func last_call_shake() -> float:
+	if reduced_flash or last_call_t < 0.0 or last_call_t >= 0.3:
+		return 0.0
+	return roundf(sin(last_call_t * 70.0) * 2.0 * (1.0 - last_call_t / 0.3))
+
+
 func step_idle_anim(dt: float, attack: bool = false, special_press: bool = false) -> void:
+	step_last_call(dt)
 	if idle_anim == null:
 		return
 	var can_idle := (
