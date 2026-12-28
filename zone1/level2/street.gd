@@ -137,9 +137,14 @@ const PIPE_DROP := preload("res://Level4/fx/pipe_drop.png")      # 6 x 160x120, 
 const ACID_STREAM := preload("res://Level4/fx/acid_stream.png")  # 4 x 48x320, tiles vertically
 const ACID_SPLASH := preload("res://Level4/fx/acid_splash.png")  # 6 x 192x96, origin (96,84)
 const PIPE_TOP := 44.0          # top of the play picture
+const CREAM_PIPE := preload("res://Level5/fx/butter_pipe_drop.png")   # Kane: 6 x 160x120, mouth (80,84)
+const CREAM_STREAM := preload("res://Level5/fx/cream_stream.png")     # Kane: 4 x 48x320, tiles; at pipe (56,78)
+const ROD_TOP := preload("res://Level4/fx/press_rod_top.png")         # Kane: 58x22, join (29,22)
+const ROD_SHAFT := preload("res://Level4/fx/press_rod_shaft.png")     # Kane: 36x32, tiles
+const ROD_BOTTOM := preload("res://Level4/fx/press_rod_bottom.png")   # Kane: 56x18, joins (28,0)/(28,18)
 const PIPE_NOZZLE := [9.0, 22.0, 40.0, 59.0, 75.0, 84.0]
-const ACID_MOUTH_X := 0.0       # stream centred on the pipe; Kane redraws the pipe so its mouth fits the 48 px stream (Mark)
-const ACID_MOUTH_TOP := 74.0    # top of the dark opening in the down frame
+const ACID_MOUTH_X := 0.0       # Kane's pipe: mouth x 58-101 = stream x-24 + cols 2-45
+const ACID_MOUTH_TOP := 78.0    # Kane: stream starts 6 px inside the dark throat (pipe-fit manifest)
 const ACID_W := 48.0            # the stream art at full width
 
 
@@ -152,6 +157,29 @@ static func pipe_drop_frame(t: float) -> int:
 	if t < 1.25:
 		return 5                                       # down and pouring
 	return clampi(5 - int((t - 1.25) * 15.0), 0, 5)    # back up
+
+
+# Level 5 cream pour (Mark: from the ceiling like Level 4). Same hazard
+# timing as before: warned from t=-0.82, live 0..0.73. The pipe slides down
+# during the warning, pours, and is back up by 0.73.
+static func cream_pipe_frame(t: float) -> int:
+	if t < -0.82 or t >= 0.73:
+		return -1
+	if t < -0.32:
+		return clampi(int((t + 0.82) * 12.0), 0, 5)
+	if t < 0.45:
+		return 5
+	return clampi(5 - int((t - 0.45) * 21.0), 0, 5)
+
+
+static func cream_span(t: float, floor_y: float) -> Array:
+	var top := PIPE_TOP + 78.0
+	if t < -0.12 or t >= 0.45:
+		return []
+	var bottom := floor_y if t >= 0.0 else lerpf(top, floor_y, (t + 0.12) / 0.12)
+	if t > 0.33:
+		top = lerpf(top, floor_y, (t - 0.33) / 0.12)
+	return [top, bottom]
 
 
 # Floor impact: splashes up, keeps splashing while the acid pours, then
@@ -668,6 +696,23 @@ func _draw_butter_floor() -> void:
 				tiles_layer.draw_texture_rect_region(L5_ART["blade"], Rect2(Vector2(x - 64, y - 96), Vector2(128, 104)), Rect2((int(t * 15.0) % 4) * 128, 0, 128, 104), Color(1, 1, 1, clampf((1.7 - t) / 0.25, 0.0, 1.0)))
 
 
+# Kane's press rod: top collar at the ceiling, shaft tiled down, bottom
+# coupling on the press head. Short spans clip the shaft (never stretch).
+func _draw_press_rod(x: float, top_y: float, head_y: float) -> void:
+	var span := head_y - top_y
+	if span <= 0.0:
+		return
+	var shaft_from := top_y + 22.0
+	var shaft_to := head_y - 18.0
+	var yy := shaft_from
+	while yy < shaft_to - 0.5:
+		var seg := minf(32.0, shaft_to - yy)
+		top_layer.draw_texture_rect_region(ROD_SHAFT, Rect2(Vector2(roundf(x - 18.0), roundf(yy)), Vector2(36, seg)), Rect2(0, 0, 36, seg))
+		yy += seg
+	top_layer.draw_texture(ROD_BOTTOM, Vector2(roundf(x - 28.0), roundf(maxf(top_y, head_y - 18.0))))
+	top_layer.draw_texture(ROD_TOP, Vector2(roundf(x - 29.0), roundf(top_y)))
+
+
 func _draw_butter_top() -> void:
 	for h in butter:
 		if h["type"] != "pour":
@@ -675,11 +720,17 @@ func _draw_butter_top() -> void:
 		var t: float = h["t"]
 		var x: float = h["x"]
 		var y: float = h["y"]
-		top_layer.draw_rect(Rect2(x - 177, y - 167, 56, 51), Color("301025"))
-		top_layer.draw_rect(Rect2(x - 175, y - 164, 53, 46), Color("a55a2e"))
-		top_layer.draw_rect(Rect2(x - 175, y - 157, 53, 7), Color("ffdb92"))
-		var pf := 0 if t < -0.53 else (1 if t < 0.0 else (2 if t < 0.16 else 3))
-		top_layer.draw_texture_rect_region(L5_ART["pipe"], Rect2(Vector2(x - 151, y - 211), Vector2(208, 220)), Rect2(pf * 208, 0, 208, 220))
+		var qf := cream_pipe_frame(t)
+		if qf >= 0:
+			top_layer.draw_texture_rect_region(CREAM_PIPE, Rect2(Vector2(x - 80, PIPE_TOP), Vector2(160, 120)), Rect2(qf * 160, 0, 160, 120))
+		var span := cream_span(t, y)
+		if not span.is_empty():
+			var sf := int(t * 12.0 + 8.0) % 4
+			var yy: float = span[0]
+			while yy < float(span[1]) - 0.5:
+				var seg := minf(320.0, float(span[1]) - yy)
+				top_layer.draw_texture_rect_region(CREAM_STREAM, Rect2(Vector2(x - 24.0, yy), Vector2(48, seg)), Rect2(sf * 48, 0, 48, seg))
+				yy += seg
 	if milk_tex != null and not milk_splats.is_empty():
 		_draw_milk()
 	elif blind_t > 0.0:
@@ -797,8 +848,7 @@ func _draw_top() -> void:
 			"press":
 				var dist := clampf(maxf((-t - 0.01) * 3.5, (t - 0.21) * 3.4), 0.0, 1.0)
 				var v := y - 217.0 * dist
-				top_layer.draw_rect(Rect2(x - 15, 44, 30, maxf(0.0, v - 93.0)), Color("41233a"))
-				top_layer.draw_rect(Rect2(x - 8, 44, 10, maxf(0.0, v - 93.0)), Color("9e6f5c"))
+				_draw_press_rod(x, 44.0, 44.0 + maxf(0.0, v - 93.0))
 				var pf := 2 - roundi(dist * 2.0)
 				top_layer.draw_texture_rect_region(L4_ART["press"], Rect2(Vector2(x - 80, v - 232), Vector2(160, 240)), Rect2(pf * 160, 0, 160, 240))
 			"pipe":

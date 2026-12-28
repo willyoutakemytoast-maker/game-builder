@@ -141,7 +141,7 @@ func setup(hero_id: String, lineup: Array, seed_value: int = -1) -> void:
 		rng.randomize()
 	notes = make_chart(rng.randi())
 	touch_input = OS.has_feature("mobile")
-	for k in ["note_gold", "note_blue", "note_hit", "hit_line"]:
+	for k in ["note_gold", "note_blue", "note_hit", "hit_line", "beat_ring"]:
 		var p: String = ART_DIR + k + ".png"
 		art[k] = load(p) if ResourceLoader.exists(p) else null
 	if ResourceLoader.exists(ART_DIR + "backdrop.png"):
@@ -376,10 +376,14 @@ func _draw_bar() -> void:
 	else:
 		draw_rect(Rect2(60, BAR_Y - 12, 840, 24), Color(0.05, 0.0, 0.08, 0.75))
 		draw_rect(Rect2(60, BAR_Y - 1, 840, 2), Color(1, 0.8, 0.5, 0.5))
-	# target ring
-	var pulse := 1.0 + 0.08 * maxf(0.0, cos(TAU * song_t / BEAT)) if state == "play" else 1.0
-	draw_arc(Vector2(RING_X, BAR_Y), 26.0 * pulse, 0, TAU, 32, Color(1, 1, 1, 0.9), 3.0)
-	draw_arc(Vector2(RING_X, BAR_Y), 20.0 * pulse, 0, TAU, 32, Color(1, 1, 1, 0.35), 2.0)
+	# target ring: Kane's beat_ring, frame 1 on each beat (6 frames per beat)
+	var ring: Texture2D = art.get("beat_ring")
+	if ring != null:
+		var phase := fposmod(song_t, BEAT) / BEAT if state == "play" else 0.0
+		var rf := clampi(int(phase * 6.0), 0, 5)
+		draw_texture_rect_region(ring, Rect2(Vector2(RING_X - 32, BAR_Y - 32), Vector2(64, 64)), Rect2(rf * 64, 0, 64, 64))
+	else:
+		draw_arc(Vector2(RING_X, BAR_Y), 26.0, 0, TAU, 32, Color(1, 1, 1, 0.9), 3.0)
 	if state != "play":
 		return
 	for n in notes:
