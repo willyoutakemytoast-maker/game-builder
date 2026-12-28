@@ -139,6 +139,20 @@ func _boneyard_v2(cam: int) -> void:
 		_bone_frame(_bone["embers"], (dk + i) % 8, Vector2i(192, 120), BONEYARD_EMBERS[i], cam)
 
 
+# Kane's sky cells (Level6/fx/sky): each particle is one cell of a strip,
+# chosen by the same tone and size the code always picked.
+const SKY_WARM := preload("res://Level6/fx/sky/cinders_warm.png")        # 12 x 8x8: size*4 + tone
+const SKY_RIFT := preload("res://Level6/fx/sky/cinders_rift.png")        # 9 x 8x8: size*3 + tone
+const SKY_GLINT := preload("res://Level6/fx/sky/lava_surface_glint.png") # 16 x 16x6: colour*8 + (length-2)
+const SKY_PORTAL := preload("res://Level6/fx/sky/portal_spark.png")      # 6 x 8x8: form*2 + colour
+const WARM_TONES := ["ff7015", "fcac36", "e33e16", "ffe598"]
+const RIFT_TONES := ["66ffc7", "e96697", "87ebef"]
+
+
+func _cell(t: Texture2D, frame: int, cw: int, ch: int, x: int, y: int) -> void:
+	draw_texture_rect_region(t, Rect2(x, y, cw, ch), Rect2(frame * cw, 0, cw, ch))
+
+
 func _pixel(x: float, y: float, w: int, h: int, hex: String) -> void:
 	var u := roundi(x) - _offset
 	var v := roundi(y)
@@ -214,7 +228,11 @@ func _sea() -> void:
 		if cos(phase) < 0.12:
 			continue
 		var x := posmod(j * 437 + 89, 1790) + roundi(7.0 * sin(phase))
-		_pixel(x, 288 + j * 17 % 38, 1 + roundi((3 + j % 11) * cos(phase)), 1, "ff6c0c" if j % 3 else "ce3309")
+		var gl := clampi(1 + roundi((3 + j % 11) * cos(phase)), 2, 9)
+		var gu := roundi(x) - _offset
+		var gv := 288 + j * 17 % 38
+		if gu + gl > 0 and gu < 960:
+			_cell(SKY_GLINT, (0 if j % 3 else 1) * 8 + gl - 2, 16, 6, roundi(x) - 2, gv - 2)
 
 
 # The two coils roll through the pool surface (local y 59) with wakes.
@@ -290,7 +308,15 @@ func _rift() -> void:
 		var t := fposmod(_time * 0.35 + i * 0.617, 1.0)
 		var a := i * 8.18 + _time * 2.0 + t
 		var r := 62.0 + t * 32.0
-		_pixel(1432.0 + r * cos(a), 95.0 + r * sin(a), 2 + i % 2, 2, "fff68b" if i % 4 == 0 else "ff9516")
+		var px := roundi(1432.0 + r * cos(a))
+		var py := roundi(95.0 + r * sin(a))
+		if px - _offset + 3 > 0 and px - _offset < 960 and py >= 0 and py + 2 <= 330:
+			_cell(SKY_PORTAL, (1 + i % 2) * 2 + (1 if i % 4 == 0 else 0), 8, 8, px - 3, py - 3)
+
+
+func _spark(t: Texture2D, tones: int, tone: int, size: int, a: int, b: int) -> void:
+	if a >= 0 and a < 958 and b > 44 and b < 372:
+		_cell(t, size * tones + tone, 8, 8, a - 3, b - 3)
 
 
 func _flicker(a: int, b: int, size: int, hex: String) -> void:
@@ -310,20 +336,19 @@ func _environment(cam: int) -> void:
 			var v := 377 - roundi(342.0 * travel)
 			if travel < 0.035 or travel > 0.96:
 				continue
-			var tone := "ab3815" if travel < 0.11 or travel > 0.88 else ("ff7015" if i % 3 else "ffbe62")
-			_flicker(u, v, 1 + i % 2, tone)
+			var ti := 2 if travel < 0.11 or travel > 0.88 else (0 if i % 3 else 3)
+			_spark(SKY_WARM, 4, ti, i % 2, u, v)
 		return
 	for i in 116:
 		var t := clock * (0.38 + 0.12 * (i % 5))
 		var drift := 95.0 * t if zone == 0 else 14.0 * cos(t * 4.0 + i)
 		var a := posmod(i * 241 + roundi(drift) - roundi(cam * (0.55 if i % 3 == 0 else 0.9)), 1347)
 		var b := 370 - posmod(i * 53 + roundi(t * [26, 90, 49][zone]), 331)
-		var tone: String = ["ff7015", "fcac36", "e33e16", "ffe598"][(i + int(t * 3)) % 4]
+		var size := 2 if i % 5 == 0 else i % 2      # a tail used to be a second pixel; Kane's size 2 has it
 		if zone == 2:
-			tone = ["66ffc7", "e96697", "87ebef"][i % 3]
-		_flicker(a, b, 1 + i % 2, tone)
-		if i % 5 == 0:
-			_flicker(a - 2, b + 1, 1, tone)
+			_spark(SKY_RIFT, 3, i % 3, size, a, b)
+		else:
+			_spark(SKY_WARM, 4, (i + int(t * 3)) % 4, size, a, b)
 	if zone == 2:
 		var portal := 1432 - _offset
 		if portal < 910:
