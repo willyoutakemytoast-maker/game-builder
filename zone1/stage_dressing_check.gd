@@ -25,6 +25,7 @@ func _process(d):
 			"doors": [{"id": "T", "open": "door_open.png", "front": "door_front.png", "rect": [500, 190, 90, 150], "exit": [545, 345], "face": "right"}]}
 		var f := FileAccess.open("user://stage_test/zone1.json", FileAccess.WRITE); f.store_string(JSON.stringify(data)); f.close()
 		SD.level_dirs[2] = "user://stage_test"
+		SD.doors_on = true
 		g.debug_goto(2, 1); g.god_mode = true
 		for x in g.enemies.duplicate(): g.hit_enemy(x, 99)
 		g.enemies.clear(); g.wave_active = false
@@ -61,8 +62,17 @@ func _process(d):
 				if e.has_meta("door"): from_door += 1
 			check(from_door == 1, "one enemy per wave uses the door (%d)" % from_door)
 			check(g.enemies.size() - before == g.waves[0].thugs.size(), "same number of enemies")
+			var de = null
+			for e in g.enemies:
+				if e.has_meta("door"): de = e
+			if de != null:
+				check(not de.visible, "door enemy hidden while the door is closed")
+				check(de.position.y >= 377.0 and de.position.y < 400.0, "door enemy starts at the doorway foot (%s)" % de.position.y)
+				for i in 20: ds.step(1.0 / 60.0, Rect2())
+				check(de.visible, "door enemy shows once the door is open")
 	if n == 8:
 		SD.level_dirs.erase(2)
+		SD.doors_on = false
 		print("stage_dressing_check: fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
 	return false

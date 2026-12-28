@@ -2975,6 +2975,7 @@ func _door_entry(spec: Array, entry: String, arch: String, rank: String) -> bool
 	if is_instance_valid(e):
 		e.flip_h = str(d["face"]) == "right"
 		e.set_meta("door", str(d["id"]))
+		dressing.hide_until_open(d, e)
 	return true
 
 

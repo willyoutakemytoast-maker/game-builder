@@ -16,7 +16,7 @@ extends Node2D
 # when a wave starts; at most one enemy per wave uses one.
 
 static var foreground_on := true
-static var doors_on := true
+static var doors_on := false        # pinned for Mark: changes where one enemy per wave appears
 
 const TOP := 44.0
 const DIM := 0.4
@@ -96,14 +96,28 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 				front.texture = front_tex
 				front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				front.centered = false
-				# Sorted just in front of an enemy standing on the exit point.
-				var ex := Vector2(float(exit[0]), float(exit[1]) + TOP)
+				# Sorted just in front of an enemy standing in the doorway.
+				var ex := _spawn_point(rect, exit)
 				front.offset = Vector2(float(rect[0]) - ex.x, float(rect[1]) + TOP - ex.y - 1.0)
 				front.position = ex + Vector2(0, 1.0)
 				actors.add_child(front)
 			doors.append({"id": str(d.get("id", "")), "sprite": spr, "front": front,
-				"exit": Vector2(float(exit[0]), float(exit[1]) + TOP),
+				"exit": _spawn_point(rect, exit), "enemy": null,
 				"face": str(d.get("face", "right")), "t": -1.0, "used_wave": -1})
+
+
+# Where the enemy appears: at the foot of the doorway (just onto the floor),
+# under the exit's x, so he walks out of the door rather than popping up on
+# the floor in front of it.
+const FLOOR_TOP := 377.0
+func _spawn_point(rect: Array, exit: Array) -> Vector2:
+	return Vector2(float(exit[0]), maxf(float(rect[1]) + float(rect[3]) + TOP + 4.0, FLOOR_TOP))
+
+
+# The enemy using this door stays hidden until the doors are part open.
+func hide_until_open(d: Dictionary, e: Node2D) -> void:
+	d["enemy"] = e
+	e.visible = false
 
 
 func _tex(dir: String, file: String) -> Texture2D:
@@ -158,3 +172,7 @@ func step(delta: float, hero_rect: Rect2) -> void:
 			f = 0
 			d["t"] = -1.0
 		spr.frame = clampi(f, 0, spr.hframes - 1)
+		var en = d.get("enemy")
+		if en != null and is_instance_valid(en) and (t >= 2.0 / DOOR_FPS or float(d["t"]) < 0.0):
+			en.visible = true
+			d["enemy"] = null

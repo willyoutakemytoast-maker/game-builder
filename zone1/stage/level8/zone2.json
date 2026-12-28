@@ -1,0 +1,90 @@
+{
+  "foreground": [
+    {
+      "file": "fg_2F1.png",
+      "x": 280,
+      "y": 477
+    },
+    {
+      "file": "fg_2F2.png",
+      "x": 950,
+      "y": 478
+    },
+    {
+      "file": "fg_2F3.png",
+      "x": 1620,
+      "y": 477
+    },
+    {
+      "file": "fg_2F4.png",
+      "x": 2290,
+      "y": 478
+    }
+  ],
+  "doors": [
+    {
+      "id": "2A",
+      "open": "z2_2A_open.png",
+      "front": "z2_2A_front.png",
+      "rect": [
+        0,
+        253,
+        132,
+        74
+      ],
+      "exit": [
+        130,
+        373
+      ],
+      "face": "right"
+    },
+    {
+      "id": "2B",
+      "open": "z2_2B_open.png",
+      "front": "z2_2B_front.png",
+      "rect": [
+        600,
+        254,
+        140,
+        73
+      ],
+      "exit": [
+        680,
+        373
+      ],
+      "face": "right"
+    },
+    {
+      "id": "2C",
+      "open": "z2_2C_open.png",
+      "front": "z2_2C_front.png",
+      "rect": [
+        1518,
+        254,
+        146,
+        73
+      ],
+      "exit": [
+        1590,
+        373
+      ],
+      "face": "left"
+    },
+    {
+      "id": "2D",
+      "open": "z2_2D_open.png",
+      "front": "z2_2D_front.png",
+      "rect": [
+        2140,
+        254,
+        130,
+        73
+      ],
+      "exit": [
+        2200,
+        373
+      ],
+      "face": "left"
+    }
+  ]
+}
