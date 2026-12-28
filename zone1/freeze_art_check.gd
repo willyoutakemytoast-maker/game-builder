@@ -33,6 +33,16 @@ func _run() -> void:
 				if img.get_pixel(x, y).a > 0.5:
 					low = maxi(low, y)
 		expect(low <= 145, "%s stands on the foot line (lowest pixel %d)" % [n, low])
+	for n in L6 + L7:
+		var gu: Image = load("res://enemies/%s/getup.png" % n).get_image()
+		var gcw := 224 if L6.has(n) else 192
+		expect(gu.get_width() == gcw * 4 and gu.get_height() == 160, "%s get-up strip is 4 cells of %dx160" % [n, gcw])
+		var glow := 0
+		for x in range(gcw * 3, gcw * 4):
+			for y in range(130, 160):
+				if gu.get_pixel(x, y).a > 0.5:
+					glow = maxi(glow, y)
+		expect(glow == 143, "%s ends its get-up on the walk foot line y 143 (%d)" % [n, glow])
 	var atk: Image = load("res://enemies/overbaked/attack.png").get_image()
 	expect(atk.get_width() == 768 and atk.get_height() == 160, "Overbaked attack row is 768x160")
 	var g = load("res://demo.tscn").instantiate()
