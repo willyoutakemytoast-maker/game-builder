@@ -50,8 +50,12 @@ func _next_zone() -> void:
 		for l in lines: f.store_line(l)
 		f.close(); quit(); return
 	var lz: Array = zones[zi]
+	# A fresh start for every zone: no fail screen or Soul Return carried over.
+	g.game_over = false; g.game_over_stage = "menu"
+	if is_instance_valid(g.soul) and g.soul.has_method("stop"): g.soul.stop()
 	g.debug_goto(lz[0], lz[1])
 	g.god_mode = false
+	g.hurt = 0.0
 	g.hp = g.MAX_HP; g.lives = g.START_LIVES; g.bonk_charges = g.MAX_BONKS
 	bot = BotInput.new(); g.player_inputs[0] = bot
 	t = 0.0; started = true; stuck_t = 0.0

@@ -56,16 +56,19 @@ func run() -> void:
 	var cell := guard.get_region(Rect2i(0, 0, guard.get_width() / 3, guard.get_height() / 4))
 	var width := cell.get_used_rect().size.x
 	print("guard width=", width, " reach=", game.REACH)
-	expect(width == 75, "guard pose is 75 px wide")
+	# The art may differ by an edge pixel after cleanup (Kane's hero pass took a
+	# soft pixel off the left edge: 75 -> 74); reach is set by CHARACTER_WIDTH.
+	expect(width >= 74 and width <= 75, "guard pose is about 75 px wide (%d)" % width)
+	expect(is_equal_approx(game.CHARACTER_WIDTH, 75.0), "character width stays 75")
 	for r in game.REACH:
-		expect(is_equal_approx(r, width * 2.0), "reach is two character spaces")
+		expect(is_equal_approx(r, game.CHARACTER_WIDTH * 2.0), "reach is two character spaces")
 
 	# Art: no Silver frame reaches past 150 px from the feet pivot.
 	var atlas: Image = load(ATLAS).get_image()
 	for k in 24:
 		var frame := atlas.get_region(Rect2i((k % 4) * 320, (k / 4) * 192, 320, 192))
 		var right := frame.get_used_rect().end.x - 1
-		expect(right - PIVOT_X <= width * 2, "frame %d art ends within two spaces (tip %d)" % [k + 1, right - PIVOT_X])
+		expect(right - PIVOT_X <= int(game.CHARACTER_WIDTH) * 2, "frame %d art ends within two spaces (tip %d)" % [k + 1, right - PIVOT_X])
 	for k in [5, 12, 20]:
 		var frame := atlas.get_region(Rect2i((k % 4) * 320, (k / 4) * 192, 320, 192))
 		var tip := frame.get_used_rect().end.x - 1 - PIVOT_X
