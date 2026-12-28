@@ -58,6 +58,8 @@ const DURATION:=24.0/FPS
 const AIR_TIME:=20.0/FPS
 var getup:=true
 var kind:=&"Standard"
+# A House Staff enemy's own burn get-up (same layout as its role's), or null.
+var getup_tex:Texture2D=null
 var green:=false
 var age:=0.0
 var touching:=false
@@ -104,7 +106,7 @@ func getup_frame():
 func _draw():
  var g=getup_frame()
  if g>=0:
-  draw_texture_rect_region(GETUP[kind],Rect2(-96,-206,192,224),Rect2(g*192,0,192,224))
+  draw_texture_rect_region(getup_tex if getup_tex!=null else GETUP[kind],Rect2(-96,-206,192,224),Rect2(g*192,0,192,224))
   return
  var k=mini(23,floori(age*FPS))
  var layers=[GREEN_FIRE[kind],SETS[kind][1]] if green else SETS[kind]

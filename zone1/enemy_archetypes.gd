@@ -399,7 +399,34 @@ static func ids() -> Array[String]:
 
 
 static func is_rival(archetype_id: String) -> bool:
-	return RIVAL_IDS.has(archetype_id.strip_edges().to_lower())
+	return RIVAL_IDS.has(role_of(archetype_id))
+
+
+# Level 2 "House Staff" (Kane): each new enemy plays exactly as its Level 1
+# role (stats, timing, AI), with its own art in res://enemies/<art id>/.
+# Any sheet the art folder lacks falls back to the role's sheet.
+const ART_ALIASES := {
+	"l2_last_call": "bottle", "l2_house_edge": "knife", "l2_breakbeat": "speed",
+	"l2_rope_line": "heavy", "l2_showstopper": "acrobat", "l2_pressure": "charger",
+	"l2_gilded_guard": "blocker", "l2_house_regular": "standard",
+}
+
+static func role_of(archetype_id: String) -> String:
+	var key := archetype_id.strip_edges().to_lower()
+	return str(ART_ALIASES.get(key, key))
+
+
+static func is_art_alias(archetype_id: String) -> bool:
+	return ART_ALIASES.has(archetype_id.strip_edges().to_lower())
+
+
+# The art file for one sheet: the alias folder first, then the role's folder.
+static func art_path(art_id: String, role_id: String, key: String) -> String:
+	if not art_id.is_empty():
+		var own := "res://enemies/%s/%s.png" % [art_id, key]
+		if ResourceLoader.exists(own):
+			return own
+	return "res://enemies/%s/%s.png" % [role_id, key]
 
 
 static func layout(archetype_id: String) -> Dictionary:
@@ -446,15 +473,15 @@ static func _default_sheet(sheet_key: String) -> Texture2D:
 	return STD_PUNCH
 
 
-static func load_sheets(archetype_id: String) -> Dictionary:
+static func load_sheets(archetype_id: String, art_id: String = "") -> Dictionary:
 	var id := normalize_id(archetype_id)
 	var out := {}
 	var custom_map := {}
 	var custom_textures := {}
 	var custom_count := 0
 	for key in SHEET_KEYS:
-		var custom_path := "res://enemies/%s/%s.png" % [id, key]
-		if id != STANDARD_ID and ResourceLoader.exists(custom_path):
+		var custom_path := art_path(art_id, id, key)
+		if (id != STANDARD_ID or not art_id.is_empty()) and ResourceLoader.exists(custom_path):
 			var loaded: Texture2D = load(custom_path)
 			if loaded != null:
 				out[key] = loaded
@@ -466,8 +493,8 @@ static func load_sheets(archetype_id: String) -> Dictionary:
 		custom_map[key] = false
 	out["kick"] = null
 	custom_map["kick"] = false
-	var kick_path := "res://enemies/%s/kick.png" % id
-	if id != STANDARD_ID and ResourceLoader.exists(kick_path):
+	var kick_path := art_path(art_id, id, "kick")
+	if (id != STANDARD_ID or not art_id.is_empty()) and ResourceLoader.exists(kick_path):
 		var kick_tex: Texture2D = load(kick_path)
 		if kick_tex != null:
 			out["kick"] = kick_tex
