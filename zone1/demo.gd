@@ -3355,9 +3355,100 @@ func start_wave() -> void:
 			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry, arch, rank)
 		elif spec_i == door_pick and not door_used and _door_entry(spec, entry, arch, rank):
 			door_used = true
+		elif _caught_at_work_roll(arch):
+			_caught_at_work_spawn(spec, entry, arch, rank)
 		else:
 			var x := offscreen_x(entry == "left", slot)
 			spawn_thug(Vector2(x, lane_y(x, lane)), lane, spec[0], spec[1], entry, arch, rank)
+
+
+# --- Caught at work (Kane's idea 001, Mark approved 2026-12-28) -------------
+# Now and then a Level 2 House Regular is already on screen at the back,
+# polishing a glass (Kane's 4-frame loop). When a hero comes close, hits him,
+# or after a few seconds, he looks up, sets the glass down and fists up
+# (Kane's notice strip), then fights as normal. Same enemy, HP, attacks and
+# wave; never on a door-entrance enemy; at most once per zone.
+const CAUGHT_CHANCE := 0.35
+const CAUGHT_NOTICE_RANGE := 240.0
+const CAUGHT_MAX_POLISH := 3.2
+const CAUGHT_POLISH_FPS := 6.0
+const CAUGHT_NOTICE_FPS := 8.0
+const CAUGHT_POLISH := "res://enemies/l2_house_regular/polish_glass.png"   # 4 x 112x104, feet y102
+const CAUGHT_NOTICE := "res://enemies/l2_house_regular/notice.png"         # 4 x 112x104, ends on walk frame 1
+var caught_zone_used := -1
+var caught_roll: Callable = func() -> float: return randf()   # tests replace this
+
+
+func _caught_at_work_roll(arch: String) -> bool:
+	if current_level != 2 or arch != "l2_house_regular" or caught_zone_used == current_level * 10 + current_zone:
+		return false
+	if not StageDressingScript.doors_on:   # surprise entrances off (wave-scripted checks)
+		return false
+	if not (ResourceLoader.exists(CAUGHT_POLISH) and ResourceLoader.exists(CAUGHT_NOTICE)):
+		return false
+	return float(caught_roll.call()) < CAUGHT_CHANCE
+
+
+func _caught_at_work_spawn(spec: Array, entry: String, arch: String, rank: String) -> void:
+	caught_zone_used = current_level * 10 + current_zone
+	var cam: float = waves[wave_index].camera
+	# Back lane, on screen, away from the hero so he gets a moment.
+	var x := cam + (720.0 if feet.x < cam + 480.0 else 240.0)
+	var e := spawn_thug(Vector2(x, lane_y(x, 0)), 0, spec[0], spec[1], entry, arch, rank)
+	if not is_instance_valid(e):
+		return
+	e.set_meta("entered", true)
+	e.set_meta("caught", {"phase": "polish", "t": 0.0, "life": int(e.get_meta("life", 0))})
+	e.flip_h = feet.x < e.position.x
+	e.texture = load(CAUGHT_POLISH)
+	e.hframes = 4
+	e.vframes = 1
+	e.frame = 0
+
+
+func is_caught_at_work(e: Node) -> bool:
+	return is_instance_valid(e) and e.has_meta("caught")
+
+
+func _end_caught(e: Node) -> void:
+	if not is_caught_at_work(e):
+		return
+	var c: Dictionary = e.get_meta("caught")
+	if c["phase"] == "polish":
+		c["phase"] = "notice"
+		c["t"] = 0.0
+		e.texture = load(CAUGHT_NOTICE)
+		e.hframes = 4
+		e.vframes = 1
+		e.frame = 0
+
+
+func _caught_done(e: Node) -> void:
+	e.remove_meta("caught")
+	if e.has_method("guard"):
+		e.guard()
+
+
+# True while he is still in his caught-at-work act (the enemy loop skips his AI).
+func step_caught(e: Node, dt: float) -> bool:
+	if not is_caught_at_work(e):
+		return false
+	var c: Dictionary = e.get_meta("caught")
+	c["t"] = float(c["t"]) + dt
+	if c["phase"] == "polish":
+		var hit := int(e.get_meta("life", 0)) < int(c["life"])
+		if hit or float(c["t"]) >= CAUGHT_MAX_POLISH or absf(feet.x - e.position.x) < CAUGHT_NOTICE_RANGE:
+			e.flip_h = feet.x < e.position.x
+			_end_caught(e)
+			return true
+		e.frame = int(float(c["t"]) * CAUGHT_POLISH_FPS) % 4
+		return true
+	var f := int(float(c["t"]) * CAUGHT_NOTICE_FPS)
+	if f >= 4:
+		_caught_done(e)
+		return false
+	e.frame = f
+	return true
 
 # Arcade-style entrance: one enemy per wave steps out of a doorway that is on
 # screen (fx/stage_dressing.gd), instead of walking in from the edge. Same
@@ -3583,6 +3674,8 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 		return false
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
+	if is_caught_at_work(e):
+		_caught_done(e)
 	if _hero_strike > 0 and _special_strike <= 0 and is_dizzy(e):
 		return start_smash(e, facing)
 	if rival_blocks(e):
@@ -5608,6 +5701,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		if not is_instance_valid(e) or not enemies.has(e):
 			continue
 		if e.get_meta("smashing", false):
+			continue
+		if step_caught(e, dt):
+			apply_depth_scale(e, e.position.y)
 			continue
 		if e.has_method("is_boss_body"):
 			e.boss_step(dt, feet, active_bounds)
