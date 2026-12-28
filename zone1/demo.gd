@@ -148,6 +148,7 @@ var gate_t := 0.0
 var level_time := 0.0
 var level_kos := 0
 var level_falls := 0
+var level_props := 0            # props broken this level (Close the House Tab receipt)
 # Lives: lose them all and the fail screen offers CONTINUE (back to Zone 1 of
 # this level with full lives) or QUIT (back to the title).
 # ---- Balance switches -------------------------------------------------------
@@ -1839,6 +1840,7 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 		level_time = 0.0
 		level_kos = 0
 		level_falls = 0
+		level_props = 0
 		if not _keep_lives_once:
 			lives = START_LIVES
 	_keep_lives_once = false
@@ -2169,6 +2171,7 @@ func _prop_fx(world_pos: Vector2) -> void:
 
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
+	level_props += 1
 	_prop_fx(world_pos)
 	_prop_surprise(kind, world_pos)
 	if PROP_HEAL_2.has(kind):
@@ -2479,6 +2482,7 @@ func reset_wave() -> void:
 			e.queue_free()
 	corpses.clear()
 	clear_smashes()
+	clear_status_fx()
 	clear_daggers()
 	clear_support_drops()
 	_spawn_zone2_props()
@@ -3315,6 +3319,137 @@ func _draw_smash_layer() -> void:
 			_smash_layer.draw_texture_rect_region(_crash_tex, Rect2((c["pos"] as Vector2) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Rect2(f2 * 128, 0, 128, 128))
 
 
+# --- Classic arcade status FX (Kane's shared strips, Mark approved 2026-12-28) ---
+# Loud, readable overlays on top of the existing status art. They only draw:
+# burn, freeze and shock timing and damage are unchanged. Shock arcs go only on
+# enemies whose own shock sheet doesn't already have arcs baked in.
+const STATUS_FX := {
+	"flame": ["res://fx/status/flame_tongues.png", 96, 96, 12.0],
+	"ember": ["res://fx/status/ember_burst.png", 64, 64, 15.0],
+	"ice": ["res://fx/status/ice_glints.png", 96, 96, 8.0],
+	"shard": ["res://fx/status/shard_release.png", 128, 96, 15.0],
+	"arcs": ["res://fx/status/shock_arcs.png", 128, 128, 12.0],
+}
+static var status_fx_off := false
+var status_clock := 0.0
+var status_bursts: Array = []        # one-shot strips: {kind, pos, t, scale}
+var _status_seen: Dictionary = {}    # enemy id -> {frozen, burn_landed}
+var _status_layer: Node2D = null
+var _status_tex: Dictionary = {}
+
+
+func status_fx_ready() -> bool:
+	return not status_fx_off and ResourceLoader.exists(STATUS_FX["flame"][0])
+
+
+func _status_body(e: Node2D) -> Vector2:
+	return e.position - Vector2(0.0, 66.0 * absf(e.scale.y))
+
+
+func status_burst(kind: String, pos: Vector2, sc: float = 1.0) -> void:
+	status_bursts.append({"kind": kind, "pos": pos, "t": 0.0, "scale": sc})
+
+
+func _status_burning(e: Node) -> Dictionary:
+	for r in burns:
+		if r["enemy"] == e:
+			return r
+	return {}
+
+
+func step_status_fx(dt: float) -> void:
+	if not status_fx_ready():
+		return
+	status_clock += dt
+	for b in status_bursts.duplicate():
+		b["t"] = float(b["t"]) + dt
+		if float(b["t"]) * float(STATUS_FX[b["kind"]][3]) >= 6.0:
+			status_bursts.erase(b)
+	var live := {}
+	for e in enemies:
+		if not is_instance_valid(e):
+			continue
+		var id := e.get_instance_id()
+		live[id] = true
+		var seen: Dictionary = _status_seen.get(id, {"frozen": false, "burn_landed": false, "burning": false})
+		var sc: float = absf(e.scale.y)
+		var frozen: bool = e.has_method("is_frozen") and e.is_frozen()
+		if seen["frozen"] and not frozen:
+			status_burst("shard", _status_body(e), sc)      # thaw: the ice shatters off
+		seen["frozen"] = frozen
+		var r := _status_burning(e)
+		if not r.is_empty():
+			if not seen["burning"]:
+				status_burst("ember", _status_body(e), sc)  # catches fire
+			var age := float(r["node"].age) if is_instance_valid(r["node"]) else 0.0
+			if age >= BURN_AIR_TIME and not seen["burn_landed"]:
+				status_burst("ember", e.position - Vector2(0, 20.0 * sc), sc)  # lands burning
+				seen["burn_landed"] = true
+		else:
+			seen["burn_landed"] = false
+		seen["burning"] = not r.is_empty()
+		_status_seen[id] = seen
+	for id in _status_seen.keys():
+		if not live.has(id):
+			_status_seen.erase(id)
+	_ensure_status_layer()
+	if is_instance_valid(_status_layer):
+		_status_layer.queue_redraw()
+
+
+func clear_status_fx() -> void:
+	status_bursts.clear()
+	_status_seen.clear()
+
+
+func _ensure_status_layer() -> void:
+	if is_instance_valid(_status_layer):
+		return
+	_status_layer = Node2D.new()
+	_status_layer.name = "StatusFxLayer"
+	_status_layer.z_index = 39
+	add_child(_status_layer)
+	_status_layer.draw.connect(_draw_status_layer)
+	for k in STATUS_FX:
+		_status_tex[k] = load(STATUS_FX[k][0])
+
+
+func status_overlays(e: Node) -> Array:
+	var out := []
+	if not is_instance_valid(e) or not e.visible:
+		return out
+	var r := _status_burning(e)
+	if not r.is_empty() and is_instance_valid(r["node"]) and float(r["node"].age) < BURN_TIME:
+		out.append("flame")
+	if e.has_method("is_frozen") and e.is_frozen():
+		out.append("ice")
+	if e.has_method("is_shocked") and e.is_shocked() and e.get("shock_sheet") == null:
+		out.append("arcs")
+	return out
+
+
+func _draw_status_strip(kind: String, center: Vector2, frame: int, sc: float, alpha: float) -> void:
+	var d: Array = STATUS_FX[kind]
+	var w := float(d[1])
+	var h := float(d[2])
+	_status_layer.draw_texture_rect_region(_status_tex[kind], Rect2(center - Vector2(w, h) * 0.5 * sc, Vector2(w, h) * sc), Rect2(frame * w, 0, w, h), Color(1, 1, 1, alpha))
+
+
+func _draw_status_layer() -> void:
+	var a := 0.6 if flash_reduced() else 1.0
+	for e in enemies:
+		for kind in status_overlays(e):
+			var sc: float = absf(e.scale.y)
+			var f := int(status_clock * float(STATUS_FX[kind][3])) % 6
+			var at := _status_body(e)
+			if kind == "flame" and float(_status_burning(e)["node"].age) >= BURN_AIR_TIME:
+				at = e.position - Vector2(0, 24.0 * sc)     # on the body lying on the floor
+			_draw_status_strip(kind, at, f, sc, a)
+	for b in status_bursts:
+		var f2 := mini(5, int(float(b["t"]) * float(STATUS_FX[b["kind"]][3])))
+		_draw_status_strip(b["kind"], b["pos"], f2, float(b["scale"]), a)
+
+
 func start_wave() -> void:
 	wave_active = true
 	wave_kills = 0
@@ -3355,9 +3490,100 @@ func start_wave() -> void:
 			spawn_thug(offscreen_bottom(slot, lane), lane, spec[0], spec[1], entry, arch, rank)
 		elif spec_i == door_pick and not door_used and _door_entry(spec, entry, arch, rank):
 			door_used = true
+		elif _caught_at_work_roll(arch):
+			_caught_at_work_spawn(spec, entry, arch, rank)
 		else:
 			var x := offscreen_x(entry == "left", slot)
 			spawn_thug(Vector2(x, lane_y(x, lane)), lane, spec[0], spec[1], entry, arch, rank)
+
+
+# --- Caught at work (Kane's idea 001, Mark approved 2026-12-28) -------------
+# Now and then a Level 2 House Regular is already on screen at the back,
+# polishing a glass (Kane's 4-frame loop). When a hero comes close, hits him,
+# or after a few seconds, he looks up, sets the glass down and fists up
+# (Kane's notice strip), then fights as normal. Same enemy, HP, attacks and
+# wave; never on a door-entrance enemy; at most once per zone.
+const CAUGHT_CHANCE := 0.35
+const CAUGHT_NOTICE_RANGE := 240.0
+const CAUGHT_MAX_POLISH := 3.2
+const CAUGHT_POLISH_FPS := 6.0
+const CAUGHT_NOTICE_FPS := 8.0
+const CAUGHT_POLISH := "res://enemies/l2_house_regular/polish_glass.png"   # 4 x 112x104, feet y102
+const CAUGHT_NOTICE := "res://enemies/l2_house_regular/notice.png"         # 4 x 112x104, ends on walk frame 1
+var caught_zone_used := -1
+var caught_roll: Callable = func() -> float: return randf()   # tests replace this
+
+
+func _caught_at_work_roll(arch: String) -> bool:
+	if current_level != 2 or arch != "l2_house_regular" or caught_zone_used == current_level * 10 + current_zone:
+		return false
+	if not StageDressingScript.doors_on:   # surprise entrances off (wave-scripted checks)
+		return false
+	if not (ResourceLoader.exists(CAUGHT_POLISH) and ResourceLoader.exists(CAUGHT_NOTICE)):
+		return false
+	return float(caught_roll.call()) < CAUGHT_CHANCE
+
+
+func _caught_at_work_spawn(spec: Array, entry: String, arch: String, rank: String) -> void:
+	caught_zone_used = current_level * 10 + current_zone
+	var cam: float = waves[wave_index].camera
+	# Back lane, on screen, away from the hero so he gets a moment.
+	var x := cam + (720.0 if feet.x < cam + 480.0 else 240.0)
+	var e := spawn_thug(Vector2(x, lane_y(x, 0)), 0, spec[0], spec[1], entry, arch, rank)
+	if not is_instance_valid(e):
+		return
+	e.set_meta("entered", true)
+	e.set_meta("caught", {"phase": "polish", "t": 0.0, "life": int(e.get_meta("life", 0))})
+	e.flip_h = feet.x < e.position.x
+	e.texture = load(CAUGHT_POLISH)
+	e.hframes = 4
+	e.vframes = 1
+	e.frame = 0
+
+
+func is_caught_at_work(e: Node) -> bool:
+	return is_instance_valid(e) and e.has_meta("caught")
+
+
+func _end_caught(e: Node) -> void:
+	if not is_caught_at_work(e):
+		return
+	var c: Dictionary = e.get_meta("caught")
+	if c["phase"] == "polish":
+		c["phase"] = "notice"
+		c["t"] = 0.0
+		e.texture = load(CAUGHT_NOTICE)
+		e.hframes = 4
+		e.vframes = 1
+		e.frame = 0
+
+
+func _caught_done(e: Node) -> void:
+	e.remove_meta("caught")
+	if e.has_method("guard"):
+		e.guard()
+
+
+# True while he is still in his caught-at-work act (the enemy loop skips his AI).
+func step_caught(e: Node, dt: float) -> bool:
+	if not is_caught_at_work(e):
+		return false
+	var c: Dictionary = e.get_meta("caught")
+	c["t"] = float(c["t"]) + dt
+	if c["phase"] == "polish":
+		var hit := int(e.get_meta("life", 0)) < int(c["life"])
+		if hit or float(c["t"]) >= CAUGHT_MAX_POLISH or absf(feet.x - e.position.x) < CAUGHT_NOTICE_RANGE:
+			e.flip_h = feet.x < e.position.x
+			_end_caught(e)
+			return true
+		e.frame = int(float(c["t"]) * CAUGHT_POLISH_FPS) % 4
+		return true
+	var f := int(float(c["t"]) * CAUGHT_NOTICE_FPS)
+	if f >= 4:
+		_caught_done(e)
+		return false
+	e.frame = f
+	return true
 
 # Arcade-style entrance: one enemy per wave steps out of a doorway that is on
 # screen (fx/stage_dressing.gd), instead of walking in from the edge. Same
@@ -3583,6 +3809,8 @@ func apply_reaction_strike(e: Sprite2D, mode: String, facing: int, dmg: int, opt
 		return false
 	if not is_instance_valid(e) or not enemies.has(e):
 		return false
+	if is_caught_at_work(e):
+		_caught_done(e)
 	if _hero_strike > 0 and _special_strike <= 0 and is_dizzy(e):
 		return start_smash(e, facing)
 	if rival_blocks(e):
@@ -5583,6 +5811,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	step_daggers(dt)
 	step_burns(dt)
 	step_smashes(dt)
+	step_status_fx(dt)
 	_step_boss_fleeing(dt)
 	var active_bounds := wave_bounds()
 	for e in corpses.duplicate():
@@ -5608,6 +5837,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		if not is_instance_valid(e) or not enemies.has(e):
 			continue
 		if e.get_meta("smashing", false):
+			continue
+		if step_caught(e, dt):
+			apply_depth_scale(e, e.position.y)
 			continue
 		if e.has_method("is_boss_body"):
 			e.boss_step(dt, feet, active_bounds)

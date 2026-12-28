@@ -503,26 +503,74 @@ func _draw_zone3_story() -> void:
 		draw_rect(Rect2(gx - 92, 70, 184, 30), MINT, false, 2.0)
 		draw_string(title, Vector2(gx - 92, 92), game.exit_prompt_text(), HORIZONTAL_ALIGNMENT_CENTER, 184, 16, MINT)
 	if str(game.gate_state) == "complete":
-		var k: float = clampf(float(game.gate_t) / 0.8, 0.0, 1.0)
-		draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
-		var c := Color(1, 1, 1, k)
-		draw_string(title, Vector2(0, 190), "LEVEL %d COMPLETE" % int(game.current_level), HORIZONTAL_ALIGNMENT_CENTER, 960, 40, Color(1.0, 0.86, 0.5, k))
-		var tagline: String = game.level_tagline()
-		draw_string(title, Vector2(0, 226), tagline, HORIZONTAL_ALIGNMENT_CENTER, 960, 16, Color(1.0, 0.5, 0.4, k))
-		var secs := int(game.level_time)
-		var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["ENEMIES DEFEATED", str(game.level_kos)], ["FALLS", str(game.level_falls)]]
-		match str(game.bonus_result):
-			"won":
-				rows.append(["BONUS ROUND", "WON  +1 LIFE"])
-			"lost":
-				rows.append(["BONUS ROUND", "LOST"])
-		for i in rows.size():
-			var y2 := 290.0 + i * 34.0
-			draw_string(body_font, Vector2(330, y2), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.9, k))
-			draw_string(title, Vector2(330, y2), rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 300, 18, c)
-		if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
-			var next := ("Press %s for Level %d" % [Controls.hint("attack"), int(game.current_level) + 1]) if game.has_next_level() else ("Press %s to play again" % Controls.hint("attack"))
-			draw_string(body_font, Vector2(0, 460), next, HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
+		_draw_house_tab()
+
+
+# --- Close the House Tab (Kane's idea 003, Mark approved 2026-12-28) -------
+# The level-clear screen is a nightclub receipt: Kane's panel with the hero's
+# portrait and the numbers the game already keeps, and his PAID IN BONKS stamp
+# slamming into the footer. Same timing and the same press to go on as before.
+const RECEIPT := preload("res://hud/receipt.png")          # 360x420, rows at y 68/132/196/260
+const PAID_STAMP := preload("res://hud/paid_stamp.png")    # 5 x 200x90, footer slot (80,326)
+const RECEIPT_AT := Vector2(300, 52)
+const RECEIPT_INK := Color("2a1726")
+const STAMP_FROM := 0.55
+const STAMP_MS := [120, 90, 70, 100]
+const ROW_ICONS := ["res://hud/tab_icon_time.png", "res://hud/tab_icon_falls.png", "res://hud/tab_icon_props.png"]
+
+
+func house_tab_rows() -> Array:
+	var secs := int(game.level_time)
+	var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["FALLS", str(game.level_falls)], ["PROPS BROKEN", str(game.level_props if "level_props" in game else 0)]]
+	match str(game.bonus_result):
+		"won":
+			rows[2] = ["PROPS / BONUS", "%s  /  WON +1 LIFE" % rows[2][1]]
+		"lost":
+			rows[2] = ["PROPS / BONUS", "%s  /  LOST" % rows[2][1]]
+	return rows
+
+
+func house_tab_stamp_frame(gate_time: float) -> int:
+	if gate_time < STAMP_FROM:
+		return -1
+	var ms := (gate_time - STAMP_FROM) * 1000.0
+	var acc := 0.0
+	for i in STAMP_MS.size():
+		acc += float(STAMP_MS[i])
+		if ms < acc:
+			return i
+	return 4
+
+
+func _draw_house_tab() -> void:
+	var k: float = clampf(float(game.gate_t) / 0.8, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, 960, 540), Color(0.02, 0.01, 0.03, 0.92 * k))
+	var drop := (1.0 - k) * -40.0
+	var at := RECEIPT_AT + Vector2(0, drop)
+	draw_texture(RECEIPT, at, Color(1, 1, 1, k))
+	draw_string(title, Vector2(0, 40 + drop), "LEVEL %d COMPLETE" % int(game.current_level), HORIZONTAL_ALIGNMENT_CENTER, 960, 26, Color(1.0, 0.86, 0.5, k))
+	var ink := Color(RECEIPT_INK, k)
+	# Row 1: the hero who ran up the tab.
+	var info: Dictionary = game.get_character_info()
+	draw_texture_rect_region(info["portrait_texture"], Rect2(at + Vector2(21, 75), Vector2(42, 42)), info["portrait_region"], Color(1, 1, 1, k))
+	draw_string(title, at + Vector2(77, 90), str(info["hud_name"]), HORIZONTAL_ALIGNMENT_LEFT, 260, 16, ink)
+	draw_string(body_font, at + Vector2(77, 113), "ENEMIES DEFEATED   %d" % int(game.level_kos), HORIZONTAL_ALIGNMENT_LEFT, 260, 13, ink)
+	# Rows 2-4: the rest of the tab.
+	var rows := house_tab_rows()
+	for i in rows.size():
+		var ry := 132.0 + 64.0 * i
+		var icon_path: String = ROW_ICONS[i]
+		if ResourceLoader.exists(icon_path):
+			draw_texture_rect(load(icon_path), Rect2(at + Vector2(21, ry + 7), Vector2(42, 42)), false, Color(1, 1, 1, k))
+		draw_string(body_font, at + Vector2(77, ry + 22), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, 260, 13, Color(RECEIPT_INK, 0.75 * k))
+		draw_string(title, at + Vector2(77, ry + 44), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, 260, 18, ink)
+	var sf := house_tab_stamp_frame(float(game.gate_t))
+	if sf >= 0:
+		draw_texture_rect_region(PAID_STAMP, Rect2(at + Vector2(80, 326), Vector2(200, 90)), Rect2(sf * 200, 0, 200, 90), Color(1, 1, 1, k))
+	draw_string(title, Vector2(0, 500), game.level_tagline(), HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1.0, 0.5, 0.4, k))
+	if float(game.gate_t) > 1.0 and sin(Time.get_ticks_msec() * 0.006) > -0.3:
+		var next := ("Press %s for Level %d" % [Controls.hint("attack"), int(game.current_level) + 1]) if game.has_next_level() else ("Press %s to play again" % Controls.hint("attack"))
+		draw_string(body_font, Vector2(0, 524), next, HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color(1, 1, 1, k))
 
 
 # Fail screen: all lives gone. CONTINUE follows demo.continue_from (spot / zone / level).
