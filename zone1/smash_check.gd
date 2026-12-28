@@ -137,6 +137,27 @@ func _run() -> void:
 	_step(demo.DIZZY_TIME + 0.1)
 	expect(not demo.is_dizzy(w), "the daze wears off after %.1f s" % demo.DIZZY_TIME)
 
+	# Floor attack: a hero's stomp hit on a downed enemy plays Kane's floor move.
+	_clear()
+	demo.smash_pose_t = -1.0
+	var f: Sprite2D = demo.spawn_thug(Vector2(600, 447), 1, 20, false, "right")
+	f.set_meta("entered", true)
+	demo.apply_reaction_strike(f, "knockdown", 1, 1, {"attack_id": demo.next_attack_id("k"), "duration": 1.2})
+	var waited := 0.0
+	while waited < 1.0 and not (f.reaction != null and f.reaction.can_accept_stomp()):
+		f.advance(DT, demo.feet, demo.feet, BOUNDS, true)
+		waited += DT
+	expect(f.reaction != null and f.reaction.can_accept_stomp(), "the enemy is down and can be stomped")
+	demo._hero_strike += 1
+	var stomped: bool = demo.apply_reaction_strike(f, "stomp", 1, 1, {"attack_id": demo.next_attack_id("st")})
+	demo._hero_strike -= 1
+	expect(stomped and demo.smash_pose.visible and str(demo.smash_pose.texture.resource_path).ends_with("_floor_attack.png"), "the hero plays Kane's floor attack on a downed enemy")
+	_step(0.4)
+	expect(not demo.smash_pose.visible, "the floor attack ends")
+	for id in demo.FLOOR_POSES:
+		var ft: Texture2D = load(demo.FLOOR_POSES[id])
+		expect(ft != null and ft.get_width() % 5 == 0, "%s has a 5-frame floor attack" % id)
+
 	D.smash_force = false
 	print("smash_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
