@@ -5,6 +5,8 @@ var m: Node
 
 
 func _initialize() -> void:
+	# The arcade intro plays before the first title; this check is about the menu itself.
+	preload("res://game_state.gd").intro_seen = true
 	call_deferred("_run")
 
 

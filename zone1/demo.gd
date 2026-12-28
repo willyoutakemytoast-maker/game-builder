@@ -2945,6 +2945,8 @@ const GameStateRef := preload("res://game_state.gd")
 func _apply_menu_choice() -> void:
 	if GameStateRef.chosen_hero != "" and GameStateRef.chosen_hero != character_id:
 		select_character(GameStateRef.chosen_hero)
+	if GameStateRef.attract:
+		add_child(preload("res://attract/attract_bot.gd").new())
 
 
 # --- Rivals: attack turns -----------------------------------------------------
