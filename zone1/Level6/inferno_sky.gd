@@ -24,6 +24,20 @@ const SEAL := preload("res://Level6/seal.png")
 
 static var motion_on := true
 
+# Zone 1 (the Boneyard) is the redrawn full-width backdrop: its moving layers sit
+# at fixed spots on the backdrop and scroll with it (no parallax plate). Values
+# from Level6/zone1/motion/layer_manifest.txt. Draw order as listed.
+const BONEYARD := "res://Level6/zone1/motion/"
+const BONEYARD_LOOPS := [  # id, anchor on the backdrop, frame size, fps
+	["lava_flow", Vector2i(1310, 190), Vector2i(610, 236), 10.0],
+	["volcano_flow", Vector2i(2140, 60), Vector2i(418, 146), 10.0],
+	["eruption", Vector2i(2255, -39), Vector2i(228, 190), 10.0],
+]
+const BONEYARD_DRAGONS := [[380.0, 38, 58.0], [1300.0, -33, 42.0], [2170.0, 66, 75.0]]  # start x, y, px/s leftwards
+const BONEYARD_EMBERS := [Vector2i(70, 163), Vector2i(490, 185), Vector2i(1000, 157), Vector2i(1410, 183),
+		Vector2i(1735, 175), Vector2i(2170, 125), Vector2i(2395, 185)]
+var _bone := {}
+
 var zone := 0
 var view_left := 0.0
 var clock := 0.0
@@ -39,6 +53,8 @@ func _ready() -> void:
 	for id in ["plate1", "plate2", "plate3", "west", "arch", "far", "terraces", "eruption", "whorl",
 			"leviathan", "rock1", "rock2", "rock3", "rock4", "souls", "dragon"]:
 		tex[id] = load(ROOT + id + ".png")
+	for id in ["lava_flow", "volcano_flow", "eruption", "dragon", "embers"]:
+		_bone[id] = load(BONEYARD + id + ".png")
 	var img: Image = tex["leviathan"].get_image()
 	if img != null and not img.is_empty():
 		if img.is_compressed():
@@ -79,6 +95,9 @@ func _draw() -> void:
 			draw_texture(SEAL, Vector2(2080 - 48, 91))
 		return
 	_time = clock
+	if zone == 0:
+		_boneyard_v2(cam)
+		return
 	_offset = plate_offset()
 	# Plate space: x as on the plate image, y from the top of the scenery.
 	draw_set_transform(Vector2(cam - _offset, TOP))
@@ -91,6 +110,33 @@ func _draw() -> void:
 	draw_set_transform(Vector2(cam, 0))
 	_environment(cam)
 	draw_set_transform(Vector2.ZERO)
+
+
+# One frame of a 4-wide atlas at a spot on the backdrop, cut at the backdrop's top edge.
+func _bone_frame(t: Texture2D, k: int, size: Vector2i, at: Vector2i, cam: int) -> void:
+	if at.x + size.x <= cam or at.x >= cam + 960:
+		return
+	var src := Rect2(k % 4 * size.x, int(k / 4) * size.y, size.x, size.y)
+	var dst := Rect2(at.x, at.y + TOP, size.x, size.y)
+	if at.y < 0:
+		src.position.y -= at.y
+		src.size.y += at.y
+		dst.position.y -= at.y
+		dst.size.y += at.y
+	if src.size.y > 0:
+		draw_texture_rect_region(t, dst, src)
+
+
+func _boneyard_v2(cam: int) -> void:
+	var k := int(_time * 10.0 + 0.000001) % 20
+	for layer in BONEYARD_LOOPS:
+		_bone_frame(_bone[layer[0]], k, layer[2], layer[1], cam)
+	var dk := int(_time * 8.0 + 0.000001) % 8
+	for d in BONEYARD_DRAGONS:
+		var x := roundi(fposmod(d[0] - d[2] * _time + 160.0, 2720.0) - 160.0)
+		_bone_frame(_bone["dragon"], dk, Vector2i(160, 144), Vector2i(x, d[1]), cam)
+	for i in BONEYARD_EMBERS.size():
+		_bone_frame(_bone["embers"], (dk + i) % 8, Vector2i(192, 120), BONEYARD_EMBERS[i], cam)
 
 
 func _pixel(x: float, y: float, w: int, h: int, hex: String) -> void:

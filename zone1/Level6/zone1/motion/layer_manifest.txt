@@ -1,0 +1,181 @@
+{
+  "zone": "level6_zone1_boneyard",
+  "backdrop": {
+    "file": "backdrop.png",
+    "size": [
+      2560,
+      496
+    ],
+    "floor_y": 330,
+    "native_pixel_scale": 1,
+    "camera_width": 960,
+    "camera_scroll_range": [
+      0,
+      1600
+    ]
+  },
+  "atlas_order": "row-major, zero-based",
+  "texture_filter": "nearest",
+  "layers": [
+    {
+      "file": "layers/lava_flow.png",
+      "atlas": [
+        2440,
+        1180
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frame": [
+        610,
+        236
+      ],
+      "frames": 20,
+      "fps": 10,
+      "loop": true,
+      "world_anchor": [
+        1310,
+        190
+      ],
+      "notes": "Pixel-replacement texture: actual river and floor reflection pixels palette-cycle in place. Surrounding opaque pixels exactly equal backdrop, with boundary following natural shadows. Normal alpha compositing; no additive blending, no tint."
+    },
+    {
+      "file": "layers/volcano_flow.png",
+      "atlas": [
+        1672,
+        730
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frame": [
+        418,
+        146
+      ],
+      "frames": 20,
+      "fps": 10,
+      "loop": true,
+      "world_anchor": [
+        2140,
+        60
+      ],
+      "notes": "Pixel-replacement texture for existing molten paths down volcano slope, unchanged surrounding rock. Normal alpha compositing; no additive blending or tint."
+    },
+    {
+      "file": "layers/eruption.png",
+      "atlas": [
+        912,
+        950
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frame": [
+        228,
+        190
+      ],
+      "frames": 20,
+      "fps": 10,
+      "loop": true,
+      "world_anchor": [
+        2255,
+        -39
+      ],
+      "notes": "Small dark textured plume and molten droplets emitted from crater throat; same atlas dimensions as original. Standard alpha blend, no tint."
+    },
+    {
+      "file": "layers/dragon.png",
+      "atlas": [
+        640,
+        288
+      ],
+      "grid": [
+        4,
+        2
+      ],
+      "frame": [
+        160,
+        144
+      ],
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "motion": {
+        "direction": "left",
+        "wrap_width": 2720,
+        "instances": [
+          {
+            "start_x": 380,
+            "y": 38,
+            "px_per_second": 58
+          },
+          {
+            "start_x": 1300,
+            "y": -33,
+            "px_per_second": 42
+          },
+          {
+            "start_x": 2170,
+            "y": 66,
+            "px_per_second": 75
+          }
+        ]
+      },
+      "notes": "Decorative distant dragons, no collision."
+    },
+    {
+      "file": "layers/embers.png",
+      "atlas": [
+        768,
+        240
+      ],
+      "grid": [
+        4,
+        2
+      ],
+      "frame": [
+        192,
+        120
+      ],
+      "frames": 8,
+      "fps": 8,
+      "loop": true,
+      "world_anchors": [
+        [
+          70,
+          163
+        ],
+        [
+          490,
+          185
+        ],
+        [
+          1000,
+          157
+        ],
+        [
+          1410,
+          183
+        ],
+        [
+          1735,
+          175
+        ],
+        [
+          2170,
+          125
+        ],
+        [
+          2395,
+          185
+        ]
+      ],
+      "phase_stagger_frames": 1,
+      "notes": "Drifting embers, no collision; remain above floor."
+    }
+  ],
+  "revision": "V2 - integrated lava and eruption; preserved dragon and embers"
+}
