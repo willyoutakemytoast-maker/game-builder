@@ -203,10 +203,11 @@ func _sea() -> void:
 	var f := loop_frame(_time)
 	var cycle := float(f) / CELS
 	_time = cycle * LOOP_SEC          # everything here shares the serpent's loop
-	_strip("west", 80, 0, 15)
-	_strip("arch", 328, 112, 15)
-	_strip("far", 534, 161, 10)
-	_strip("terraces", 1538, 35, 12.5)
+	# Placements for Kane's remade plate (Level6/zone2/layer_manifest.txt).
+	_strip("west", 108, 0, 15)
+	_strip("arch", 382, 102, 15)
+	_strip("far", 604, 140, 10)
+	_strip("terraces", 1490, 10, 12.5)
 	_draw_serpent(ORIGIN, f)
 	for j in 34:
 		var phase := cycle * TAU * (1 + j % 2) + j * 3.87
