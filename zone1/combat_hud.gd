@@ -107,7 +107,13 @@ func _draw_health() -> void:
 	slash(-24, 0, 60, 42, Color("573282"))
 	slash(-37, 0, 60, 42, Color("392254"))
 	var info: Dictionary = game.get_character_info()
-	draw_texture_rect_region(info["portrait_texture"], Rect2(3, 2, 40, 40), info["portrait_region"])
+	var low_path: String = str(info.get("portrait_low", ""))
+	if game.has_method("is_last_call") and game.is_last_call() and low_path != "" and ResourceLoader.exists(low_path):
+		# LAST CALL: Kane's worn-out portrait, cut to the same square as the normal one.
+		var low: Texture2D = load(low_path)
+		draw_texture_rect(low, Rect2(3, 2, 40, 40), false)
+	else:
+		draw_texture_rect_region(info["portrait_texture"], Rect2(3, 2, 40, 40), info["portrait_region"])
 	# Spare lives on the corner of the portrait: x0 means this is your last life.
 	var spare := maxi(0, int(game.lives) - 1)
 	var lives_text := "x%d" % spare
