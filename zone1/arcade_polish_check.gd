@@ -22,10 +22,29 @@ func _process(_d):
 		for clip in Sfx.CLIPS: check(Sfx.CLIPS[clip] != null, "clip %s loads" % clip)
 		e = g.spawn_thug(Vector2(g.feet.x + 60, g.feet.y), 0, 5, false, "right", "knife")
 		e.set_meta("entered", true)
+		# Wall impact: a launch clamped at the edge reports once.
+		var w = g.spawn_thug(Vector2(g.feet.x - 80, g.feet.y), 0, 5, false, "left", "bottle")
+		var hits := [0]
+		w.reaction.wall_hit.connect(func(_side): hits[0] += 1)
+		w.reaction.launch_start_x = w.position.x
+		w.reaction._wall_hit_sent = false
+		w.reaction.launch_dir = -1
+		var wall := Vector2(w.position.x - 10.0, 1e9)
+		for t in [0.2, 0.3, 0.4, 0.5]:
+			w.reaction._sample_launch(t, wall, true)
+		check(hits[0] == 1, "wall impact reported once (%d)" % hits[0])
+		check(w.position.x >= wall.x, "clamped at the wall")
+		g.enemies.erase(w); w.queue_free()
 	if n == 20:
+		# Drawn hit flash: a strip of square cells plays when the sheet exists.
+		var img := Image.create(48 * 4, 48, false, Image.FORMAT_RGBA8); img.fill(Color.WHITE)
+		g.fx._hit_sheets["hit_light"] = ImageTexture.create_from_image(img)
+		var hits_before: int = g.fx.drawn_hits
 		var before: int = g.sfx.plays
 		g.hit_enemy(e, 1)
 		check(g.sfx.plays == before + 1, "a hit plays one sound (%d -> %d)" % [before, g.sfx.plays])
+		check(g.fx.drawn_hits == hits_before + 1, "a drawn hit flash plays when its sheet exists")
+		check(g.fx.hit_flash(Vector2.ZERO, "hit_nonexistent") == false, "a missing sheet draws nothing")
 		var f = e.get_node_or_null("HitFlash")
 		check(f != null and f.visible, "hit flash shows on the enemy")
 		if f != null:

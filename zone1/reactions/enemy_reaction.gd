@@ -10,6 +10,8 @@ extends Node2D
 #   - Co-op / multiplayer compatibility (e.g., Mags launch -> settle -> Comet stomp)
 
 signal landed
+# Knocked into the screen edge mid-launch (once per launch). Visual only.
+signal wall_hit(side: int)
 signal settled
 signal recovered
 signal defeated_finished
@@ -60,6 +62,7 @@ var defeated_done := false
 # Per-strike deduplication (attack_id -> true)
 var _struck_attacks: Dictionary = {}
 const JuiceRef := preload("res://fx/juice.gd")
+var _wall_hit_sent := false
 const MAX_TRACKED_ATTACKS := 32
 
 func _init() -> void:
@@ -225,6 +228,7 @@ func start_launch(attacker_facing: int, is_ko: bool = false, attack_id: Variant 
 	launch_landed = false
 	launch_settled = false
 	launch_start_x = owner_sprite.position.x if owner_sprite != null else 0.0
+	_wall_hit_sent = false
 	height = 0.0
 	if owner_sprite != null:
 		owner_sprite.flip_h = launch_dir < 0
@@ -455,7 +459,11 @@ func _sample_launch(t: float, wall_bounds: Vector2, clamp_x: bool) -> void:
 	if owner_sprite != null:
 		var target_x := launch_start_x + roundf(float(launch_dir) * profile.launch_distance * u)
 		if clamp_x:
-			target_x = clampf(target_x, wall_bounds.x, wall_bounds.y)
+			var clamped := clampf(target_x, wall_bounds.x, wall_bounds.y)
+			if clamped != target_x and not _wall_hit_sent:
+				_wall_hit_sent = true
+				wall_hit.emit(1 if target_x > clamped else -1)
+			target_x = clamped
 		owner_sprite.position.x = target_x
 	height = 4.0 * profile.launch_peak * u * (1.0 - u)
 	var frame_idx := 0

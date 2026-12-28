@@ -2711,6 +2711,7 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 func _hook_fx(e: Node) -> void:
 	if "reaction" in e and e.reaction != null and not e.reaction.landed.is_connected(fx_landed.bind(e)):
 		e.reaction.landed.connect(fx_landed.bind(e))
+		e.reaction.wall_hit.connect(fx_wall_hit.bind(e))
 
 
 func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
@@ -2911,6 +2912,8 @@ func rival_blocks(e: Node) -> bool:
 		return false
 	e.show_block()
 	play_sfx("hit_block")
+	if is_instance_valid(fx):
+		fx.hit_flash(e.position - Vector2(0, 46.0 * absf(e.scale.y)), "hit_block", feet.x > e.position.x)
 	if e.has_method("register_block") and e.register_block():
 		# Third blocked hit in a row: the guard shatters.
 		camera_shake_time = maxf(camera_shake_time, 0.12)
@@ -3059,6 +3062,7 @@ func fx_enemy_hit(e: Node2D, killed: bool) -> void:
 	e.set_meta("fx_spark_ms", now)
 	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
 	fx.sparks(e.position - Vector2(0, 46.0 * sc), JuiceScript.SPARK, killed)
+	fx.hit_flash(e.position - Vector2(0, 46.0 * sc), "hit_finisher" if killed else ("hit_heavy" if e.has_method("is_boss_body") else "hit_light"), feet.x > e.position.x)
 	flash_enemy(e)
 	if killed:
 		play_sfx("hit_finisher")
@@ -3107,6 +3111,20 @@ func flash_enemy(e: Node) -> void:
 func fx_afterimage(s: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> void:
 	if is_instance_valid(fx):
 		fx.afterimage(s, tint)
+
+
+# Knocked into the screen edge (TMNT-style wall impact): dust, sparks and a
+# thud against the wall. Visual only: no extra damage.
+func fx_wall_hit(side: int, e: Node2D) -> void:
+	if not is_instance_valid(fx) or not is_instance_valid(e):
+		return
+	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
+	var at: Vector2 = e.position + Vector2(18.0 * side * sc, -40.0 * sc)
+	fx.dust(at, true)
+	fx.sparks(at, Color("e8d6b0"))
+	play_sfx("thud", 3.0)
+	camera_shake_time = maxf(camera_shake_time, 0.1)
+	camera_shake_amp = maxf(camera_shake_amp, 3.5)
 
 
 func fx_landed(e: Node2D) -> void:
