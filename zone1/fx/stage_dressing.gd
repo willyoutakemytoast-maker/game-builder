@@ -1,6 +1,6 @@
 extends Node2D
 # Stage dressing (arcade classics polish #5 and #6), data-driven per zone:
-#   res://<level dir>/stage/zone<N>.json
+#   res://stage/level<L>/zone<N>.json   (art files next to it)
 #   {"foreground": [{"file": "fg_1F1.png", "x": 470, "y": 476}, ...],
 #    "doors": [{"id": "1A", "open": "z1_1A_open.png", "front": "z1_1A_front.png",
 #               "rect": [x, y, w, h], "exit": [x, y], "face": "right"}, ...]}
@@ -24,7 +24,8 @@ const DIM_TIME := 0.12
 const DOOR_FPS := 12.0
 const DOOR_OPEN_HOLD := 0.9
 
-static var level_dirs := {2: "res://level2/stage"}
+# Where each level's data lives (tests point a level at user://).
+static var level_dirs := {}
 
 var pieces: Array[Sprite2D] = []
 var doors: Array = []            # [{id, sprite, front, exit (world), face, t}]
@@ -32,9 +33,8 @@ var _actors: Node2D = null
 
 
 static func data_path(level: int, zone: int) -> String:
-	if not level_dirs.has(level):
-		return ""
-	return "%s/zone%d.json" % [level_dirs[level], zone]
+	var dir: String = str(level_dirs.get(level, "res://stage/level%d" % level))
+	return "%s/zone%d.json" % [dir, zone]
 
 
 func clear() -> void:

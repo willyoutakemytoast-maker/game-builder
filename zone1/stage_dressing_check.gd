@@ -62,7 +62,7 @@ func _process(d):
 			check(from_door == 1, "one enemy per wave uses the door (%d)" % from_door)
 			check(g.enemies.size() - before == g.waves[0].thugs.size(), "same number of enemies")
 	if n == 8:
-		SD.level_dirs[2] = "res://level2/stage"
+		SD.level_dirs.erase(2)
 		print("stage_dressing_check: fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
 	return false
