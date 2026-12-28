@@ -148,6 +148,7 @@ var gate_t := 0.0
 var level_time := 0.0
 var level_kos := 0
 var level_falls := 0
+var level_props := 0            # props broken this level (Close the House Tab receipt)
 # Lives: lose them all and the fail screen offers CONTINUE (back to Zone 1 of
 # this level with full lives) or QUIT (back to the title).
 # ---- Balance switches -------------------------------------------------------
@@ -1839,6 +1840,7 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 		level_time = 0.0
 		level_kos = 0
 		level_falls = 0
+		level_props = 0
 		if not _keep_lives_once:
 			lives = START_LIVES
 	_keep_lives_once = false
@@ -2169,6 +2171,7 @@ func _prop_fx(world_pos: Vector2) -> void:
 
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
+	level_props += 1
 	_prop_fx(world_pos)
 	_prop_surprise(kind, world_pos)
 	if PROP_HEAL_2.has(kind):
