@@ -3401,7 +3401,6 @@ func step_status_fx(dt: float) -> void:
 # Frosted tint (Mark, 2026-12-28): a frozen enemy without its own ice art gets
 # a frosted coat over its own frame, which follows its pose until it thaws.
 const FROST_COAT_SHADER := preload("res://fx/status/frost_coat.gdshader")
-var _frost_mat: ShaderMaterial = null
 
 
 func _sync_frost_coat(e: Sprite2D, frozen: bool) -> void:
@@ -3412,12 +3411,11 @@ func _sync_frost_coat(e: Sprite2D, frozen: bool) -> void:
 			coat.queue_free()
 		return
 	if coat == null:
-		if _frost_mat == null:
-			_frost_mat = ShaderMaterial.new()
-			_frost_mat.shader = FROST_COAT_SHADER
+		var mat := ShaderMaterial.new()      # one each: it knows its own frame
+		mat.shader = FROST_COAT_SHADER
 		coat = Sprite2D.new()
 		coat.name = "FrostCoat"
-		coat.material = _frost_mat
+		coat.material = mat
 		coat.show_behind_parent = false
 		e.add_child(coat)
 	coat.texture = e.texture
@@ -3431,6 +3429,19 @@ func _sync_frost_coat(e: Sprite2D, frozen: bool) -> void:
 	coat.region_enabled = e.region_enabled
 	coat.region_rect = e.region_rect
 	coat.modulate = Color(1, 1, 1, 1)
+	var v0 := 0.0
+	var v1 := 1.0
+	if e.texture != null:
+		if e.region_enabled:
+			var th := float(e.texture.get_height())
+			v0 = e.region_rect.position.y / th
+			v1 = (e.region_rect.position.y + e.region_rect.size.y) / th
+		else:
+			var row := int(e.frame / maxi(1, e.hframes))
+			v0 = float(row) / float(maxi(1, e.vframes))
+			v1 = float(row + 1) / float(maxi(1, e.vframes))
+	(coat.material as ShaderMaterial).set_shader_parameter("frame_v0", v0)
+	(coat.material as ShaderMaterial).set_shader_parameter("frame_v1", v1)
 
 
 func has_frost_coat(e: Node) -> bool:
