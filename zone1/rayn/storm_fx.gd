@@ -1,4 +1,7 @@
 extends Node
+const RAYN_RING := preload("res://rayn/fx/guard_ring.png")
+const RAYN_COLUMN := preload("res://rayn/fx/lightning_column.png")
+const RAYN_GLINT := preload("res://rayn/fx/strike_glint.png")
 # Rayn Taranis • Electric Summon visual renderer (Official Rayn-Electric-Kit).
 # Uses verbatim Rayn-Cast.png (3x2 of 192x192, pivot 96,180), Rayn-Electric-Circle.png
 # (4x3 of 256x192, pivot 128,150, 12 fps), Rayn-Dagger.png (48x16 rotated +90 deg, tip 46,8),
@@ -468,50 +471,35 @@ func _draw_actor_fx(canvas: CanvasItem) -> void:
 		var start_y: float = float(rec["start_y"])
 		var seed_i: int = int(rec["seed"])
 
-		# Golden-yellow cloud portal ring & vertical beam trail while dropping
+		# Kane's Rayn art (rayn/fx): guard ring (8 x 80x48 at 12 fps, anchor 40,24),
+		# lightning column (6 x 128x336 at 20 fps, bottom anchor 64,331) and the
+		# strike glint (6 x 96x96 at 20 fps, once). Same states and timing.
+		var rf := int(clock * 12.0) % 8
 		if state == "fall":
 			var u := clampf((clock - float(rec["drop_at"])) / float(rec["flight"]), 0.0, 1.0)
 			var cur_y := lerpf(start_y, sy, u * u)
 			var portal_c := Vector2(x, start_y - 12.0)
-			var pts := PackedVector2Array()
-			for i in 24:
-				var a := TAU * float(i) / 24.0
-				pts.append(portal_c + Vector2(cos(a) * 26.0, sin(a) * 8.0))
-			canvas.draw_colored_polygon(pts, Color(1.0, 0.82, 0.16, 0.36))
-			var closed := PackedVector2Array(pts)
-			closed.append(pts[0])
-			canvas.draw_polyline(closed, Color(1.0, 0.96, 0.62, 0.94), 2.2, true)
-			# Crisp vertical electric-yellow beam trail behind falling dagger
-			canvas.draw_line(Vector2(x, start_y - 12.0), Vector2(x, cur_y - 16.0), Color(1.0, 0.84, 0.18, 0.55), 5.0, true)
-			canvas.draw_line(Vector2(x, start_y - 12.0), Vector2(x, cur_y - 16.0), Color(1.0, 0.99, 0.82, 0.90), 1.8, true)
-
-		# Crackling yellow static lightning-rod arcs around pinned dagger
+			canvas.draw_texture_rect_region(RAYN_RING, Rect2(portal_c - Vector2(40, 24) * 0.7, Vector2(80, 48) * 0.7), Rect2(rf * 80, 0, 80, 48))
+			var top := start_y - 12.0
+			var bot := cur_y - 16.0
+			if bot - top > 1.0:
+				var src_h := minf(327.0, bot - top)
+				var lf := int(clock * 20.0) % 6
+				canvas.draw_texture_rect_region(RAYN_COLUMN, Rect2(Vector2(x - 64.0, bot - src_h), Vector2(128, src_h)), Rect2(lf * 128, 331.0 - src_h, 128, src_h))
 		elif state == "pinned":
 			var guard_pt := Vector2(x, sy - 31.0)
-			for s in 4:
-				var a1 := float((seed_i + s * 73 + int(clock * 26.0) * 19) % 360) * PI / 180.0
-				var p1 := guard_pt + Vector2(cos(a1) * 7.0, sin(a1) * 7.0)
-				var pm := guard_pt + Vector2(cos(a1 + 0.35) * 20.0, sin(a1 + 0.35) * 16.0)
-				var p2 := guard_pt + Vector2(cos(a1 + 0.75) * 13.0, sin(a1 + 0.75) * 13.0)
-				canvas.draw_polyline(PackedVector2Array([p1, pm, p2]), Color(1.0, 0.92, 0.28, 0.88), 2.0, true)
-
-		# Outer-gold impact glow & ground electric ring right under struck enemy (bolt drawn by gold_bolt.gd!)
+			canvas.draw_texture_rect_region(RAYN_RING, Rect2(guard_pt - Vector2(40, 24) * 0.5, Vector2(80, 48) * 0.5), Rect2(rf * 80, 0, 80, 48))
 		elif state == "struck":
 			var st := clock - float(rec["strike_at"])
 			if st >= 0.0 and st < 0.55:
-				var flicker := 1.0 if (int(st * 36.0) % 2 == 0 or st < 0.14) else 0.45
-				var l_alpha := clampf(1.0 - st / 0.55, 0.0, 1.0) * flicker
+				var l_alpha := clampf(1.0 - st / 0.55, 0.0, 1.0)
 				var guard_pt := Vector2(x, sy - 31.0)
-				canvas.draw_circle(guard_pt, lerpf(28.0, 8.0, st / 0.55), Color(1.0, 0.86, 0.18, 0.62 * l_alpha))
-				canvas.draw_circle(guard_pt, lerpf(14.0, 4.0, st / 0.55), Color(1.0, 0.99, 0.88, 0.92 * l_alpha))
+				var gf := int(st * 20.0)
+				if gf < 6:
+					canvas.draw_texture_rect_region(RAYN_GLINT, Rect2(guard_pt - Vector2(48, 48), Vector2(96, 96)), Rect2(gf * 96, 0, 96, 96))
 				var feet_pt := Vector2(x, sy + 44.0)
-				var gpts := PackedVector2Array()
-				var gr := lerpf(28.0, 56.0, st / 0.55)
-				for i in 24:
-					var a := TAU * float(i) / 24.0
-					gpts.append(feet_pt + Vector2(cos(a) * gr, sin(a) * gr * 0.30))
-				gpts.append(gpts[0])
-				canvas.draw_polyline(gpts, Color(1.0, 0.88, 0.22, 0.86 * l_alpha), 2.5, true)
+				var gk := lerpf(28.0, 56.0, st / 0.55) / 40.0
+				canvas.draw_texture_rect_region(RAYN_RING, Rect2(feet_pt - Vector2(40, 24) * gk, Vector2(80, 48) * gk), Rect2(rf * 80, 0, 80, 48), Color(1, 1, 1, l_alpha))
 
 	# Keep cam_y referenced cleanly
 	if cam_y < -999999.0:

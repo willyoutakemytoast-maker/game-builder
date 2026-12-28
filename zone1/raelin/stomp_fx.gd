@@ -337,6 +337,11 @@ func _sync_visuals() -> void:
 		body_node.queue_redraw()
 
 
+const RAELIN_WARN := preload("res://raelin/fx/warning_ellipse.png")
+const RAELIN_SHOCK := preload("res://raelin/fx/shockwave.png")
+const RAELIN_FISSURE := preload("res://raelin/fx/pavement_fissure.png")
+
+
 func _ellipse_points(c: Vector2, rx: float, ry: float, segments: int = 48) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in segments:
@@ -390,58 +395,26 @@ func _draw_ground(canvas: CanvasItem) -> void:
 			var p2 := stand_anchor + Vector2(cos(a2) * crx * 0.86, sin(a2) * cry * 0.86)
 			canvas.draw_line(p1, p2, Color(1.0, 0.38, 0.24, 0.88 * circle_alpha), 2.4, true)
 
-	# 2. Official 325x84 Red Warning Ellipse with inward perimeter ticks (MP4 00:01..00:03)
+	# 2. The 325x84 warning ellipse: Kane's raelin/fx/warning_ellipse.png
+	# (8 x 672x192 at 10 fps, anchor 336,96, radii 325x84), scaled to radii.
 	if warning_shown and clock < STOMP_AT:
-		var wt := clampf((clock - WARN_AT) / (STOMP_AT - WARN_AT), 0.0, 1.0)
-		var pulse := 0.5 + 0.5 * sin(clock * (18.0 if wt > 0.78 else 9.0))
-		var urgent := wt > 0.80
-		var outer_pts := _ellipse_points(center, radii.x, radii.y, 64)
-		var fill_alpha := lerpf(0.18, 0.30, wt) + 0.05 * pulse
-		canvas.draw_colored_polygon(outer_pts, Color(0.78, 0.07, 0.10, fill_alpha))
+		var k := Vector2(radii.x / 325.0, radii.y / 84.0)
+		var wf := int(clock * 10.0) % 8
+		canvas.draw_texture_rect_region(RAELIN_WARN, Rect2(center - Vector2(336, 96) * k, Vector2(672, 192) * k), Rect2(wf * 672, 0, 672, 192))
 
-		# Inner expanding danger fill so player reads exact time remaining to escape
-		var fill_frac := clampf(wt, 0.05, 1.0)
-		var inner_pts := _ellipse_points(center, radii.x * fill_frac, radii.y * fill_frac, 56)
-		canvas.draw_colored_polygon(inner_pts, Color(1.0, 0.14, 0.12, 0.14 + 0.10 * wt))
-
-		# Bold glowing coral-red outer ring + 32 inward tick marks (matching MP4!)
-		var ring_col := Color(1.0, 0.88, 0.72, 0.98) if (urgent and pulse > 0.5) else Color(1.0, 0.36, 0.22, 0.96)
-		_draw_ellipse_outline(canvas, center, radii.x, radii.y, ring_col, 4.2, 64)
-		_draw_ellipse_outline(canvas, center, radii.x - 5.0, radii.y - 2.0, Color(1.0, 0.62, 0.34, 0.55), 1.5, 64)
-		for i in 32:
-			var a := TAU * float(i) / 32.0
-			var p_out := center + Vector2(cos(a) * (radii.x - 2.0), sin(a) * (radii.y - 1.0))
-			var p_in := center + Vector2(cos(a) * (radii.x - 16.0), sin(a) * (radii.y - 5.0))
-			canvas.draw_line(p_in, p_out, Color(1.0, 0.76, 0.44, 0.88), 2.2, true)
-
-	# 3. Radiating Cracked Pavement Fissures (fiery orange-red on impact -> dark charcoal cracks, MP4 00:04..00:06)
+	# 3. Impact: Kane's shockwave (8 x 672x192 at 16 fps, once) and pavement
+	# fissure (6 frames at 8 fps, holds the last) fading out as before.
 	if impact_shown or clock >= STOMP_AT:
 		var st := maxf(0.0, clock - STOMP_AT)
 		var fade := 1.0
 		if clock > STAND_AT + 0.35:
 			fade = clampf(1.0 - (clock - (STAND_AT + 0.35)) / (TOTAL_DURATION - (STAND_AT + 0.35)), 0.0, 1.0)
-		var crack_grow := clampf(st / 0.12, 0.2, 1.0)
-		# Fiery scarlet-orange glow during stomp hold (MP4 00:04), cooling to dark black fissures (MP4 00:05..00:06)
-		var ember_glow := clampf(1.0 - st / 0.85, 0.0, 1.0)
-		var crater_pts := _ellipse_points(center, 74.0, 22.0, 32)
-		canvas.draw_colored_polygon(crater_pts, Color(0.05, 0.03, 0.07, 0.52 * fade))
-		for c_rec in _cracks:
-			var raw_pts: PackedVector2Array = c_rec["pts"]
-			var pts := PackedVector2Array()
-			for p in raw_pts:
-				pts.append(center + p * crack_grow)
-			var w: float = float(c_rec["width"])
-			if ember_glow > 0.04:
-				canvas.draw_polyline(pts, Color(1.0, 0.38, 0.14, 0.85 * ember_glow * fade), w + 2.4, true)
-			canvas.draw_polyline(pts, Color(0.07, 0.05, 0.09, 0.94 * fade), w, true)
-			var b_idx: int = mini(int(c_rec["branch_idx"]), pts.size() - 1)
-			var b_start := pts[b_idx]
-			var b_ang: float = float(c_rec["branch_ang"])
-			var b_len: float = float(c_rec["branch_len"]) * crack_grow
-			var b_end := b_start + Vector2(cos(b_ang) * b_len, sin(b_ang) * b_len * 0.28)
-			if ember_glow > 0.04:
-				canvas.draw_line(b_start, b_end, Color(1.0, 0.34, 0.12, 0.72 * ember_glow * fade), maxf(2.0, w * 0.9), true)
-			canvas.draw_line(b_start, b_end, Color(0.08, 0.05, 0.10, 0.88 * fade), maxf(1.5, w * 0.65), true)
+		var k2 := Vector2(radii.x / 325.0, radii.y / 84.0)
+		var ff := mini(5, int(st * 8.0))
+		canvas.draw_texture_rect_region(RAELIN_FISSURE, Rect2(center - Vector2(336, 96) * k2, Vector2(672, 192) * k2), Rect2(ff * 672, 0, 672, 192), Color(1, 1, 1, fade))
+		var sf := int(st * 16.0)
+		if sf < 8:
+			canvas.draw_texture_rect_region(RAELIN_SHOCK, Rect2(center - Vector2(336, 96) * k2, Vector2(672, 192) * k2), Rect2(sf * 672, 0, 672, 192))
 
 
 func _draw_body_fx(canvas: CanvasItem) -> void:

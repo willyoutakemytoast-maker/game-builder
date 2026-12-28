@@ -28,11 +28,25 @@ var _target_positions: Dictionary = {}
 # Brief burn-tick damage burst timer per target (instance_id -> remaining seconds).
 var _burn_flashes: Dictionary = {}
 
+# Kane's holy light art (Bowman/fx): the pillar (8 x 96x320 at 12 fps,
+# bottom-centre anchor 48,309, beam 72 px wide) and the sparkle cross
+# (6 x 40x40, anchor 19,19, ~30 px drawn), sized to the old shapes.
+const HOLY_PILLAR := preload("res://Bowman/fx/holy_light_pillar.png")
+const HOLY_CROSS := preload("res://Bowman/fx/holy_light_cross.png")
+
 static func _draw_star(canvas: CanvasItem, p: Vector2, n: float) -> void:
-	var q := p.round()
-	canvas.draw_rect(Rect2(q - Vector2(1.0, roundf(n * 1.5)), Vector2(2.0, roundf(n * 3.0))), Color("ffdd82"))
-	canvas.draw_rect(Rect2(q - Vector2(roundf(n), 1.0), Vector2(roundf(n * 2.0), 2.0)), Color("fffcd2"))
-	canvas.draw_rect(Rect2(q - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color.WHITE)
+	var k := maxf(0.25, (n * 3.0) / 30.0)
+	var f := int(Time.get_ticks_msec() / 83) % 6
+	canvas.draw_texture_rect_region(HOLY_CROSS, Rect2(p.round() - Vector2(19, 19) * k, Vector2(40, 40) * k), Rect2(f * 40, 0, 40, 40))
+
+static func _draw_pillar(canvas: CanvasItem, foot: Vector2, top_y: float, beam_w: float, alpha: float) -> void:
+	var k := beam_w / 72.0
+	var h := foot.y - top_y
+	if h <= 1.0:
+		return
+	var src_h := minf(309.0, h / k)
+	var f := int(Time.get_ticks_msec() / 83) % 8
+	canvas.draw_texture_rect_region(HOLY_PILLAR, Rect2(Vector2(foot.x - 48.0 * k, foot.y - src_h * k), Vector2(96.0 * k, src_h * k)), Rect2(f * 96, 309.0 - src_h, 96, src_h), Color(1, 1, 1, alpha))
 
 class _CasterFxDraw extends Node2D:
 	var ctrl = null
@@ -74,24 +88,9 @@ class _PillarsFxDraw extends Node2D:
 			if bottom_h <= 1.0:
 				continue
 			var beam_w := maxf(16.0, roundf(100.0 * sc))
-			var strips := 25
-			var strip_w := beam_w / float(strips)
-			var left_x := p.x - beam_w * 0.5
-			for i in strips:
-				var u := (float(i) + 0.5) / float(strips)
-				var power := 1.0 - absf(u * 2.0 - 1.0)
-				var sx := (u * 100.0)
-				var stripe := pow(maxf(0.0, cos(sx * 0.41 + t * 4.0)), 6.0)
-				var col := Color(1.0, 0.75 + power * 0.24, 0.24 + power * 0.60, fade * power * (0.65 + stripe * 0.34))
-				draw_rect(Rect2(roundf(left_x + float(i) * strip_w), roundf(top_y), ceilf(strip_w), bottom_h), col)
+			ctrl._draw_pillar(self, Vector2(p.x, top_y + bottom_h), top_y, beam_w, fade)
 			if t < 1.16:
-				var core_w := maxf(3.0, roundf(5.0 * sc))
-				draw_rect(Rect2(roundf(p.x - core_w * 0.5), roundf(top_y), core_w, bottom_h), Color("fffce1"))
 				ctrl._draw_star(self, Vector2(p.x, top_y + bottom_h), 10.0 * sc)
-			for j in 16:
-				var spark_x := p.x + 38.0 * sc * sin(float(j) * 14.2)
-				var spark_y := top_y + fmod(83.0 * float(j) + 120.0 * t, bottom_h)
-				draw_rect(Rect2(roundf(spark_x), roundf(spark_y), 2.0, 6.0), Color("ffe485"))
 
 class _StatusFxDraw extends Node2D:
 	var ctrl = null

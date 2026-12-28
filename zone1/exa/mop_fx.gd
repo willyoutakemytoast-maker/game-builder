@@ -457,38 +457,19 @@ func _ellipse_points(c: Vector2, rx: float, ry: float, segments: int = 28) -> Pa
 	return pts
 
 
-func _draw_ruby_gemstone(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, spin: float) -> void:
+# Kane's Exa art (exa/fx): the ruby (9 x 64x64 at 20 fps, plays once and
+# holds; anchor 32,32, gem ~50 px at the old full radius 18) and the
+# afterimages (3 poses x 192x192 per age, anchor 96,176). No extra glow.
+const RUBY_TEX := preload("res://exa/fx/ruby_appear.png")
+const GHOST_TEX := [preload("res://exa/fx/afterimage_age1.png"), preload("res://exa/fx/afterimage_age2.png"), preload("res://exa/fx/afterimage_age3.png")]
+
+
+func _draw_ruby_gemstone(canvas: CanvasItem, center: Vector2, radius: float, alpha: float, _spin: float) -> void:
 	if alpha <= 0.02 or radius <= 1.0:
 		return
-	# Outer ruby aura glow
-	canvas.draw_circle(center, radius * 1.9, Color(0.95, 0.10, 0.28, 0.24 * alpha))
-	canvas.draw_circle(center, radius * 1.25, Color(1.0, 0.24, 0.42, 0.42 * alpha))
-
-	# Faceted diamond/ruby silhouette (4 unique vertices, width pulsing with spin)
-	var w := radius * lerpf(0.58, 0.92, 0.5 + 0.5 * cos(spin))
-	var h := radius * 1.38
-	var gem := PackedVector2Array([
-		center + Vector2(0.0, -h),
-		center + Vector2(w, 0.0),
-		center + Vector2(0.0, h),
-		center + Vector2(-w, 0.0),
-	])
-	canvas.draw_colored_polygon(gem, Color(0.86, 0.08, 0.24, 0.96 * alpha))
-	# Upper bright specular facet
-	var facet_top := PackedVector2Array([
-		center + Vector2(0.0, -h),
-		center + Vector2(w * 0.55, -h * 0.12),
-		center + Vector2(0.0, -h * 0.22),
-		center + Vector2(-w * 0.55, -h * 0.12),
-	])
-	canvas.draw_colored_polygon(facet_top, Color(1.0, 0.62, 0.72, 0.92 * alpha))
-	# Crisp white-gold outline & 4-point star glint
-	var outline := PackedVector2Array(gem)
-	outline.append(gem[0])
-	canvas.draw_polyline(outline, Color(1.0, 0.86, 0.72, 0.95 * alpha), 2.0, true)
-	var glint := radius * 1.55
-	canvas.draw_line(center + Vector2(-glint, 0.0), center + Vector2(glint, 0.0), Color(1.0, 0.92, 0.82, 0.75 * alpha), 1.6, true)
-	canvas.draw_line(center + Vector2(0.0, -glint * 1.2), center + Vector2(0.0, glint * 1.2), Color(1.0, 0.92, 0.82, 0.75 * alpha), 1.6, true)
+	var k := radius / 18.0
+	var f := mini(8, int(clock * 20.0))
+	canvas.draw_texture_rect_region(RUBY_TEX, Rect2(center - Vector2(32, 32) * k, Vector2(64, 64) * k), Rect2(f * 64, 0, 64, 64), Color(1, 1, 1, alpha))
 
 
 func _draw_ground(canvas: CanvasItem) -> void:
@@ -534,16 +515,14 @@ func _draw_body_fx(canvas: CanvasItem) -> void:
 		var dir: int = int(g["dir"])
 		var fr: int = int(g["frame"])
 		var sc: float = float(g["scale"])
-		var col := fr % 3
-		var row := fr / 3
-		var src_rect := Rect2(float(col) * 192.0, float(row) * 192.0, 192.0, 192.0)
+		var age_i := 0 if fade > 0.66 else (1 if fade > 0.33 else 2)
+		var pose := clampi(fr - 2, 0, 2)
 		var w := 192.0 * sc
 		var h := 192.0 * sc
-		# Bottom anchor y=175 inside 192x192 cell -> top-left relative to feet is (-w*0.5, -175*sc)
-		var dst_rect := Rect2(pos.x - w * 0.5, pos.y - 175.0 * sc, w, h)
+		var dst_rect := Rect2(pos.x - 96.0 * sc, pos.y - 176.0 * sc, w, h)
 		if dir < 0:
-			dst_rect = Rect2(pos.x + w * 0.5, pos.y - 175.0 * sc, -w, h)
-		canvas.draw_texture_rect_region(ATLAS_TEX, dst_rect, src_rect, Color(1.0, 0.36, 0.62, alpha))
+			dst_rect = Rect2(pos.x + 96.0 * sc, pos.y - 176.0 * sc, -w, h)
+		canvas.draw_texture_rect_region(GHOST_TEX[age_i], dst_rect, Rect2(pose * 192.0, 0.0, 192.0, 192.0), Color(1, 1, 1, minf(1.0, alpha * 1.6)))
 
 	# 2. Floating turquoise soap bubbles
 	for b in _bubbles:
@@ -561,14 +540,12 @@ func _draw_body_fx(canvas: CanvasItem) -> void:
 		if t > 0.82:
 			var flash_u := (t - 0.82) / 0.18
 			rad *= (1.0 + 0.45 * flash_u)
-			canvas.draw_circle(gem_center, lerpf(16.0, 62.0, flash_u), Color(1.0, 0.55, 0.72, 0.55 * (1.0 - flash_u * 0.3)))
 		_draw_ruby_gemstone(canvas, gem_center, rad, clampf(t * 2.5, 0.0, 1.0), clock * 7.5)
 	elif clock < MATERIALIZE_END:
 		var mt := clampf((clock - GEM_END) / (MATERIALIZE_END - GEM_END), 0.0, 1.0)
 		if mt < 0.45:
 			var gem_center := current_pos + Vector2(0.0, -56.0)
 			var fa := 1.0 - mt / 0.45
-			canvas.draw_circle(gem_center, lerpf(42.0, 82.0, mt / 0.45), Color(1.0, 0.75, 0.86, 0.55 * fa))
 			_draw_ruby_gemstone(canvas, gem_center, lerpf(22.0, 6.0, mt / 0.45), fa, clock * 10.0)
 	elif clock >= SWEEP_END:
 		var et := clampf((clock - SWEEP_END) / (TOTAL_DURATION - SWEEP_END), 0.0, 1.0)
