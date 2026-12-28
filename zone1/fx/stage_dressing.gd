@@ -16,6 +16,7 @@ extends Node2D
 # when a wave starts; at most one enemy per wave uses one.
 
 static var foreground_on := true
+static var ambient_on := true         # background life loops (#7)
 static var doors_on := false        # pinned for Mark: changes where one enemy per wave appears
 
 const TOP := 44.0
@@ -28,6 +29,7 @@ const DOOR_OPEN_HOLD := 0.9
 static var level_dirs := {}
 
 var pieces: Array[Sprite2D] = []
+var ambient: Array = []          # [{sprite, fps, t}] looping background life
 var doors: Array = []            # [{id, sprite, front, exit (world), face, t}]
 var _actors: Node2D = null
 
@@ -47,6 +49,10 @@ func clear() -> void:
 			if is_instance_valid(d[k]):
 				d[k].queue_free()
 	doors.clear()
+	for a in ambient:
+		if is_instance_valid(a["sprite"]):
+			a["sprite"].queue_free()
+	ambient.clear()
 
 
 func build(level: int, zone: int, actors: Node2D) -> void:
@@ -75,6 +81,21 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 			s.set_meta("stage_fg", true)
 			actors.add_child(s)
 			pieces.append(s)
+	# Background life: {"file", "x", "y" (top-left, backdrop-local), "frames",
+	# "fps"}; a strip of equal cells looping behind the fighters.
+	if ambient_on:
+		for a in data.get("ambient", []):
+			var at := _tex(dir, str(a.get("file", "")))
+			if at == null:
+				continue
+			var sp := Sprite2D.new()
+			sp.texture = at
+			sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sp.centered = false
+			sp.hframes = maxi(1, int(a.get("frames", 1)))
+			sp.position = Vector2(float(a.get("x", 0)), float(a.get("y", 0)) + TOP)
+			add_child(sp)
+			ambient.append({"sprite": sp, "fps": maxf(0.5, float(a.get("fps", 8))), "t": randf() * 4.0})
 	if doors_on:
 		for d in data.get("doors", []):
 			var open_tex := _tex(dir, str(d.get("open", "")))
@@ -147,6 +168,11 @@ func open_door(d: Dictionary, wave_id: int) -> void:
 
 
 func step(delta: float, hero_rect: Rect2) -> void:
+	for a in ambient:
+		var sp: Sprite2D = a["sprite"]
+		if is_instance_valid(sp):
+			a["t"] = float(a["t"]) + delta
+			sp.frame = int(float(a["t"]) * float(a["fps"])) % sp.hframes
 	for p in pieces:
 		if not is_instance_valid(p):
 			continue

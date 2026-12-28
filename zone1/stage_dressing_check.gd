@@ -21,7 +21,9 @@ func _process(d):
 		_png("user://stage_test/fg_a.png", 36, 168)
 		_png("user://stage_test/door_open.png", 90 * 6, 150)
 		_png("user://stage_test/door_front.png", 90, 150)
-		var data := {"foreground": [{"file": "fg_a.png", "x": 600, "y": 476}],
+		_png("user://stage_test/amb.png", 40 * 4, 30)
+		var data := {"ambient": [{"file": "amb.png", "x": 300, "y": 100, "frames": 4, "fps": 8}],
+			"foreground": [{"file": "fg_a.png", "x": 600, "y": 476}],
 			"doors": [{"id": "T", "open": "door_open.png", "front": "door_front.png", "rect": [500, 190, 90, 150], "exit": [545, 345], "face": "right"}]}
 		var f := FileAccess.open("user://stage_test/zone1.json", FileAccess.WRITE); f.store_string(JSON.stringify(data)); f.close()
 		SD.level_dirs[2] = "user://stage_test"
@@ -32,6 +34,12 @@ func _process(d):
 		var ds = g.dressing
 		check(ds.pieces.size() == 1, "one foreground piece (%d)" % ds.pieces.size())
 		check(ds.doors.size() == 1, "one door (%d)" % ds.doors.size())
+		check(ds.ambient.size() == 1 and ds.ambient[0]["sprite"].hframes == 4, "one ambient loop")
+		if ds.ambient.size() == 1:
+			var seen_f := {}
+			for k in 40:
+				ds.step(1.0 / 60.0, Rect2()); seen_f[ds.ambient[0]["sprite"].frame] = true
+			check(seen_f.size() >= 3, "ambient loop animates (%s)" % [seen_f.keys()])
 		if ds.pieces.size() == 1:
 			var p: Sprite2D = ds.pieces[0]
 			check(p.get_parent() == g.get_node("Actors"), "foreground sorts with the fighters")
