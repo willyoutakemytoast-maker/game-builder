@@ -1,0 +1,137 @@
+{
+  "zone": "Level 6 Zone 2 \u2014 The Boiling Sea",
+  "backdrop": {
+    "file": "backdrop.png",
+    "size": [
+      2560,
+      496
+    ],
+    "floor_y": 330
+  },
+  "plate": {
+    "file": "motion/plate2.png",
+    "size": [
+      1808,
+      330
+    ],
+    "opaque": true,
+    "scroll_factor": 0.53,
+    "screen_top_y": 44
+  },
+  "atlases": [
+    {
+      "name": "arch.png",
+      "atlas_size": [
+        488,
+        1090
+      ],
+      "frame_size": [
+        122,
+        218
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frames": 20,
+      "fps": 15,
+      "plate_local_anchor": [
+        382,
+        102
+      ]
+    },
+    {
+      "name": "far.png",
+      "atlas_size": [
+        196,
+        215
+      ],
+      "frame_size": [
+        49,
+        43
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frames": 20,
+      "fps": 10,
+      "plate_local_anchor": [
+        604,
+        140
+      ]
+    },
+    {
+      "name": "terraces.png",
+      "atlas_size": [
+        960,
+        1475
+      ],
+      "frame_size": [
+        240,
+        295
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frames": 20,
+      "fps": 12.5,
+      "plate_local_anchor": [
+        1490,
+        10
+      ]
+    },
+    {
+      "name": "west.png",
+      "atlas_size": [
+        640,
+        1650
+      ],
+      "frame_size": [
+        160,
+        330
+      ],
+      "grid": [
+        4,
+        5
+      ],
+      "frames": 20,
+      "fps": 15,
+      "plate_local_anchor": [
+        108,
+        0
+      ]
+    }
+  ],
+  "leviathan": {
+    "file": "motion/leviathan.png",
+    "size": [
+      296,
+      58
+    ],
+    "source_coils": [
+      [
+        0,
+        0,
+        181,
+        58
+      ],
+      [
+        191,
+        0,
+        105,
+        58
+      ]
+    ],
+    "origin": [
+      742,
+      222
+    ],
+    "surface_y": 281,
+    "loop_seconds": 8,
+    "procedural_frames": 160,
+    "fps": 20,
+    "notes": "Existing procedural submersion and wakes unchanged; original silhouette retained, shade matched to plate."
+  }
+}

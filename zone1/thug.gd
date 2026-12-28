@@ -23,6 +23,13 @@ var lay_hurt: Array = [4, 1, Vector2(0, -50)]
 var punch_frames := 8
 var impact_frame := 4
 var shock_sheet: Texture2D = null
+# Drawn freeze (enemy in ice, 4-frame shimmer loop) and get-up (4 frames over the
+# knockdown recovery) strips, in the same 160x128 cells as reactions.png. Kit
+# enemies (rival.gd's crab path) draw their own; this is for the Level 1 cast.
+var freeze_sheet: Texture2D = null
+var getup_sheet: Texture2D = null
+var freeze_art_drawn := false
+var _freeze_clock := 0.0
 const STRIDE := 13.0
 const PUNCH_FRAME := 0.075
 var punch_frame_time := PUNCH_FRAME
@@ -126,6 +133,11 @@ func configure_archetype(next_id: String, pace_mult: float = 1.0) -> void:
 	impact_frame = int(lay["impact"])
 	var shock_path := "res://enemies/%s/shock.png" % archetype_id
 	shock_sheet = load(shock_path) if ResourceLoader.exists(shock_path) else null
+	var freeze_path := "res://enemies/%s/freeze.png" % archetype_id
+	var getup_path := "res://enemies/%s/getup.png" % archetype_id
+	freeze_sheet = load(freeze_path) if ResourceLoader.exists(freeze_path) else null
+	getup_sheet = load(getup_path) if ResourceLoader.exists(getup_path) else null
+	freeze_art_drawn = freeze_sheet != null
 	walk_speed = float(spec["walk_speed"]) * pace_mult
 	punch_frame_time = float(spec["punch_frame"])
 	attack_period = float(spec["attack_period"])
@@ -404,6 +416,8 @@ func _apply_frozen_tint() -> void:
 		return
 	if freeze_damage_flash > 0.0:
 		modulate = Color(FROZEN_FLASH_TINT.r, FROZEN_FLASH_TINT.g, FROZEN_FLASH_TINT.b, modulate.a)
+	elif get("freeze_art_drawn") == true:
+		modulate = Color(base_tint.r, base_tint.g, base_tint.b, modulate.a)
 	else:
 		var icy := base_tint.lerp(FROZEN_TINT, 0.35)
 		modulate = Color(icy.r, icy.g, icy.b, modulate.a)
@@ -544,6 +558,34 @@ func begin_knockdown(lying: bool = false) -> void:
 	show_hurt(3 if lying else 0)
 
 # Returns true when the knockdown/defeated reaction has finished and the sprite can be removed.
+func _uses_kit_overlay() -> bool:
+	return get("crab") == true
+
+
+func _show_drawn_freeze() -> void:
+	if freeze_sheet == null or _uses_kit_overlay():
+		return
+	texture = freeze_sheet
+	hframes = 4
+	vframes = 1
+	frame = int(_freeze_clock * 6.0) % 4
+	if reaction != null:
+		offset = reaction.profile.ground_offset
+	rotation = 0.0
+
+
+func _show_drawn_getup() -> void:
+	if getup_sheet == null or _uses_kit_overlay() or reaction == null or not reaction.is_recovering():
+		return
+	var window: float = maxf(0.01, reaction.profile.getup_kneel_threshold)
+	texture = getup_sheet
+	hframes = 4
+	vframes = 1
+	frame = int(clampf(1.0 - reaction.down_timer / window, 0.0, 0.999) * 4.0)
+	offset = reaction.profile.ground_offset
+	rotation = 0.0
+
+
 func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = false) -> bool:
 	if is_shocked():
 		shock_fx.position = position
@@ -552,6 +594,7 @@ func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), cla
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)
 		_sync_archetype_material()
+		_show_drawn_getup()
 		return reaction.is_defeated_finished()
 	down_time += dt
 	var index := mini(floori(down_time / DOWN_FRAME), 3)
@@ -594,7 +637,10 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 			reaction.step(dt, wall_bounds, clamp_x)
 			stunned = reaction.lean_timer if reaction.is_leaning() else 0.0
 		_apply_frozen_tint()
+		_freeze_clock += dt
+		_show_drawn_freeze()
 		return false
+	_freeze_clock = 0.0
 	if not legion_grab_sources.is_empty():
 		for src_id in legion_grab_sources.keys():
 			var rem_g: float = float(legion_grab_sources[src_id]) - dt
@@ -624,6 +670,7 @@ func advance(dt: float, player: Vector2, goal: Vector2, wall_bounds: Vector2 = V
 	if reaction != null and reaction.is_active():
 		reaction.step(dt, wall_bounds, clamp_x)
 		_sync_archetype_material()
+		_show_drawn_getup()
 		if reaction.is_leaning():
 			stunned = reaction.lean_timer
 		else:

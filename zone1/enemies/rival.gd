@@ -163,6 +163,9 @@ const SLAM_RANGE := 82.0
 const CRAB_HOT := 0.63           # burn loop shown after a fire hit
 var crab := false
 var crab_sheets := {}
+# Level 6 and 7 casts: their freeze strip is a looping ice shimmer (drawn art), so
+# it plays all 4 frames and the body is not tinted blue on top of it.
+const FREEZE_LOOP_IDS := TMN_IDS_LOCAL
 var crab_hot := 0.0
 var crab_hot_green := false
 var crab_slam := false
@@ -246,8 +249,9 @@ func configure_rival(id: String, slot: int) -> void:
 	crab = CRAB_IDS_LOCAL.has(id) or CITRUS_IDS_LOCAL.has(id) or BUTTER_IDS_LOCAL.has(id) or TMN_IDS_LOCAL.has(id) or id == "overbaked"
 	if id == "overbaked":
 		summon_t = SUMMON_TIME
+	freeze_art_drawn = FREEZE_LOOP_IDS.has(id)
 	if crab:
-		for k in ["burn", "rosa_burn", "freeze", "extra", "attack"]:
+		for k in ["burn", "rosa_burn", "freeze", "extra", "attack", "getup"]:
 			var path := "res://enemies/%s/%s.png" % [id, k]
 			if ResourceLoader.exists(path):
 				crab_sheets[k] = load(path)
@@ -450,6 +454,18 @@ func _crab_overlay(dt: float) -> void:
 	if not crab:
 		return
 	crab_hot = maxf(0.0, crab_hot - dt)
+	# Drawn get-up (4 frames) over the reaction's own recovery window, so the
+	# timing is unchanged: push up, kneel, rise, stand.
+	if crab_sheets.has("getup") and reaction != null and reaction.is_recovering() and not is_frozen():
+		var window: float = maxf(0.01, reaction.profile.getup_kneel_threshold)
+		var u := clampf(1.0 - reaction.down_timer / window, 0.0, 0.999)
+		texture = crab_sheets["getup"]
+		hframes = 4
+		vframes = 1
+		frame = int(u * 4.0)
+		offset = lay_walk[2]
+		rotation = 0.0
+		return
 	var key := ""
 	if is_frozen():
 		key = "freeze"
@@ -462,7 +478,10 @@ func _crab_overlay(dt: float) -> void:
 	texture = crab_sheets[key]
 	hframes = 4
 	vframes = 1
-	frame = 3 if key == "freeze" else int(r_clock * 8.0) % 4
+	if key == "freeze":
+		frame = int(r_clock * 6.0) % 4 if freeze_art_drawn else 3
+	else:
+		frame = int(r_clock * 8.0) % 4
 	offset = lay_walk[2]
 
 
