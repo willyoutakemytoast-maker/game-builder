@@ -19,6 +19,7 @@ static var hit_stop_on := true
 static var particles_on := true
 static var afterimages_on := true
 static var glow := true          # additive glow layer on fire (burn/burn.gd)
+static var defeat_blink_on := true   # defeated enemies blink out instead of fading
 
 # Hit-stop: the engine clock runs at STOP_SCALE for the stop, measured in real
 # time; never twice within STOP_GAP of real time, so multi-hit specials don't

@@ -59,6 +59,7 @@ var defeated_done := false
 
 # Per-strike deduplication (attack_id -> true)
 var _struck_attacks: Dictionary = {}
+const JuiceRef := preload("res://fx/juice.gd")
 const MAX_TRACKED_ATTACKS := 32
 
 func _init() -> void:
@@ -383,7 +384,12 @@ func step(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), clamp_x: bool = 
 				var fade_t := clampf((defeated_timer - defeated_hold) / maxf(profile.defeated_fade_duration, 0.001), 0.0, 1.0)
 				if owner_sprite != null:
 					var base := _base_tint()
-					owner_sprite.modulate = Color(base.r, base.g, base.b, 1.0 - fade_t)
+					# Arcade-style defeat blink (Double Dragon, TMNT): on/off at 16 Hz
+					# over the same fade time; the old smooth fade is one switch away.
+					var a := 1.0 - fade_t
+					if JuiceRef.defeat_blink_on and fade_t < 1.0:
+						a = 1.0 if int((defeated_timer - defeated_hold) * 16.0) % 2 == 0 else 0.0
+					owner_sprite.modulate = Color(base.r, base.g, base.b, a)
 				if fade_t >= 1.0:
 					defeated_done = true
 					defeated_finished.emit()

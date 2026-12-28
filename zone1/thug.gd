@@ -1,6 +1,7 @@
 extends Sprite2D
 # Both sheets face left. The feet in each 112 x 104 cell end at y=102.
 const WALK := preload("res://street/thug_walk.png")
+const JuiceBlink := preload("res://fx/juice.gd")
 const PUNCH := preload("res://street/thug_punch.png")
 const HURT := preload("res://street/thug_hurt.png")
 const ReactionScript := preload("res://reactions/enemy_reaction.gd")
@@ -602,7 +603,18 @@ func advance_knockdown(dt: float, wall_bounds: Vector2 = Vector2(-1e9, 1e9), cla
 	down_time += dt
 	var index := mini(floori(down_time / DOWN_FRAME), 3)
 	show_hurt(index)
+	# Arcade-style defeat blink during the final hold (same total time).
+	if _defeated() and JuiceBlink.defeat_blink_on:
+		var into_hold := down_time - 4.0 * DOWN_FRAME
+		var a := 1.0
+		if into_hold > 0.0:
+			a = 1.0 if int(into_hold * 16.0) % 2 == 0 else 0.0
+		modulate.a = a
 	return down_time >= 4.0 * DOWN_FRAME + DOWN_HOLD
+
+
+func _defeated() -> bool:
+	return has_meta("life") and int(get_meta("life")) <= 0
 
 # True for just one update at contact. Lock facing during a swing, but test
 # the player's current position on the extended fist, so dodges work.

@@ -101,7 +101,10 @@ const Zone3StreetScript := preload("res://zone3/street.gd")
 # Effects pass (fx/juice.gd): hit-stop, sparks, dust, droplets, embers,
 # afterimages, glow. Switches live in that script.
 const JuiceScript := preload("res://fx/juice.gd")
+const SfxScript := preload("res://fx/sfx.gd")
+const HitFlashScript := preload("res://fx/hit_flash.gd")
 var fx: Node2D = null
+var sfx: Node = null              # hit sounds (fx/sfx.gd)
 var _hero_mode_seen := ""
 const MenogaScript := preload("res://Menoga/menoga_boss.gd")
 const BreakerScript := preload("res://Breaker/breaker_boss.gd")
@@ -635,6 +638,8 @@ func _ready() -> void:
 	fx = JuiceScript.new()
 	fx.z_index = 2
 	add_child(fx)
+	sfx = SfxScript.new()
+	add_child(sfx)
 	silver.contact.connect(silver_hit)
 	add_child(support)
 	add_child(lilreaper)
@@ -2010,6 +2015,7 @@ func _prop_fx(world_pos: Vector2) -> void:
 	if is_instance_valid(fx):
 		fx.dust(world_pos, true)
 		fx.sparks(world_pos - Vector2(0, 30), Color("e8c08a"))
+	play_sfx("break")
 
 
 func _on_zone2_prop_broken(prop: Node2D, kind: String, world_pos: Vector2) -> void:
@@ -2904,6 +2910,7 @@ func rival_blocks(e: Node) -> bool:
 	if hero_side != e.facing_dir():
 		return false
 	e.show_block()
+	play_sfx("hit_block")
 	if e.has_method("register_block") and e.register_block():
 		# Third blocked hit in a row: the guard shatters.
 		camera_shake_time = maxf(camera_shake_time, 0.12)
@@ -3052,6 +3059,15 @@ func fx_enemy_hit(e: Node2D, killed: bool) -> void:
 	e.set_meta("fx_spark_ms", now)
 	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
 	fx.sparks(e.position - Vector2(0, 46.0 * sc), JuiceScript.SPARK, killed)
+	flash_enemy(e)
+	if killed:
+		play_sfx("hit_finisher")
+	elif e.has_method("is_boss_body"):
+		play_sfx("hit_heavy")
+	elif player_attacking():
+		play_sfx("hit_light")
+	else:
+		play_sfx("hit_light", -5.0)   # damage that ticks on its own: quieter
 	if e.has_method("is_boss_body"):
 		fx.hit_stop(0.09 if killed else 0.06)
 	elif killed:
@@ -3067,6 +3083,25 @@ func fx_hero_hit(heavy: bool) -> void:
 	var sc: float = absf(actor.scale.y) if actor != null and actor.scale.y != 0.0 else 1.0
 	fx.sparks(feet - Vector2(0, 50.0 * sc), Color("ff8a7a"), heavy)
 	fx.hit_stop(0.08 if heavy else 0.05)
+	play_sfx("hero_hurt", 2.0 if heavy else 0.0)
+
+
+func play_sfx(clip: String, volume_add: float = 0.0) -> void:
+	if is_instance_valid(sfx):
+		sfx.play(clip, 0.06, volume_add)
+
+
+# White hit flash on the struck enemy (fx/hit_flash.gd), made on first use.
+func flash_enemy(e: Node) -> void:
+	var s := e as Sprite2D
+	if s == null:
+		return
+	var f: Node = s.get_node_or_null("HitFlash")
+	if f == null:
+		f = HitFlashScript.new()
+		f.name = "HitFlash"
+		s.add_child(f)
+	f.flash()
 
 
 func fx_afterimage(s: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> void:
@@ -3077,6 +3112,7 @@ func fx_afterimage(s: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> vo
 func fx_landed(e: Node2D) -> void:
 	if is_instance_valid(fx) and is_instance_valid(e):
 		fx.dust(e.position, bool(e.get_meta("tough", false)))
+		play_sfx("thud")
 
 
 # Reusable enemy-agnostic reaction strike resolver. Works for Thug and any future
