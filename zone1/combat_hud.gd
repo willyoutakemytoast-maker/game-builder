@@ -519,6 +519,16 @@ const STAMP_MS := [120, 90, 70, 100]
 const ROW_ICONS := ["res://hud/tab_icon_time.png", "res://hud/tab_icon_falls.png", "res://hud/tab_icon_props.png"]
 
 
+var _row_icons: Array = []
+
+
+func _row_icon(i: int) -> Texture2D:
+	if _row_icons.is_empty():
+		for path in ROW_ICONS:
+			_row_icons.append(load(path) if ResourceLoader.exists(path) else null)
+	return _row_icons[i]
+
+
 func house_tab_rows() -> Array:
 	var secs := int(game.level_time)
 	var rows := [["TIME", "%d:%02d" % [secs / 60, secs % 60]], ["FALLS", str(game.level_falls)], ["PROPS BROKEN", str(game.level_props if "level_props" in game else 0)]]
@@ -559,9 +569,9 @@ func _draw_house_tab() -> void:
 	var rows := house_tab_rows()
 	for i in rows.size():
 		var ry := 132.0 + 64.0 * i
-		var icon_path: String = ROW_ICONS[i]
-		if ResourceLoader.exists(icon_path):
-			draw_texture_rect(load(icon_path), Rect2(at + Vector2(21, ry + 7), Vector2(42, 42)), false, Color(1, 1, 1, k))
+		var icon: Texture2D = _row_icon(i)
+		if icon != null:
+			draw_texture_rect_region(icon, Rect2(at + Vector2(21, ry + 7), Vector2(42, 42)), Rect2(0, 0, 42, 42), Color(1, 1, 1, k))
 		draw_string(body_font, at + Vector2(77, ry + 22), rows[i][0], HORIZONTAL_ALIGNMENT_LEFT, 260, 13, Color(RECEIPT_INK, 0.75 * k))
 		draw_string(title, at + Vector2(77, ry + 44), rows[i][1], HORIZONTAL_ALIGNMENT_LEFT, 260, 18, ink)
 	var sf := house_tab_stamp_frame(float(game.gate_t))
