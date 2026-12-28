@@ -205,51 +205,52 @@ const ZONE2_WAVES := [
 
 # ---- Level 2 (Club Tartarus inside; art: level2/, Level-2-Backdrops kit) ----
 # Level 2's enemies are Kane's "House Staff" (l2_* ids, enemy_archetypes
-# ART_ALIASES): each plays exactly as its Level 1 role. Batch 1 is in (Last
-# Call = bottle, Breakbeat = speed, Rope Line = heavy); the other roles still
-# use Level 1's enemies until batch 2. Mini-boss and boss are not picked yet, and Axel Graves stands in as
+# ART_ALIASES): each plays exactly as its Level 1 role: Last Call = bottle,
+# House Edge = knife, Breakbeat = speed, Rope Line = heavy, Showstopper =
+# acrobat, Pressure = charger, Gilded Guard = blocker, House Regular =
+# standard. Mini-boss and boss are not picked yet, and Axel Graves stands in as
 # the Zone 2 mini-boss. Zone 3's final arena is left empty; the level ends at
 # the freight lift. Swap the archetype names (and "boss") when the real cast
 # arrives. All three zones are 2560 wide: camera 0 -> 1600 in 320 px steps.
 const L2_ZONE1_WAVES := [   # Dance floor (shock floor live during waves)
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "l2_breakbeat"], [3, false, "right", 1, "standard"]]},
+		"thugs": [[3, false, "right", 0, "l2_house_regular"], [3, false, "left", 2, "l2_house_regular"], [2, false, "bottom", 1, "l2_breakbeat"], [3, false, "right", 1, "l2_house_regular"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
-		"thugs": [[3, false, "right", 0, "knife"], [2, false, "left", 2, "l2_breakbeat"], [3, false, "bottom", 1, "standard"], [2, false, "right", 2, "l2_breakbeat"]]},
+		"thugs": [[3, false, "right", 0, "l2_house_edge"], [2, false, "left", 2, "l2_breakbeat"], [3, false, "bottom", 1, "l2_house_regular"], [2, false, "right", 2, "l2_breakbeat"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[5, true, "left", 1, "blocker"], [3, false, "right", 0, "acrobat"], [3, false, "bottom", 2, "standard"], [2, false, "left", 0, "l2_breakbeat"]]},
+		"thugs": [[5, true, "left", 1, "l2_gilded_guard"], [3, false, "right", 0, "l2_showstopper"], [3, false, "bottom", 2, "l2_house_regular"], [2, false, "left", 0, "l2_breakbeat"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[6, true, "right", 1, "l2_rope_line"], [3, false, "left", 2, "l2_last_call"], [3, false, "bottom", 0, "standard"], [2, false, "right", 2, "l2_breakbeat"]]},
+		"thugs": [[6, true, "right", 1, "l2_rope_line"], [3, false, "left", 2, "l2_last_call"], [3, false, "bottom", 0, "l2_house_regular"], [2, false, "right", 2, "l2_breakbeat"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[3, false, "left", 0, "knife"], [5, true, "right", 1, "charger"], [3, false, "bottom", 2, "standard"], [2, false, "left", 2, "l2_breakbeat"]]},
+		"thugs": [[3, false, "left", 0, "l2_house_edge"], [5, true, "right", 1, "l2_pressure"], [3, false, "bottom", 2, "l2_house_regular"], [2, false, "left", 2, "l2_breakbeat"]]},
 	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # the crowd in front of the DJ booth
-		"thugs": [[6, true, "right", 0, "l2_rope_line"], [3, false, "left", 1, "knife"], [3, false, "right", 2, "acrobat"], [3, false, "bottom", 1, "standard"], [2, false, "left", 2, "l2_breakbeat"]]},
+		"thugs": [[6, true, "right", 0, "l2_rope_line"], [3, false, "left", 1, "l2_house_edge"], [3, false, "right", 2, "l2_showstopper"], [3, false, "bottom", 1, "l2_house_regular"], [2, false, "left", 2, "l2_breakbeat"]]},
 ]
 const L2_ZONE2_WAVES := [   # VIP lounge and bar
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[5, true, "right", 1, "blocker"], [3, false, "left", 0, "standard"], [2, false, "bottom", 2, "l2_breakbeat"], [3, false, "right", 2, "standard"]]},
+		"thugs": [[5, true, "right", 1, "l2_gilded_guard"], [3, false, "left", 0, "l2_house_regular"], [2, false, "bottom", 2, "l2_breakbeat"], [3, false, "right", 2, "l2_house_regular"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
 		"thugs": [[3, false, "right", 0, "l2_last_call"], [3, false, "left", 2, "l2_last_call"], [6, true, "bottom", 1, "l2_rope_line"], [2, false, "right", 1, "l2_breakbeat"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[5, true, "left", 1, "charger"], [3, false, "right", 0, "knife"], [3, false, "bottom", 2, "acrobat"], [3, false, "left", 2, "standard"]]},
+		"thugs": [[5, true, "left", 1, "l2_pressure"], [3, false, "right", 0, "l2_house_edge"], [3, false, "bottom", 2, "l2_showstopper"], [3, false, "left", 2, "l2_house_regular"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "l2_breakbeat"], [2, false, "right", 2, "l2_breakbeat"]]},
+		"thugs": [[3, false, "right", 0, "l2_house_regular"], [3, false, "left", 2, "l2_house_regular"], [2, false, "bottom", 1, "l2_breakbeat"], [2, false, "right", 2, "l2_breakbeat"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[5, true, "right", 1, "blocker"], [6, true, "left", 0, "l2_rope_line"], [3, false, "bottom", 2, "l2_last_call"], [3, false, "right", 2, "knife"]]},
+		"thugs": [[5, true, "right", 1, "l2_gilded_guard"], [6, true, "left", 0, "l2_rope_line"], [3, false, "bottom", 2, "l2_last_call"], [3, false, "right", 2, "l2_house_edge"]]},
 	{"trigger": 2160.0, "camera": 1600.0, "min_x": 1654.0, "max_x": 2506.0,   # mini-boss (placeholder: Axel Graves)
-		"thugs": [[3, false, "left", 0, "knife"], [2, false, "bottom", 2, "l2_breakbeat"]], "boss": "breaker"},
+		"thugs": [[3, false, "left", 0, "l2_house_edge"], [2, false, "bottom", 2, "l2_breakbeat"]], "boss": "breaker"},
 ]
 const L2_ZONE3_WAVES := [   # Service stairs and boiler room
 	{"trigger": 340.0, "camera": 0.0, "min_x": 54.0, "max_x": 900.0,
-		"thugs": [[5, true, "right", 1, "charger"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "standard"], [2, false, "right", 2, "l2_breakbeat"]]},
+		"thugs": [[5, true, "right", 1, "l2_pressure"], [3, false, "left", 0, "l2_house_edge"], [3, false, "bottom", 2, "l2_house_regular"], [2, false, "right", 2, "l2_breakbeat"]]},
 	{"trigger": 880.0, "camera": 320.0, "min_x": 374.0, "max_x": 1220.0,
-		"thugs": [[6, true, "right", 0, "l2_rope_line"], [3, false, "left", 2, "acrobat"], [3, false, "bottom", 1, "l2_last_call"], [3, false, "right", 1, "standard"]]},
+		"thugs": [[6, true, "right", 0, "l2_rope_line"], [3, false, "left", 2, "l2_showstopper"], [3, false, "bottom", 1, "l2_last_call"], [3, false, "right", 1, "l2_house_regular"]]},
 	{"trigger": 1200.0, "camera": 640.0, "min_x": 694.0, "max_x": 1540.0,
-		"thugs": [[5, true, "left", 1, "blocker"], [5, true, "right", 1, "charger"], [3, false, "bottom", 0, "knife"], [2, false, "left", 2, "l2_breakbeat"]]},
+		"thugs": [[5, true, "left", 1, "l2_gilded_guard"], [5, true, "right", 1, "l2_pressure"], [3, false, "bottom", 0, "l2_house_edge"], [2, false, "left", 2, "l2_breakbeat"]]},
 	{"trigger": 1520.0, "camera": 960.0, "min_x": 1014.0, "max_x": 1860.0,
-		"thugs": [[3, false, "right", 0, "standard"], [3, false, "left", 2, "standard"], [2, false, "bottom", 1, "l2_breakbeat"], [3, false, "right", 2, "l2_last_call"]]},
+		"thugs": [[3, false, "right", 0, "l2_house_regular"], [3, false, "left", 2, "l2_house_regular"], [2, false, "bottom", 1, "l2_breakbeat"], [3, false, "right", 2, "l2_last_call"]]},
 	{"trigger": 1840.0, "camera": 1280.0, "min_x": 1334.0, "max_x": 2180.0,
-		"thugs": [[6, true, "right", 1, "l2_rope_line"], [3, false, "left", 0, "knife"], [3, false, "bottom", 2, "acrobat"], [5, true, "left", 1, "blocker"], [3, false, "right", 2, "l2_last_call"]]},
+		"thugs": [[6, true, "right", 1, "l2_rope_line"], [3, false, "left", 0, "l2_house_edge"], [3, false, "bottom", 2, "l2_showstopper"], [5, true, "left", 1, "l2_gilded_guard"], [3, false, "right", 2, "l2_last_call"]]},
 	# The final arena (camera 1600) is open for Level 2's boss, still to come.
 ]
 # ---- Level 3 · The Crimson Coast (Crimson Coast kit, res://Level3) ----
@@ -2711,6 +2712,9 @@ func add_thug(x: float, lane: int, life: int, tough: bool) -> void:
 func _hook_fx(e: Node) -> void:
 	if "reaction" in e and e.reaction != null and not e.reaction.landed.is_connected(fx_landed.bind(e)):
 		e.reaction.landed.connect(fx_landed.bind(e))
+		e.reaction.wall_hit.connect(fx_wall_hit.bind(e))
+	if e.has_signal("status_started") and not e.status_started.is_connected(fx_status.bind(e)):
+		e.status_started.connect(fx_status.bind(e))
 
 
 func spawn_thug(at: Vector2, lane: int, life: int, tough: bool, entry: String, archetype: String = "", rank: String = "normal") -> Thug:
@@ -2911,6 +2915,8 @@ func rival_blocks(e: Node) -> bool:
 		return false
 	e.show_block()
 	play_sfx("hit_block")
+	if is_instance_valid(fx):
+		fx.hit_flash(e.position - Vector2(0, 46.0 * absf(e.scale.y)), "hit_block", feet.x > e.position.x)
 	if e.has_method("register_block") and e.register_block():
 		# Third blocked hit in a row: the guard shatters.
 		camera_shake_time = maxf(camera_shake_time, 0.12)
@@ -3059,6 +3065,7 @@ func fx_enemy_hit(e: Node2D, killed: bool) -> void:
 	e.set_meta("fx_spark_ms", now)
 	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
 	fx.sparks(e.position - Vector2(0, 46.0 * sc), JuiceScript.SPARK, killed)
+	fx.hit_flash(e.position - Vector2(0, 46.0 * sc), "hit_finisher" if killed else ("hit_heavy" if e.has_method("is_boss_body") else "hit_light"), feet.x > e.position.x)
 	flash_enemy(e)
 	if killed:
 		play_sfx("hit_finisher")
@@ -3107,6 +3114,27 @@ func flash_enemy(e: Node) -> void:
 func fx_afterimage(s: Sprite2D, tint: Color = Color(1.0, 0.85, 0.6, 0.55)) -> void:
 	if is_instance_valid(fx):
 		fx.afterimage(s, tint)
+
+
+# Knocked into the screen edge (TMNT-style wall impact): dust, sparks and a
+# thud against the wall. Visual only: no extra damage.
+func fx_wall_hit(side: int, e: Node2D) -> void:
+	if not is_instance_valid(fx) or not is_instance_valid(e):
+		return
+	var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
+	var at: Vector2 = e.position + Vector2(18.0 * side * sc, -40.0 * sc)
+	fx.dust(at, true)
+	fx.sparks(at, Color("e8d6b0"))
+	play_sfx("thud", 3.0)
+	camera_shake_time = maxf(camera_shake_time, 0.1)
+	camera_shake_amp = maxf(camera_shake_amp, 3.5)
+
+
+# A status just took hold: Kane's element hit flash on the enemy.
+func fx_status(kind: String, e: Node2D) -> void:
+	if is_instance_valid(fx) and is_instance_valid(e):
+		var sc: float = absf(e.scale.y) if e.scale.y != 0.0 else 1.0
+		fx.hit_flash(e.position - Vector2(0, 46.0 * sc), "hit_" + kind)
 
 
 func fx_landed(e: Node2D) -> void:
@@ -6221,6 +6249,7 @@ func start_burn(e: Sprite2D, push_dir: int, green: bool) -> void:
 		return
 	if e.has_meta("afterburn") and is_instance_valid(e.get_meta("afterburn")):
 		e.get_meta("afterburn").extinguish()
+	fx_status("fire", e)
 	var b: Node2D = BurnScript.new()
 	b.kind = _burn_kind(e)
 	var own_getup := "res://enemies/%s/burn_getup.png" % str(e.get("art_id")) if "art_id" in e and not str(e.get("art_id")).is_empty() else ""

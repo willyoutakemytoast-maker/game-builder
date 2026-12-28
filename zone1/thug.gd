@@ -2,6 +2,8 @@ extends Sprite2D
 # Both sheets face left. The feet in each 112 x 104 cell end at y=102.
 const WALK := preload("res://street/thug_walk.png")
 const JuiceBlink := preload("res://fx/juice.gd")
+# A shock or freeze just started on this enemy (for the drawn hit flash).
+signal status_started(kind: String)
 const PUNCH := preload("res://street/thug_punch.png")
 const HURT := preload("res://street/thug_hurt.png")
 const ReactionScript := preload("res://reactions/enemy_reaction.gd")
@@ -317,6 +319,7 @@ func apply_shock(facing_right: bool = false, reduced_flash: bool = false) -> boo
 		return false
 	if is_shocked():
 		return false
+	status_started.emit("shock")
 	punch_time = -1.0
 	using_kick = false
 	_lunge_applied = false
@@ -397,6 +400,8 @@ func apply_freeze(source_id: String, duration: float) -> void:
 	punch_time = -1.0
 	stunned = 0.0
 	var prev: float = float(freeze_sources.get(source_id, 0.0))
+	if freeze_sources.is_empty():
+		status_started.emit("ice")
 	freeze_sources[source_id] = maxf(prev, duration)
 	_apply_frozen_tint()
 

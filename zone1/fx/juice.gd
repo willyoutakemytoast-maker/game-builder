@@ -19,7 +19,8 @@ static var hit_stop_on := true
 static var particles_on := true
 static var afterimages_on := true
 static var glow := true          # additive glow layer on fire (burn/burn.gd)
-static var defeat_blink_on := true   # defeated enemies blink out instead of fading
+static var defeat_blink_on := true
+static var drawn_hits_on := true     # Kane's drawn hit flashes (fx/hits/) when present   # defeated enemies blink out instead of fading
 
 # Hit-stop: the engine clock runs at STOP_SCALE for the stop, measured in real
 # time; never twice within STOP_GAP of real time, so multi-hit specials don't
@@ -189,3 +190,49 @@ func shockwave(pos: Vector2, radius: float = 300.0, life: float = 0.45) -> void:
 
 func live_count() -> int:
 	return _spawned.size()
+
+
+# Drawn hit flashes (arcade polish #2): res://fx/hits/<kind>.png, one strip of
+# square cells, played once at 30 fps, centred on the hit. Missing file =
+# nothing drawn (the pixel sparks still show). kinds: hit_light, hit_heavy,
+# hit_finisher, hit_block, hit_fire, hit_ice, hit_shock.
+const HIT_FPS := 30.0
+var _hit_sheets := {}
+var drawn_hits := 0               # for tests
+var _hits_layer: Node2D = null
+
+
+func _hit_sheet(kind: String) -> Texture2D:
+	if not _hit_sheets.has(kind):
+		var path := "res://fx/hits/%s.png" % kind
+		_hit_sheets[kind] = load(path) if ResourceLoader.exists(path) else null
+	return _hit_sheets[kind]
+
+
+func hit_flash(pos: Vector2, kind: String, flip: bool = false) -> bool:
+	if not drawn_hits_on:
+		return false
+	var tex := _hit_sheet(kind)
+	if tex == null:
+		return false
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var cell := tex.get_height()
+	var count := maxi(1, int(tex.get_width() / maxi(1, cell)))
+	s.hframes = count
+	s.position = pos
+	s.flip_h = flip
+	s.z_index = 5
+	if _hits_layer == null:
+		_hits_layer = Node2D.new()
+		_hits_layer.name = "DrawnHits"
+		add_child(_hits_layer)
+	_hits_layer.add_child(s)
+	drawn_hits += 1
+	var tw := s.create_tween()
+	for i in count:
+		tw.tween_callback(func(): s.frame = i)
+		tw.tween_interval(1.0 / HIT_FPS)
+	tw.tween_callback(s.queue_free)
+	return true
