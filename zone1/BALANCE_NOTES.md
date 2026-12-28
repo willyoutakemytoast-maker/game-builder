@@ -37,7 +37,8 @@ All in `demo.gd` unless noted.
 
 | Commit | Change | Why | Watch for | Undo |
 | --- | --- | --- | --- | --- |
-| (newest) | LAST CALL portraits V2 from Kane: squinting eyes, cyan sweat drops, bruises, panting mouths (Panda: mask scuffs); same crop sizes and alpha masks. No gameplay change. |
+| (newest) | Level 6-8 enemy polish: Kane's contour pass on 102 of 155 live sheets for 11 enemies (Pearl, Pip, Collector, Lockjaw, Brimstone, Snap, Feedback, Dead Air, Big Rig, Cut, Overbaked); 53 effect sheets (freeze, burn, Rosa burn, shock) left byte-identical. Installed only on fingerprint match; same sizes and alpha masks. Every enemy in Levels 4-8 now has the cleanup. No gameplay change. |
+| dc04047 | LAST CALL portraits V2 from Kane: squinting eyes, cyan sweat drops, bruises, panting mouths (Panda: mask scuffs); same crop sizes and alpha masks. No gameplay change. |
 | c165d14 | Level 4/5 enemy polish finished: Kane's contour polish on the remaining 112 sheets (attack, launch, burn, freeze and extras) for all 14 enemies; the 14 shock sheets stay byte-identical on purpose. Installed only where the live file matched the exported fingerprint; same sizes and alpha. LAST CALL worn-out HUD portraits wired in (shown at 2 HP or less); a stronger pass from Kane is coming. No gameplay change. |
 | e17d9c3 | Pucker's 5 polished sheets installed (missed in ed9a5fb, which really covered 13 enemies; caught by Game Builder's build QA). Same fingerprint and pixel checks. No gameplay change. |
 | 821eca6 | Art QA fixes from Game Builder's audit, drawn by Kane: stray 1 px removed from Mags' smash and floor attack, 3 px cluster under Lisandro removed from Kyubi's worn-out idle, dizzy stars frame 1 lifted off the cell edge. Bot balance rerun on 0.25: 84/120 zones (85 before), 8.3 damage/zone (8.6), unchanged within noise. No gameplay change.  Mark (11:33): Levels 1-2 stay as they are; balance call after more human playtesting. |
