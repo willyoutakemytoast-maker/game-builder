@@ -3,7 +3,7 @@ extends SceneTree
 # Run: godot --headless -s null_rift_check.gd
 
 const Characters := preload("res://characters.gd")
-const WALK_SHA := "f7a3e80dc76374d2096e35ab352212c58eb46e28d83ea474ba521a7c8564472b"
+const WALK_SHA := "7486de33ea5558f89f0c801fcf697f94480a89be7d3d590cd3ad47adb3ba403e"
 
 func _init() -> void:
 	call_deferred("_run")

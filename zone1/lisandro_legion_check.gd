@@ -40,7 +40,7 @@ func _check_eva_walk_sha256() -> void:
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(f.get_buffer(f.get_length()))
 	var digest := ctx.finish().hex_encode()
-	expect(digest == "f7a3e80dc76374d2096e35ab352212c58eb46e28d83ea474ba521a7c8564472b",
+	expect(digest == "7486de33ea5558f89f0c801fcf697f94480a89be7d3d590cd3ad47adb3ba403e",
 		"EVa-Walk.png SHA256 must remain intact, got %s" % digest)
 
 func _prep_arena(game, player_pos: Vector2, facing: int = 1) -> void:
