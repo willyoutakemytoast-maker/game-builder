@@ -104,5 +104,32 @@ func _run() -> void:
 		if ob.reaction.is_recovering() and ob.texture == ob.crab_sheets.get("getup"):
 			getup_frames[ob.frame] = true
 	expect(getup_frames.size() >= 3, "the Overbaked plays its get-up frames while recovering (%d seen)" % getup_frames.size())
+	# Level 1 cast (also Level 2's): drawn freeze, get-up and shock strips, 160x128 cells, feet y 117.
+	for n in ["bottle", "knife", "speed", "heavy", "acrobat", "charger", "blocker"]:
+		for k in ["freeze", "getup", "shock"]:
+			var li: Image = load("res://enemies/%s/%s.png" % [n, k]).get_image()
+			expect(li.get_width() == 640 and li.get_height() == 128, "%s %s strip is 4 cells of 160x128" % [n, k])
+	g.debug_goto(1, 1)
+	await process_frame
+	var b = g.spawn_thug(Vector2(600, 450), 1, 50, false, "right", "bottle")
+	await process_frame
+	b.apply_freeze("check", 9.0)
+	var bseen := {}
+	for i in 60:
+		await physics_frame
+		await process_frame
+		if b.texture == b.freeze_sheet:
+			bseen[b.frame] = true
+	expect(bseen.size() >= 3, "a frozen bottle loops its drawn freeze strip (%d frames seen)" % bseen.size())
+	expect(absf(b.modulate.r - b.modulate.b) < 0.05, "a frozen bottle is not tinted blue (%s)" % str(b.modulate))
+	b.release_freeze("check")
+	b.reaction.start_knockdown(1)
+	var gseen := {}
+	for i in 90:
+		await physics_frame
+		await process_frame
+		if b.texture == b.getup_sheet:
+			gseen[b.frame] = true
+	expect(gseen.size() >= 3, "a knocked-down bottle plays its drawn get-up (%d frames seen)" % gseen.size())
 	print("freeze_art_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

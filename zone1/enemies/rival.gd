@@ -166,7 +166,6 @@ var crab_sheets := {}
 # Level 6 and 7 casts: their freeze strip is a looping ice shimmer (drawn art), so
 # it plays all 4 frames and the body is not tinted blue on top of it.
 const FREEZE_LOOP_IDS := TMN_IDS_LOCAL
-var freeze_art_drawn := false
 var crab_hot := 0.0
 var crab_hot_green := false
 var crab_slam := false
