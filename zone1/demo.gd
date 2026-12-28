@@ -3043,6 +3043,84 @@ var _dizzy_tex: Texture2D = null
 var _crash_tex: Texture2D = null
 
 
+# Kane's smash move per hero: 5 frames, right-facing, contact on frame 3.
+# Cells and foot lines match each hero's live sheets.
+const SMASH_POSES := {
+	"mags_noctis": "res://fx/smash/mags_smash.png",
+	"comet_eclipse": "res://fx/smash/comet_smash.png",
+	"e_va": "res://fx/smash/eva_smash.png",
+	"dark_kyubi": "res://fx/smash/kyubi_smash.png",
+	"bowman": "res://fx/smash/bowman_smash.png",
+	"enter2credits": "res://fx/smash/panda_smash.png",
+}
+const SMASH_POSE_FPS := 12.0
+const SMASH_POSE_FROM := 2            # the pose starts at contact (frame 3)
+var smash_pose: Sprite2D = null
+var smash_pose_t := -1.0
+var _smash_pose_hidden: CanvasItem = null
+
+
+func _hero_visual() -> Array:
+	# [sprite, scale, position, offset] of the hero's own art node, in actor space.
+	if is_mags():
+		return [mags_sprite, mags_sprite.scale, Vector2.ZERO, Vector2(0, -84)]
+	if is_comet():
+		return [comet_sprite, comet_sprite.scale, Vector2.ZERO, Vector2(0, -84)]
+	if is_bowman():
+		return [bowman_sprite, bowman_sprite.scale, Vector2.ZERO, Vector2(0, -84)]
+	if is_eva():
+		return [eva_sprite, eva_sprite.scale, Vector2.ZERO, Vector2(0, -84)]
+	if is_kyubi():
+		return [kyubi_sprite, kyubi_sprite.scale, Vector2.ZERO, Vector2(0, -84)]
+	var sc: Vector2 = hero.get_parent().scale if hero.get_parent() is Node2D else Vector2.ONE
+	return [hero, sc, Vector2(0, hero.position.y) * sc, Vector2.ZERO]
+
+
+func play_smash_pose(facing: int) -> void:
+	var path: String = SMASH_POSES.get(character_id, "")
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	if not is_instance_valid(smash_pose):
+		smash_pose = Sprite2D.new()
+		smash_pose.name = "SmashPose"
+		smash_pose.centered = true
+		smash_pose.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		actor.add_child(smash_pose)
+	var v := _hero_visual()
+	smash_pose.texture = load(path)
+	smash_pose.hframes = 5
+	smash_pose.vframes = 1
+	smash_pose.frame = SMASH_POSE_FROM
+	smash_pose.scale = v[1]
+	smash_pose.position = v[2]
+	smash_pose.offset = v[3]
+	smash_pose.flip_h = facing < 0
+	smash_pose.visible = true
+	_end_smash_pose_hide()
+	_smash_pose_hidden = v[0]
+	_smash_pose_hidden.self_modulate.a = 0.0
+	smash_pose_t = 0.0
+
+
+func _step_smash_pose(dt: float) -> void:
+	if smash_pose_t < 0.0 or not is_instance_valid(smash_pose):
+		return
+	smash_pose_t += dt
+	var f := SMASH_POSE_FROM + int(smash_pose_t * SMASH_POSE_FPS)
+	if f > 4:
+		smash_pose.visible = false
+		smash_pose_t = -1.0
+		_end_smash_pose_hide()
+		return
+	smash_pose.frame = f
+
+
+func _end_smash_pose_hide() -> void:
+	if is_instance_valid(_smash_pose_hidden):
+		_smash_pose_hidden.self_modulate.a = 1.0
+	_smash_pose_hidden = null
+
+
 func smash_ready() -> bool:
 	if smash_off:
 		return false
@@ -3085,6 +3163,7 @@ func start_smash(e: Sprite2D, facing: int) -> bool:
 		e.clear_hazards()
 	var to := Vector2(clampf(from.x + facing * 60.0, _smash_view_left() + 40.0, _smash_view_left() + 920.0), STREET_TOP_Y - SMASH_RISE)
 	smashes.append({"e": e, "t": 0.0, "from": from, "to": to, "facing": facing, "heavy": heavy, "scale": e.scale})
+	play_smash_pose(facing)
 	e.z_index = -1
 	camera_shake_time = maxf(camera_shake_time, 0.1)
 	camera_shake_amp = maxf(camera_shake_amp, 3.0)
@@ -3100,6 +3179,7 @@ func _smash_view_left() -> float:
 func step_smashes(dt: float) -> void:
 	smash_clock += dt
 	_ensure_smash_layer()
+	_step_smash_pose(dt)
 	for c in crashes.duplicate():
 		c["t"] = float(c["t"]) + dt
 		if float(c["t"]) >= 0.5:
@@ -3145,6 +3225,10 @@ func clear_smashes() -> void:
 			s["e"].queue_free()
 	smashes.clear()
 	crashes.clear()
+	smash_pose_t = -1.0
+	if is_instance_valid(smash_pose):
+		smash_pose.visible = false
+	_end_smash_pose_hide()
 
 
 func _ensure_smash_layer() -> void:

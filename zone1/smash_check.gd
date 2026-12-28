@@ -101,12 +101,19 @@ func _run() -> void:
 	var kills_before: int = demo.wave_kills
 	expect(_hero_hit(r), "the hero's hit on a dizzy enemy lands")
 	expect(demo.smashes.size() == 1 and not demo.enemies.has(r), "he is smashed and out of the fight")
+	expect(is_instance_valid(demo.smash_pose) and demo.smash_pose.visible and demo.smash_pose.frame == demo.SMASH_POSE_FROM, "the hero plays Kane's smash move from its contact frame")
+	var hv = demo._hero_visual()[0]
+	expect(is_equal_approx(hv.self_modulate.a, 0.0), "the hero's own sprite steps aside for the smash move")
 	var y0: float = r.position.y
 	var s0: float = absf(r.scale.y)
 	_step(demo.SMASH_TIME * 0.5)
 	expect(is_instance_valid(r) and r.position.y < y0 and absf(r.scale.y) < s0, "he flies back into the scenery, shrinking")
 	_step(demo.SMASH_TIME * 0.6)
 	expect(demo.smashes.is_empty() and demo.crashes.size() == 1, "he crashes against the back wall")
+	expect(not demo.smash_pose.visible and is_equal_approx(hv.self_modulate.a, 1.0), "the smash move ends and the hero is back")
+	for id in demo.SMASH_POSES:
+		var tex: Texture2D = load(demo.SMASH_POSES[id])
+		expect(tex != null and tex.get_width() % 5 == 0, "%s has a 5-frame smash sheet" % id)
 	expect(demo.wave_kills >= kills_before, "the KO counts")
 	await process_frame
 	expect(not is_instance_valid(r), "a smashed regular is gone")
