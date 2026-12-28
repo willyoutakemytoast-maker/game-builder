@@ -5725,10 +5725,15 @@ func step_last_call(dt: float) -> void:
 
 
 # Sign frame (0 off, 1-2 lighting, 3 lit, 4 dim) for the HUD.
+func flash_reduced() -> bool:
+	GameStateRef.ensure_settings()
+	return reduced_flash or GameStateRef.reduced_flash
+
+
 func last_call_frame() -> int:
 	if last_call_t < 0.0:
 		return 0
-	if reduced_flash:
+	if flash_reduced():
 		return 3
 	if last_call_t < 0.11:
 		return 1
@@ -5741,7 +5746,7 @@ func last_call_frame() -> int:
 
 # Short shake of the health bar as LAST CALL comes on (x offset, HUD pixels).
 func last_call_shake() -> float:
-	if reduced_flash or last_call_t < 0.0 or last_call_t >= 0.3:
+	if flash_reduced() or last_call_t < 0.0 or last_call_t >= 0.3:
 		return 0.0
 	return roundf(sin(last_call_t * 70.0) * 2.0 * (1.0 - last_call_t / 0.3))
 

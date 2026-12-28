@@ -32,7 +32,7 @@ var t := 0.0
 var fade := 1.0                    # 1 = black; fades in on start
 var leaving := -1.0               # >= 0 while fading out into the game
 var pressed_start := false
-var menu_items := ["START", "CONTROLS", "QUIT"]
+var menu_items := ["START", "CONTROLS", "FLASH", "QUIT"]
 var menu_i := 0
 var hero_i := 0
 var ready_t := -1.0
@@ -54,6 +54,7 @@ var ctrl_msg_t := 0.0
 
 
 func _ready() -> void:
+	GameState.ensure_settings()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	title_font.base_font = body_font
 	title_font.variation_embolden = 1.0
@@ -149,6 +150,9 @@ func _unhandled_input(event: InputEvent) -> void:
 						ctrl_row = 0
 						ctrl_col = 0
 						capturing = false
+					"FLASH":
+						GameState.reduced_flash = not GameState.reduced_flash
+						GameState.save_settings()
 					"QUIT":
 						get_tree().quit()
 			elif back:
@@ -314,6 +318,12 @@ func _draw_title_backdrop() -> void:
 		draw_rect(Rect2(SIGN.position.x - left, SIGN.position.y + 22.0, SIGN.size.x, SIGN.size.y), Color(0.02, 0.0, 0.04, 0.45 * dark))
 
 
+func item_label(item: String) -> String:
+	if item == "FLASH":
+		return "FLASH: REDUCED" if GameState.reduced_flash else "FLASH: FULL"
+	return item
+
+
 func _draw_title() -> void:
 	_draw_title_backdrop()
 	# The club's own neon sign is the logo (lit by sign_glow); a plate under it.
@@ -331,9 +341,9 @@ func _draw_title() -> void:
 			var y := 398.0 + i * 36.0
 			var sel := i == menu_i
 			if sel:
-				draw_rect(Rect2(380, y - 26, 200, 34), Color(0.06, 0.03, 0.12, 0.85))
-				draw_rect(Rect2(380, y - 26, 4, 34), MINT)
-			_text(Vector2(0, y), menu_items[i], 22, GOLD if sel else Color(PAPER, 0.75), HORIZONTAL_ALIGNMENT_CENTER, W)
+				draw_rect(Rect2(350, y - 26, 260, 34), Color(0.06, 0.03, 0.12, 0.85))
+				draw_rect(Rect2(350, y - 26, 4, 34), MINT)
+			_text(Vector2(0, y), item_label(menu_items[i]), 22, GOLD if sel else Color(PAPER, 0.75), HORIZONTAL_ALIGNMENT_CENTER, W)
 	_text(Vector2(14, 534), "ENTER2CREDITS PRESENTS", 11, Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_LEFT, -1, body_font)
 
 

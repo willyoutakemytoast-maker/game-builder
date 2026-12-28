@@ -779,7 +779,8 @@ func flash() -> void:
 func _draw_top() -> void:
 	if flash_t > 0.0:
 		# Snap's flash: the whole picture goes white, then fades.
-		top_layer.draw_rect(Rect2(_view_left, 0, 960, 540), Color(1, 1, 0.96, 0.85 * flash_t / FLASH_TIME))
+		var peak := 0.3 if preload("res://game_state.gd").reduced_flash else 0.85
+		top_layer.draw_rect(Rect2(_view_left, 0, 960, 540), Color(1, 1, 0.96, peak * flash_t / FLASH_TIME))
 	_draw_butter_top()
 	for h in citrus:
 		var t: float = h["t"]

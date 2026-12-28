@@ -79,6 +79,24 @@ func _run() -> void:
 	expect(steady, "reduced-flash mode holds the sign steady with no shake")
 	D.reduced_flash = false
 
+	# The title menu's saved FLASH setting does the same.
+	var GS = preload("res://game_state.gd")
+	GS.ensure_settings()
+	var was: bool = GS.reduced_flash
+	GS.reduced_flash = true
+	var steady2 := true
+	for i in 120:
+		g.step_last_call(DT)
+		if g.last_call_frame() != 3:
+			steady2 = false
+	expect(steady2, "FLASH: REDUCED from the title menu holds the sign steady")
+	var menu = load("res://menu/menu.gd").new()
+	expect(menu.menu_items.has("FLASH") and menu.item_label("FLASH") == "FLASH: REDUCED", "the title menu shows the FLASH setting")
+	GS.reduced_flash = false
+	expect(menu.item_label("FLASH") == "FLASH: FULL", "and shows FULL when it's off")
+	menu.free()
+	GS.reduced_flash = was
+
 	# Healing clears it, and the normal idle comes back.
 	g.hp = 3
 	g.step_last_call(DT)
