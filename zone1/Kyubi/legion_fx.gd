@@ -29,6 +29,9 @@ var _saved_flip_h := false
 var _cast_facing := 1
 var _was_active := false
 
+const VOID_PORTAL := preload("res://Kyubi/fx/void_portal.png")
+const SHADOW_WISPS := preload("res://Kyubi/fx/shadow_wisps.png")
+
 class _PortalFxDraw extends Node2D:
 	var ctrl = null
 	func _init() -> void:
@@ -47,31 +50,16 @@ class _PortalFxDraw extends Node2D:
 		var sc: float = ctrl._scale_at(origin.y)
 		var c := origin + Vector2(facing * 62.0, 10.0) * sc
 		var r := Vector2(55.0, 17.0) * size * sc
-		# Black void center (perspective-correct ellipse on the ground).
-		var ry_i := maxi(1, int(roundf(r.y)))
-		for y in range(-ry_i, ry_i + 1):
-			var ny := clampf(float(y) / maxf(1.0, r.y), -1.0, 1.0)
-			var w := r.x * sqrt(maxf(0.0, 1.0 - ny * ny))
-			if w >= 0.5:
-				draw_rect(Rect2(Vector2(roundf(c.x - w), roundf(c.y + float(y))), Vector2(roundf(2.0 * w + 1.0), 1.0)), Color("030109"))
-		# Dark purple rim and rotating swirling violet energy arms.
-		var steps := 180
-		for k in steps:
-			var a := TAU * float(k) / float(steps)
-			var dir := Vector2.from_angle(a)
-			var pos := c + dir * r
-			_dot(pos, 5.0 * sc, 3.0 * sc, Color("2c104f"))
-			_dot(pos, 2.0 * sc, 1.0 * sc, Color("9754cf"))
-			var u := float(k % 60) / 60.0
-			var q := c + Vector2.from_angle(a - 4.0 * t * facing) * r * (1.14 - 0.54 * u)
-			var col := Color("bd91ff") if u < 0.14 else (Color("6330a4") if u < 0.5 else Color("321653"))
-			_dot(q, 2.0 * sc, 1.5 * sc, col)
-		# Rising violet particles and dark shadow wisps.
-		for k in 33:
-			var life := fmod(t * 1.45 + float(k) * 0.618, 1.0)
-			var pos := c + Vector2.from_angle(float(k) * 4.5 + t * 2.0 * facing) * r * (1.12 - life * 0.25)
-			var col := Color("0c0519") if (k % 3 != 0) else Color("9259ce")
-			_dot(pos - Vector2(0.0, life * life * 42.0 * size * sc), 2.0 * sc, 3.0 * sc, col)
+		# Kane's void portal (Kyubi/fx/void_portal.png, 8 x 224x96 at 10 fps,
+		# anchor 112,50, drawn rim half-width ~107) sized to the old portal, and
+		# his shadow wisps (8 x 104x112 at 12 fps, bottom anchor 52,104) rising
+		# from it.
+		var k := maxf(0.05, r.x * 1.18 / 107.5)
+		var pf := int(t * 10.0) % 8
+		draw_texture_rect_region(ctrl.VOID_PORTAL, Rect2(c - Vector2(112, 50) * k, Vector2(224, 96) * k), Rect2(pf * 224, 0, 224, 96))
+		var wk := size * sc
+		var wf := int(t * 12.0) % 8
+		draw_texture_rect_region(ctrl.SHADOW_WISPS, Rect2(c - Vector2(52, 104) * wk, Vector2(104, 112) * wk), Rect2(wf * 104, 0, 104, 112))
 
 class _BurstFxDraw extends Node2D:
 	var ctrl = null
