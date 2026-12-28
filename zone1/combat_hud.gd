@@ -13,6 +13,7 @@ const VIOLET := Color("c277ff")
 const DIM := Color("b8afcd")
 const EMPTY := Color("312944")
 const MAX_BAR_WIDTH := 80
+const LAST_CALL_SIGN := preload("res://hud/last_call/last_call_sign.png")   # 5 x 64x16
 var body_font := ThemeDB.fallback_font
 @onready var game = owner
 var title := FontVariation.new()
@@ -114,9 +115,15 @@ func _draw_health() -> void:
 	draw_string(title, Vector2(26, 42), lives_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CORAL if spare == 0 else GOLD)
 	heading(64, info["hud_name"], GOLD)
 	var color := CORAL if health <= 2 else MINT
-	label(239, 18, "HP  %d/%d" % [health, game.MAX_HP], color)
+	var lc: int = game.last_call_frame() if game.has_method("last_call_frame") else 0
+	if lc > 0:
+		# LAST CALL: Kane's neon sign takes the HP label's place.
+		draw_texture_rect_region(LAST_CALL_SIGN, Rect2(236, 4, 64, 16), Rect2(lc * 64, 0, 64, 16))
+	else:
+		label(239, 18, "HP  %d/%d" % [health, game.MAX_HP], color)
+	var shake: float = game.last_call_shake() if game.has_method("last_call_shake") else 0.0
 	for i in game.MAX_HP:
-		cell(61 + 38 * i, 35, color if i < health else EMPTY)
+		cell(61 + 38 * i + shake, 35, color if i < health else EMPTY)
 
 # Native HUD size preserves the thin gold strokes with nearest filtering.
 const BONK_EMBLEM := preload("res://hud/bonk_charge.png")

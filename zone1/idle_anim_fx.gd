@@ -100,6 +100,25 @@ var idle_sprite: Sprite2D = null
 var idle_wait := 0.0
 var idle_t := -1.0
 var active_character := ""
+# LAST CALL (Mark, 2026-12-28): at low health the hero's idle is Kane's
+# worn-out loop (6 frames, 6 fps), starting soon after they stop. Only while
+# idle, so fighting stays readable.
+var low_health := false
+var _mode := ""                  # "normal" or "low" for the idle playing now
+const LOW_DELAY := 0.35
+const LOW_FPS := 6.0
+const LOW_IDLE_TEX := {
+	Characters.ENTER2CREDITS_ID: "res://hud/last_call/panda_low_health_idle.png",
+	Characters.MAGS_NOCTIS_ID: "res://hud/last_call/mags_low_health_idle.png",
+	Characters.COMET_ECLIPSE_ID: "res://hud/last_call/comet_low_health_idle.png",
+	Characters.BOWMAN_ID: "res://hud/last_call/bowman_low_health_idle.png",
+	Characters.EVA_ID: "res://hud/last_call/eva_low_health_idle.png",
+	Characters.DARK_KYUBI_ID: "res://hud/last_call/kyubi_low_health_idle.png",
+}
+
+
+func _low_ok(character_id: String) -> bool:
+	return low_health and LOW_IDLE_TEX.has(character_id) and ResourceLoader.exists(LOW_IDLE_TEX[character_id])
 
 
 func setup(
@@ -166,13 +185,25 @@ func step(dt: float, character_id: String, flip_h: bool, can_idle: bool) -> void
 			cancel()
 		return
 
+	var want := "low" if _low_ok(character_id) else "normal"
+	if is_playing() and _mode != want:
+		cancel()
 	if not is_playing():
 		idle_wait += dt
-		if idle_wait < IDLE_DELAY:
+		if idle_wait < (LOW_DELAY if want == "low" else IDLE_DELAY):
 			return
 		_begin(character_id, flip_h)
 
 	idle_t += dt
+	if _mode == "low":
+		var lspr: Node = fighter_sprites.get(character_id, null)
+		if lspr != null:
+			lspr.visible = false
+		if idle_sprite != null:
+			idle_sprite.visible = true
+			idle_sprite.flip_h = flip_h
+			idle_sprite.frame = int(idle_t * LOW_FPS) % 6
+		return
 	var spec: Dictionary = IDLE_SPECS[character_id]
 	var base_spr: Node = fighter_sprites.get(character_id, null)
 	if base_spr != null:
@@ -193,14 +224,17 @@ func _begin(character_id: String, flip_h: bool) -> void:
 	var base_spr: Node = fighter_sprites.get(character_id, null)
 	if base_spr != null:
 		base_spr.visible = false
+	_mode = "low" if _low_ok(character_id) else "normal"
 	if idle_sprite != null:
 		var vsc: float = float(CHARACTER_VISUAL_SCALES.get(character_id, 1.0))
-		idle_sprite.texture = spec["tex"]
+		idle_sprite.hframes = 6 if _mode == "low" else 3
+		idle_sprite.vframes = 1 if _mode == "low" else 2
+		idle_sprite.texture = load(LOW_IDLE_TEX[character_id]) if _mode == "low" else spec["tex"]
 		idle_sprite.offset = spec["offset"]
 		idle_sprite.position = Vector2.ZERO
 		idle_sprite.scale = Vector2(vsc, vsc)
 		idle_sprite.flip_h = flip_h
-		idle_sprite.frame = _sample_frame(spec, 0.0)
+		idle_sprite.frame = 0 if _mode == "low" else _sample_frame(spec, 0.0)
 		idle_sprite.visible = true
 	if character_id == Characters.DARK_KYUBI_ID and kyubi_sprite != null and "idle_hide_front_beast" in kyubi_sprite:
 		kyubi_sprite.idle_hide_front_beast = true
@@ -212,6 +246,7 @@ func cancel() -> void:
 	idle_wait = 0.0
 	idle_t = -1.0
 	active_character = ""
+	_mode = ""
 	if idle_sprite != null:
 		idle_sprite.visible = false
 	if not prev.is_empty():
