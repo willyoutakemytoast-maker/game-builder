@@ -226,6 +226,17 @@ func _run() -> void:
 				p.step(DT)
 			expect(p.sprite.frame == 3, "%s breaks through its 4 frames" % p.kind)
 
+	# --- Zone 3 ceiling pipe (Kane's drop art): comes down from the top of the
+	# picture, pours to the floor, goes back up; nothing hangs there in between.
+	var S = st.get_script()
+	expect(S.pipe_drop_frame(-1.2) == -1 and S.pipe_drop_frame(2.0) == -1, "no pipe shows before the warning or after the drip")
+	expect(S.pipe_drop_frame(-1.0) == 0 and S.pipe_drop_frame(-0.6) == 5, "the pipe slides down during the warning")
+	expect(S.pipe_drop_frame(0.5) == 5 and S.pipe_drop_frame(1.6) < 5, "it holds while pouring, then goes back up")
+	var sp: Array = S.acid_span(0.5, 450.0)
+	expect(sp.size() == 2 and is_equal_approx(float(sp[0]), 128.0) and is_equal_approx(float(sp[1]), 450.0), "acid falls from the nozzle to the floor (%s)" % [sp])
+	expect(S.acid_span(-0.5, 450.0).is_empty() and S.acid_span(1.3, 450.0).is_empty(), "no acid before it opens or after it stops")
+	expect(S.acid_splash_frame(0.6) <= 2 and S.acid_splash_frame(1.6) == 5, "the floor splashes while pouring and settles after")
+
 	# --- Exit at the gilded doors.
 	g.debug_goto(4, 3)
 	clear_street(g)

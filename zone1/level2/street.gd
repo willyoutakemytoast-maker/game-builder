@@ -130,6 +130,46 @@ const L4_PIPE_REACH := 260.0
 # pipe art replaces them; the drip then comes down from the top of the screen.
 const L4_FIXED_PIPES := false
 const L4_WARN := 1.05
+# Kane's ceiling pipe drop (Mark: a short pipe comes down a little from the top
+# of the screen, pours, and goes back up). Same hazard timing as before:
+# warned at t<0, acid live 0..1.64.
+const PIPE_DROP := preload("res://Level4/fx/pipe_drop.png")      # 6 x 160x120, origin (80,0), nozzle (80,84) when open
+const ACID_STREAM := preload("res://Level4/fx/acid_stream.png")  # 4 x 48x320, tiles vertically
+const ACID_SPLASH := preload("res://Level4/fx/acid_splash.png")  # 6 x 192x96, origin (96,84)
+const PIPE_TOP := 44.0          # top of the play picture
+const PIPE_NOZZLE := [9.0, 22.0, 40.0, 59.0, 75.0, 84.0]
+
+
+# Which pipe frame shows at hazard time t (-1 = not on screen).
+static func pipe_drop_frame(t: float) -> int:
+	if t < -1.05 or t >= 1.65:
+		return -1
+	if t < -0.55:
+		return clampi(int((t + 1.05) * 12.0), 0, 5)      # sliding down
+	if t < 1.25:
+		return 5                                       # down and pouring
+	return clampi(5 - int((t - 1.25) * 15.0), 0, 5)    # back up
+
+
+# Floor impact: splashes up, keeps splashing while the acid pours, then
+# settles into the flat pool once the stream ends.
+static func acid_splash_frame(t: float) -> int:
+	if t < 0.25:
+		return mini(2, int(t * 12.0))
+	if t < 1.25:
+		return 2 - (int(t * 8.0) % 2)
+	return mini(5, 3 + int((t - 1.25) * 12.0))
+
+
+# Acid column at time t: [top, bottom] screen y, or [] when not pouring.
+static func acid_span(t: float, floor_y: float) -> Array:
+	var top := PIPE_TOP + PIPE_NOZZLE[5]
+	if t < -0.15 or t >= 1.25:
+		return []
+	var bottom := floor_y if t >= 0.0 else lerpf(top, floor_y, (t + 0.15) / 0.15)
+	if t > 1.1:
+		top = lerpf(top, floor_y, (t - 1.1) / 0.15)
+	return [top, bottom]
 const LANE_Y := [399.0, 450.0, 503.0]
 # Zone 2 conveyors: [x, lane, direction]
 const BELTS := [[470.0, 1, 1], [1020.0, 0, -1], [1450.0, 2, 1], [2060.0, 1, -1]]
@@ -721,7 +761,12 @@ func _draw_citrus_floor() -> void:
 			"fall":
 				if t >= 0.0:
 					tiles_layer.draw_texture_rect_region(L4_ART["splash"], Rect2(Vector2(x - 80, y - 118), Vector2(160, 126)), Rect2(mini(3, int(t * 8.0)) * 160, 0, 160, 126), Color(1, 1, 1, clampf((0.54 - t) / 0.2, 0.0, 1.0)))
-			"pipe", "pool":
+			"pipe":
+				if t >= 0.0:
+					var sa := clampf((1.65 - t) / 0.3, 0.0, 1.0)
+					var sf := acid_splash_frame(t)
+					tiles_layer.draw_texture_rect_region(ACID_SPLASH, Rect2(Vector2(x - 96, y - 84), Vector2(192, 96)), Rect2(sf * 192, 0, 192, 96), Color(1, 1, 1, sa))
+			"pool":
 				if t >= 0.0:
 					var pa := clampf(t / 0.1, 0.0, 1.0) * clampf((1.65 - t) / 0.3, 0.0, 1.0)
 					tiles_layer.draw_texture_rect_region(L4_ART["pool"], Rect2(Vector2(x - 80, y + 9 - 56), Vector2(160, 64)), Rect2((int(t * 9.0) % 4) * 160, 0, 160, 64), Color(1, 1, 1, pa))
@@ -753,9 +798,18 @@ func _draw_top() -> void:
 				var pf := 2 - roundi(dist * 2.0)
 				top_layer.draw_texture_rect_region(L4_ART["press"], Rect2(Vector2(x - 80, v - 232), Vector2(160, 240)), Rect2(pf * 160, 0, 160, 240))
 			"pipe":
-				if t < 0.72:
-					var qf := 0 if t < -0.69 else (1 if t < 0.0 or t > 0.54 else 2)
-					top_layer.draw_texture_rect_region(L4_ART["pipe"], Rect2(Vector2(x - 108, y - 232), Vector2(160, 240)), Rect2(qf * 160, 0, 160, 240))
+				var span := acid_span(t, y)
+				if not span.is_empty():
+					var sx := x - 24.0
+					var sf := int(clock * 12.0) % 4
+					var yy: float = span[0]
+					while yy < float(span[1]) - 0.5:
+						var seg := minf(320.0, float(span[1]) - yy)
+						top_layer.draw_texture_rect_region(ACID_STREAM, Rect2(Vector2(sx, yy), Vector2(48, seg)), Rect2(sf * 48, 0, 48, seg))
+						yy += seg
+				var qf := pipe_drop_frame(t)
+				if qf >= 0:
+					top_layer.draw_texture_rect_region(PIPE_DROP, Rect2(Vector2(x - 80, PIPE_TOP), Vector2(160, 120)), Rect2(qf * 160, 0, 160, 120))
 
 
 func _draw_brim() -> void:
