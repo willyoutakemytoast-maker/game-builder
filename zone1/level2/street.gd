@@ -138,6 +138,10 @@ const ACID_STREAM := preload("res://Level4/fx/acid_stream.png")  # 4 x 48x320, t
 const ACID_SPLASH := preload("res://Level4/fx/acid_splash.png")  # 6 x 192x96, origin (96,84)
 const PIPE_TOP := 44.0          # top of the play picture
 const PIPE_NOZZLE := [9.0, 22.0, 40.0, 59.0, 75.0, 84.0]
+const ACID_MOUTH_X := -3.0      # pipe mouth centre, from the pipe's x (opening spans 62-92 of the 160 cell)
+const ACID_MOUTH_TOP := 74.0    # top of the dark opening in the down frame
+const ACID_MOUTH_H := 4.0       # opening rows above the front lip
+const ACID_W := 30.0            # stream drawn as wide as the opening
 
 
 # Which pipe frame shows at hazard time t (-1 = not on screen).
@@ -799,18 +803,26 @@ func _draw_top() -> void:
 				var pf := 2 - roundi(dist * 2.0)
 				top_layer.draw_texture_rect_region(L4_ART["press"], Rect2(Vector2(x - 80, v - 232), Vector2(160, 240)), Rect2(pf * 160, 0, 160, 240))
 			"pipe":
+				# Mark: line the acid up with the pipe. The stream is as wide as
+				# the pipe's mouth and centred on it, starts inside the mouth and
+				# runs down behind the front lip; a short piece fills the dark
+				# opening above the lip so the acid comes out of the pipe.
 				var span := acid_span(t, y)
+				var sf := int(clock * 12.0) % 4
+				var sx := x + ACID_MOUTH_X - ACID_W * 0.5
 				if not span.is_empty():
-					var sx := x - 24.0
-					var sf := int(clock * 12.0) % 4
 					var yy: float = span[0]
+					if yy <= PIPE_TOP + PIPE_NOZZLE[5] + 0.5:
+						yy = PIPE_TOP + ACID_MOUTH_TOP
 					while yy < float(span[1]) - 0.5:
 						var seg := minf(320.0, float(span[1]) - yy)
-						top_layer.draw_texture_rect_region(ACID_STREAM, Rect2(Vector2(sx, yy), Vector2(48, seg)), Rect2(sf * 48, 0, 48, seg))
+						top_layer.draw_texture_rect_region(ACID_STREAM, Rect2(Vector2(sx, yy), Vector2(ACID_W, seg)), Rect2(sf * 48, 0, 48, seg))
 						yy += seg
 				var qf := pipe_drop_frame(t)
 				if qf >= 0:
 					top_layer.draw_texture_rect_region(PIPE_DROP, Rect2(Vector2(x - 80, PIPE_TOP), Vector2(160, 120)), Rect2(qf * 160, 0, 160, 120))
+					if qf == 5 and not span.is_empty() and float(span[0]) <= PIPE_TOP + PIPE_NOZZLE[5] + 0.5:
+						top_layer.draw_texture_rect_region(ACID_STREAM, Rect2(Vector2(sx, PIPE_TOP + ACID_MOUTH_TOP), Vector2(ACID_W, ACID_MOUTH_H)), Rect2(sf * 48, 0, 48, ACID_MOUTH_H))
 
 
 func _draw_brim() -> void:
