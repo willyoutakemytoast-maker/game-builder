@@ -103,6 +103,15 @@ const L5_WARN := 0.82
 const POOL_LIFE := 5.2
 const ICE_LIFE := 4.1
 const BLIND_TIME := 1.28
+# Milk splats (Mark: Mario Kart ink, but milk). Kane's sheet: 6 splat shapes
+# x 4 frames (impact, full, drips, thinning), 320x256 cells. Splats pop in at
+# random spots, hold for BLIND_TIME, then slide down and thin out over
+# MILK_DRIP. Without the sheet the old lens splats play.
+const MILK_PATH := "res://Level5/fx/milk_splats.png"
+const MILK_CELL := Vector2(320, 256)
+const MILK_DRIP := 1.1
+var milk_tex: Texture2D = null
+var milk_splats: Array = []      # [{pos (screen), row, flip, delay, age}]
 const L4_ART := {
 	"fall": preload("res://Level4/fx/fall.png"),       # 4 x 112x112, pivot (56,104)
 	"splash": preload("res://Level4/fx/splash.png"),   # 4 x 160x126, pivot (80,118)
@@ -479,6 +488,10 @@ func step_butter(dt: float, live: bool, hero: Vector2, facing: int) -> void:
 			_butter_turn += 1
 			add_butter_hazard(kind, x, hero.y, L5_WARN)
 	blind_t = maxf(0.0, blind_t - dt)
+	for m in milk_splats.duplicate():
+		m["age"] = float(m["age"]) + dt
+		if float(m["age"]) - float(m["delay"]) > BLIND_TIME + MILK_DRIP:
+			milk_splats.erase(m)
 	if flash_t > 0.0:
 		flash_t = maxf(0.0, flash_t - dt)
 	_redraw_tiles()
@@ -563,6 +576,17 @@ func butter_hits(p: Vector2) -> Array:
 func blind(at: Vector2) -> void:
 	blind_t = BLIND_TIME
 	blind_at = at
+	if milk_tex == null and ResourceLoader.exists(MILK_PATH):
+		milk_tex = load(MILK_PATH)
+	if milk_tex != null:
+		milk_splats.clear()
+		var n := randi_range(5, 7)
+		for i in n:
+			# Spread over the screen, a little heavier around the hero.
+			var sx := clampf(lerpf(randf_range(60.0, 900.0), at.x - _view_left, 0.25), 40.0, 920.0)
+			var sy := randf_range(70.0, 430.0)
+			milk_splats.append({"pos": Vector2(sx, sy), "row": randi() % 6, "flip": randf() < 0.5,
+				"delay": float(i) * 0.05, "age": 0.0, "scale": 1.0})
 
 
 func _draw_butter_floor() -> void:
@@ -603,7 +627,9 @@ func _draw_butter_top() -> void:
 		top_layer.draw_rect(Rect2(x - 175, y - 157, 53, 7), Color("ffdb92"))
 		var pf := 0 if t < -0.53 else (1 if t < 0.0 else (2 if t < 0.16 else 3))
 		top_layer.draw_texture_rect_region(L5_ART["pipe"], Rect2(Vector2(x - 151, y - 211), Vector2(208, 220)), Rect2(pf * 208, 0, 208, 220))
-	if blind_t > 0.0:
+	if milk_tex != null and not milk_splats.is_empty():
+		_draw_milk()
+	elif blind_t > 0.0:
 		# Cream on the lens: blobs slide down over the top of the screen.
 		var edge := clampf(minf((BLIND_TIME - blind_t) * 7.0, blind_t * 4.0), 0.0, 1.0)
 		for j in 4:
@@ -616,6 +642,30 @@ func _draw_butter_top() -> void:
 			var k := Vector2.from_angle(j * 2.4)
 			var c := blind_at + Vector2(175.0 * k.x, -119.0 + 90.0 * k.y + 56.0 * (1.0 - blind_t))
 			top_layer.draw_texture_rect_region(L5_ART["cream"], Rect2(c - Vector2(40, 32), Vector2(80, 64)), Rect2((1 + j % 2) * 80, 0, 80, 64))
+
+
+func _draw_milk() -> void:
+	for m in milk_splats:
+		var a: float = float(m["age"]) - float(m["delay"])
+		if a < 0.0:
+			continue
+		var f := 1
+		var sc: float = m["scale"]
+		var slide := 0.0
+		var alpha := 1.0
+		if a < 0.09:
+			f = 0
+			sc *= lerpf(0.6, 1.0, a / 0.09)          # pops onto the lens
+		elif a > BLIND_TIME:
+			var u := clampf((a - BLIND_TIME) / MILK_DRIP, 0.0, 1.0)
+			f = 2 if u < 0.5 else 3
+			slide = 70.0 * u * u                       # runs down the screen
+			alpha = 1.0 - clampf((u - 0.55) / 0.45, 0.0, 1.0)
+		var c: Vector2 = Vector2(_view_left, 0.0) + m["pos"] + Vector2(0, slide)
+		var size := MILK_CELL * sc
+		top_layer.draw_set_transform(c, 0.0, Vector2(-1.0 if m["flip"] else 1.0, 1.0))
+		top_layer.draw_texture_rect_region(milk_tex, Rect2(-size * 0.5, size), Rect2(Vector2(f * MILK_CELL.x, int(m["row"]) * MILK_CELL.y), MILK_CELL), Color(1, 1, 1, alpha))
+		top_layer.draw_set_transform(Vector2.ZERO)
 
 
 func _redraw_tiles() -> void:
