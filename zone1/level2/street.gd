@@ -138,9 +138,9 @@ const ACID_STREAM := preload("res://Level4/fx/acid_stream.png")  # 4 x 48x320, t
 const ACID_SPLASH := preload("res://Level4/fx/acid_splash.png")  # 6 x 192x96, origin (96,84)
 const PIPE_TOP := 44.0          # top of the play picture
 const PIPE_NOZZLE := [9.0, 22.0, 40.0, 59.0, 75.0, 84.0]
-const ACID_MOUTH_X := -3.0      # pipe mouth centre, from the pipe's x (opening spans 62-92 of the 160 cell)
+const ACID_MOUTH_X := 0.0       # stream centred on the pipe; Kane redraws the pipe so its mouth fits the 48 px stream (Mark)
 const ACID_MOUTH_TOP := 74.0    # top of the dark opening in the down frame
-const ACID_W := 30.0            # stream drawn as wide as the opening
+const ACID_W := 48.0            # the stream art at full width
 
 
 # Which pipe frame shows at hazard time t (-1 = not on screen).
