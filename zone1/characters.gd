@@ -26,6 +26,7 @@ const ROSTER := [
 		"reach": 150.0,
 		"has_bonk": true,
 		"portrait_texture": ENTER2CREDITS_PORTRAIT,
+		"portrait_low": "res://hud/last_call/portraits/enter2credits_portrait_low.png",   # LAST CALL worn-out (Kane), same size as portrait_region
 		"portrait_region": Rect2(115, 2, 36, 36),
 	},
 	{
@@ -38,6 +39,7 @@ const ROSTER := [
 		"standing_height": 108,
 		"has_bonk": true,
 		"portrait_texture": MAGS_PORTRAIT,
+		"portrait_low": "res://hud/last_call/portraits/mags_portrait_low.png",   # LAST CALL worn-out (Kane), same size as portrait_region
 		"portrait_region": Rect2(138, 70, 38, 38),
 	},
 	{
@@ -50,6 +52,7 @@ const ROSTER := [
 		"standing_height": 108,
 		"has_bonk": true,
 		"portrait_texture": COMET_PORTRAIT,
+		"portrait_low": "res://hud/last_call/portraits/comet_portrait_low.png",   # LAST CALL worn-out (Kane), same size as portrait_region
 		"portrait_region": Rect2(146, 68, 38, 38),
 	},
 	{
@@ -62,6 +65,7 @@ const ROSTER := [
 		"standing_height": 108,
 		"has_bonk": true,
 		"portrait_texture": BOWMAN_PORTRAIT,
+		"portrait_low": "res://hud/last_call/portraits/bowman_portrait_low.png",   # LAST CALL worn-out (Kane), same size as portrait_region
 		"portrait_region": Rect2(150, 72, 42, 42),
 	},
 	{
@@ -74,6 +78,7 @@ const ROSTER := [
 		"standing_height": 95,
 		"has_bonk": true,
 		"portrait_texture": EVA_PORTRAIT,
+		"portrait_low": "res://hud/last_call/portraits/eva_portrait_low.png",   # LAST CALL worn-out (Kane), same size as portrait_region
 		"portrait_region": Rect2(142, 83, 40, 40),
 	},
 	{
@@ -86,6 +91,7 @@ const ROSTER := [
 		"standing_height": 104,
 		"has_bonk": true,
 		"portrait_texture": KYUBI_PORTRAIT,
+		"portrait_low": "res://hud/last_call/portraits/kyubi_portrait_low.png",   # LAST CALL worn-out (Kane), same size as portrait_region
 		"portrait_region": Rect2(108, 72, 40, 40),
 	},
 ]

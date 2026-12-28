@@ -97,6 +97,13 @@ func _run() -> void:
 	menu.free()
 	GS.reduced_flash = was
 
+	# Worn-out portraits: one per hero, same size as the live portrait crop.
+	for c in preload("res://characters.gd").all():
+		var lp: String = str(c.get("portrait_low", ""))
+		var t: Texture2D = load(lp) if lp != "" and ResourceLoader.exists(lp) else null
+		var reg: Rect2 = c["portrait_region"]
+		expect(t != null and t.get_width() == int(reg.size.x) and t.get_height() == int(reg.size.y), "%s has a worn-out portrait the size of its crop" % c["id"])
+
 	# Healing clears it, and the normal idle comes back.
 	g.hp = 3
 	g.step_last_call(DT)
