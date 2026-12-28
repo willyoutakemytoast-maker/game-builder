@@ -1,0 +1,178 @@
+extends Node2D
+# Stage dressing (arcade classics polish #5 and #6), data-driven per zone:
+#   res://stage/level<L>/zone<N>.json   (art files next to it)
+#   {"foreground": [{"file": "fg_1F1.png", "x": 470, "y": 476}, ...],
+#    "doors": [{"id": "1A", "open": "z1_1A_open.png", "front": "z1_1A_front.png",
+#               "rect": [x, y, w, h], "exit": [x, y], "face": "right"}, ...]}
+# Coordinates are backdrop-local (the 2560 x 496 zone art, upper left at
+# screen (0, 44)). Files sit next to the json. Missing data or art = nothing.
+#
+# Foreground: walk-behind cutouts drawn in front of the fighters (they sit at
+# the front edge of the floor, below every lane). One that overlaps the hero
+# dims to 40% so he never disappears behind it. No collision, no hits.
+# Doors: an opening animation (6 frames at 12 fps: closed, opening x3, open,
+# closing) under the fighters, and a front piece (near jamb, curtain edge)
+# drawn over an enemy stepping out. The host asks for a free door on screen
+# when a wave starts; at most one enemy per wave uses one.
+
+static var foreground_on := true
+static var doors_on := false        # pinned for Mark: changes where one enemy per wave appears
+
+const TOP := 44.0
+const DIM := 0.4
+const DIM_TIME := 0.12
+const DOOR_FPS := 12.0
+const DOOR_OPEN_HOLD := 0.9
+
+# Where each level's data lives (tests point a level at user://).
+static var level_dirs := {}
+
+var pieces: Array[Sprite2D] = []
+var doors: Array = []            # [{id, sprite, front, exit (world), face, t}]
+var _actors: Node2D = null
+
+
+static func data_path(level: int, zone: int) -> String:
+	var dir: String = str(level_dirs.get(level, "res://stage/level%d" % level))
+	return "%s/zone%d.json" % [dir, zone]
+
+
+func clear() -> void:
+	for p in pieces:
+		if is_instance_valid(p):
+			p.queue_free()
+	pieces.clear()
+	for d in doors:
+		for k in ["sprite", "front"]:
+			if is_instance_valid(d[k]):
+				d[k].queue_free()
+	doors.clear()
+
+
+func build(level: int, zone: int, actors: Node2D) -> void:
+	clear()
+	_actors = actors
+	var path := data_path(level, zone)
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var dir := path.get_base_dir()
+	if foreground_on:
+		for f in data.get("foreground", []):
+			var tex := _tex(dir, str(f.get("file", "")))
+			if tex == null:
+				continue
+			var s := Sprite2D.new()
+			s.texture = tex
+			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			s.centered = false
+			s.offset = Vector2(-tex.get_width() / 2.0, -tex.get_height())
+			# Sorted with the fighters by its base; +1 keeps it in front of the
+			# deepest lane it shares a y with.
+			s.position = Vector2(float(f.get("x", 0)), float(f.get("y", 0)) + TOP + 1.0)
+			s.set_meta("stage_fg", true)
+			actors.add_child(s)
+			pieces.append(s)
+	if doors_on:
+		for d in data.get("doors", []):
+			var open_tex := _tex(dir, str(d.get("open", "")))
+			var rect: Array = d.get("rect", [])
+			var exit: Array = d.get("exit", [])
+			if open_tex == null or rect.size() != 4 or exit.size() != 2:
+				continue
+			var spr := Sprite2D.new()
+			spr.texture = open_tex
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.centered = false
+			spr.hframes = maxi(1, int(round(float(open_tex.get_width()) / maxf(1.0, float(rect[2])))))
+			spr.position = Vector2(float(rect[0]), float(rect[1]) + TOP)
+			add_child(spr)                   # under the fighters (this node sits below Actors)
+			var front: Sprite2D = null
+			var front_tex := _tex(dir, str(d.get("front", "")))
+			if front_tex != null:
+				front = Sprite2D.new()
+				front.texture = front_tex
+				front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				front.centered = false
+				# Sorted just in front of an enemy standing in the doorway.
+				var ex := _spawn_point(rect, exit)
+				front.offset = Vector2(float(rect[0]) - ex.x, float(rect[1]) + TOP - ex.y - 1.0)
+				front.position = ex + Vector2(0, 1.0)
+				actors.add_child(front)
+			doors.append({"id": str(d.get("id", "")), "sprite": spr, "front": front,
+				"exit": _spawn_point(rect, exit), "enemy": null,
+				"face": str(d.get("face", "right")), "t": -1.0, "used_wave": -1})
+
+
+# Where the enemy appears: at the foot of the doorway (just onto the floor),
+# under the exit's x, so he walks out of the door rather than popping up on
+# the floor in front of it.
+const FLOOR_TOP := 377.0
+func _spawn_point(rect: Array, exit: Array) -> Vector2:
+	return Vector2(float(exit[0]), maxf(float(rect[1]) + float(rect[3]) + TOP + 4.0, FLOOR_TOP))
+
+
+# The enemy using this door stays hidden until the doors are part open.
+func hide_until_open(d: Dictionary, e: Node2D) -> void:
+	d["enemy"] = e
+	e.visible = false
+
+
+func _tex(dir: String, file: String) -> Texture2D:
+	if file.is_empty():
+		return null
+	var p := "%s/%s" % [dir, file]
+	if ResourceLoader.exists(p):
+		return load(p)
+	if FileAccess.file_exists(p):          # not imported (tests, user://)
+		var img := Image.load_from_file(p)
+		return ImageTexture.create_from_image(img) if img != null else null
+	return null
+
+
+# A door inside [left, right] on screen that hasn't been used this wave.
+func free_door(left: float, right: float, wave_id: int) -> Dictionary:
+	for d in doors:
+		var x: float = d["exit"].x
+		if x >= left and x <= right and int(d["used_wave"]) != wave_id and float(d["t"]) < 0.0:
+			return d
+	return {}
+
+
+func open_door(d: Dictionary, wave_id: int) -> void:
+	d["t"] = 0.0
+	d["used_wave"] = wave_id
+
+
+func step(delta: float, hero_rect: Rect2) -> void:
+	for p in pieces:
+		if not is_instance_valid(p):
+			continue
+		var r := Rect2(p.position + p.offset, p.texture.get_size())
+		var target := DIM if r.intersects(hero_rect) else 1.0
+		p.modulate.a = move_toward(p.modulate.a, target, delta * (1.0 - DIM) / DIM_TIME)
+	for d in doors:
+		var t: float = d["t"]
+		if t < 0.0:
+			continue
+		t += delta
+		d["t"] = t
+		var spr: Sprite2D = d["sprite"]
+		var opening := 4.0 / DOOR_FPS           # frames 0-4: closed .. open
+		var f := 0
+		if t < opening:
+			f = int(t * DOOR_FPS)
+		elif t < opening + DOOR_OPEN_HOLD:
+			f = 4
+		elif t < opening + DOOR_OPEN_HOLD + 2.0 / DOOR_FPS:
+			f = mini(spr.hframes - 1, 5)
+		else:
+			f = 0
+			d["t"] = -1.0
+		spr.frame = clampi(f, 0, spr.hframes - 1)
+		var en = d.get("enemy")
+		if en != null and is_instance_valid(en) and (t >= 2.0 / DOOR_FPS or float(d["t"]) < 0.0):
+			en.visible = true
+			d["enemy"] = null

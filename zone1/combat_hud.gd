@@ -82,6 +82,8 @@ func enemy_bar(enemy: Sprite2D) -> Rect2:
 func _draw_enemy(enemy: Sprite2D) -> void:
 	if str(enemy.get_meta("rank", "")) == "boss":
 		return   # the big bar at the bottom covers her
+	if not enemy.visible:
+		return   # still behind a door (fx/stage_dressing.gd)
 	var bar := enemy_bar(enemy)
 	if not bar.grow(2).intersects(Rect2(Vector2.ZERO, size)):
 		return
