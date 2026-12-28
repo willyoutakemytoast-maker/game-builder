@@ -964,6 +964,37 @@ func _step_hazards(dt: float, player: Vector2, bounds: Vector2) -> bool:
 	return hit
 
 
+# Kane's warning art (enemies/fx): telegraph line (4 x 128x16, tiles),
+# target ring (6 x 128x128, radius 58) and the warning mark over the head
+# (4 x 48x48). All at 10 fps; same tells, same timing.
+const WARN_RING := preload("res://enemies/fx/attack_warning_ring.png")
+const WARN_LINE := preload("res://enemies/fx/telegraph_line.png")
+const WARN_MARK := preload("res://enemies/fx/warning_slash.png")
+
+
+func _warn_frame(n: int) -> int:
+	return int(Time.get_ticks_msec() / 100) % n
+
+
+func _warn_ring(at: Vector2, sc: float) -> void:
+	var k := sc
+	_fx.draw_texture_rect_region(WARN_RING, Rect2(at - Vector2(64.0 * k, 64.0 * k * 0.32), Vector2(128.0 * k, 128.0 * k * 0.32)), Rect2(_warn_frame(6) * 128, 0, 128, 128))
+
+
+func _warn_line(from: Vector2, to_x: float, sc: float) -> void:
+	var dir := signf(to_x - from.x)
+	var length := absf(to_x - from.x)
+	var h := 16.0 * sc
+	var f := _warn_frame(4)
+	var done := 0.0
+	while done < length - 0.5:
+		var seg := minf(128.0, length - done)
+		var x0 := from.x + dir * done
+		var rx := x0 if dir > 0.0 else x0 - seg
+		_fx.draw_texture_rect_region(WARN_LINE, Rect2(Vector2(rx, from.y - h * 0.5), Vector2(seg, h)), Rect2(f * 128, 0, seg, 16))
+		done += seg
+
+
 # Telegraphs and hazards, drawn in world space.
 func _draw_fx() -> void:
 	var sc := absf(scale.y) if scale.y != 0.0 else 1.0
@@ -972,17 +1003,14 @@ func _draw_fx() -> void:
 	if r_mode == "warn" and rival != "sand_creeper":
 		if rival == "knife" or rival == "charger":
 			var end_x := position.x + float(r_dir) * 1400.0
-			_fx.draw_line(position, Vector2(end_x, position.y), Color(1.0, 0.31, 0.19, 0.36), 16.0 * sc)
+			_warn_line(position, end_x, sc)
 		elif rival == "acrobat" or rival == "bottle" or rival == "coconut":
-			_fx.draw_set_transform(r_target, 0.0, Vector2(1.0, 0.32))
-			_fx.draw_arc(Vector2.ZERO, 58.0 * sc, 0.0, TAU, 36, Color("ffb63b"), 3.0)
-			_fx.draw_set_transform(Vector2.ZERO)
-		_fx.draw_string(ThemeDB.fallback_font, position - Vector2(4.0, 112.0 * sc), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("ffda56"))
+			_warn_ring(r_target, sc)
+		var mark_at := position - Vector2(0.0, 128.0 * sc)
+		_fx.draw_texture_rect_region(WARN_MARK, Rect2(mark_at - Vector2(24, 24), Vector2(48, 48)), Rect2(_warn_frame(4) * 48, 0, 48, 48))
 	if bottle_on:
 		var f := minf(1.0, bottle_t / LOB_TIME)
-		_fx.draw_set_transform(r_target, 0.0, Vector2(1.0, 0.32))
-		_fx.draw_arc(Vector2.ZERO, 58.0 * sc, 0.0, TAU, 36, Color("ffb63b"), 3.0)
-		_fx.draw_set_transform(Vector2.ZERO)
+		_warn_ring(r_target, sc)
 		var b := r_from.lerp(r_target, f) - Vector2(0.0, (72.0 * (1.0 - f) + 110.0 * sin(PI * f)) * sc)
 		_fx.draw_line(b, b + Vector2(13.0, -16.0) * sc, Color("160e22"), 7.0 * sc)
 		_fx.draw_line(b, b + Vector2(13.0, -16.0) * sc, Color("59cb8c"), 4.0 * sc)

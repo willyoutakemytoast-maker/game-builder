@@ -309,10 +309,20 @@ func _redraw() -> void:
 		floor_fx.queue_redraw()
 
 
-func _ring(c: CanvasItem, at: Vector2, r: float, col: Color, w: float = 2.0) -> void:
-	c.draw_set_transform(at, 0.0, Vector2(1.0, 1.0 / 3.0))
-	c.draw_arc(Vector2.ZERO, r, 0.0, TAU, 72, col, w * 3.0)
-	c.draw_set_transform(Vector2.ZERO)
+# Kane's landing art: ring (centreline 330x110), rays and shadow. Smaller
+# rings (shrinking marker, landing burst, summon circles) are the same ring
+# scaled to their radius.
+const LANDING_RING := preload("res://Level8/fx/fox_u_landing_ring.png")     # 4 x 681x241, anchor (340,120)
+const LANDING_RAYS := preload("res://Level8/fx/fox_u_landing_rays.png")     # 4 x 681x241
+const LANDING_SHADOW := preload("res://Level8/fx/fox_u_landing_shadow.png") # 128x48, radii 58x18
+
+
+func _ring(c: CanvasItem, at: Vector2, r: float, col: Color, _w: float = 2.0) -> void:
+	if r <= 0.5:
+		return
+	var k := r / LAND_R
+	var f := int(clock * 8.0) % 4
+	c.draw_texture_rect_region(LANDING_RING, Rect2(at - Vector2(340, 120) * k, Vector2(681, 241) * k), Rect2(f * 681, 0, 681, 241), Color(1, 1, 1, col.a))
 
 
 func _draw_floor() -> void:
@@ -321,16 +331,14 @@ func _draw_floor() -> void:
 	var c := floor_fx
 	var at := Vector2(FOX_X, FOX_Y)
 	# His shadow.
-	c.draw_set_transform(at, 0.0, Vector2(1.0, 0.25))
-	c.draw_circle(Vector2.ZERO, SHADOW[mini(phase, 3)], Color(0, 0, 0, 0.28))
-	c.draw_set_transform(Vector2.ZERO)
+	var sr: float = SHADOW[mini(phase, 3)]
+	c.draw_texture_rect(LANDING_SHADOW, Rect2(at - Vector2(64.0 * sr / 58.0, 24.0 * sr * 0.25 / 18.0), Vector2(128.0 * sr / 58.0, 48.0 * sr * 0.25 / 18.0)), false)
 	# The landing ring, marked from the crouch: stand outside it.
 	if state == "warn" or state == "air":
 		var u := clampf((elapsed + (0.0 if state == "warn" else 0.85)) / 1.67, 0.0, 1.0)
 		var pulse := 0.5 + 0.5 * sin(clock * (10.0 + 14.0 * u))
-		c.draw_set_transform(at, 0.0, Vector2(1.0, 1.0 / 3.0))
-		c.draw_circle(Vector2.ZERO, LAND_R, Color(1.0, 0.26, 0.36, 0.06 + 0.1 * u))
-		c.draw_set_transform(Vector2.ZERO)
+		var rf := int(clock * 8.0) % 4
+		c.draw_texture_rect_region(LANDING_RAYS, Rect2(at - Vector2(340, 120), Vector2(681, 241)), Rect2(rf * 681, 0, 681, 241), Color(1, 1, 1, 0.5 + 0.5 * u))
 		_ring(c, at, LAND_R, Color(1.0, 0.26, 0.36, 0.45 + 0.45 * pulse), 2.0)
 		_ring(c, at, LAND_R * (1.0 - u * 0.9), Color(1.0, 0.77, 0.39, 0.6), 1.0)
 	if ring_t >= 0.0:

@@ -26,6 +26,13 @@ var zone := 0
 var view_left := 0.0
 var clock := 0.0
 var _colors := {}
+# Kane's light art (Level7/fx/studio_lights): an off/on strip per light,
+# monitor static strips and the audio meter glass + bar heights. The code
+# still decides which light is off on which frame; only the drawing is his.
+const ART_DIR := "res://Level7/fx/studio_lights/"
+var _map := {}          # zone -> {"x,y": Texture2D}
+var _zone_art: Array = []
+var _tex := {}
 
 
 func _ready() -> void:
@@ -34,7 +41,33 @@ func _ready() -> void:
 
 func set_stage(z: int) -> void:
 	zone = clampi(z, 0, 2)
+	_load_art()
 	queue_redraw()
+
+
+func _art(file: String) -> Texture2D:
+	if not _tex.has(file):
+		_tex[file] = load(ART_DIR + file) if ResourceLoader.exists(ART_DIR + file) else null
+	return _tex[file]
+
+
+func _load_art() -> void:
+	if not _zone_art.is_empty():
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(ART_DIR + "lights_map.json"))
+	if parsed is Dictionary:
+		_zone_art = parsed["zones"]
+	for zi in _zone_art.size():
+		var m := {}
+		for l in _zone_art[zi]["lights"]:
+			m["%d,%d" % [int(l[0]), int(l[1])]] = str(l[2])
+		_map[zi] = m
+
+
+func _light_tex(l: Array) -> Texture2D:
+	var m: Dictionary = _map.get(zone, {})
+	var f: String = m.get("%d,%d" % [int(l[0]), int(l[1])], "")
+	return _art(f) if f != "" else null
 
 
 func _process(delta: float) -> void:
@@ -68,7 +101,11 @@ func _draw() -> void:
 				else:
 					off = (int(frame / 3) + i * 17 + (i % 6) * 7) % 7 < 2
 		if off:
-			draw_rect(Rect2(l[0], TOP + l[1], l[2], l[3]), _c(off_colour))
+			var lt := _light_tex(l)
+			if lt != null:
+				draw_texture_rect_region(lt, Rect2(l[0], TOP + l[1], l[2], l[3]), Rect2(0, 0, l[2], l[3]))
+			else:
+				draw_rect(Rect2(l[0], TOP + l[1], l[2], l[3]), _c(off_colour))
 	if zone == 1:
 		_master_control(frame)
 
@@ -77,8 +114,16 @@ func _draw() -> void:
 # meters (glass cleared, bars rising from the baseline).
 func _master_control(frame: int) -> void:
 	var z = ZONE_LIGHTS[1]
+	var za: Dictionary = _zone_art[1] if _zone_art.size() > 1 else {}
 	for k in z.STATIC:
 		if k[0] + k[2] < view_left - 4.0 or k[0] > view_left + 964.0:
+			continue
+		var st: Texture2D = null
+		for a in za.get("static", []):
+			if int(a["rect"][0]) == int(k[0]) and int(a["rect"][1]) == int(k[1]):
+				st = _art(str(a["file"]))
+		if st != null:
+			draw_texture_rect_region(st, Rect2(k[0], TOP + k[1], k[2], k[3]), Rect2((frame % 8) * k[2], 0, k[2], k[3]))
 			continue
 		var pal: Array = k[4]
 		for i in int(k[2] * k[3] / 10):
@@ -89,8 +134,20 @@ func _master_control(frame: int) -> void:
 	for m in z.METERS:
 		if m[0] + m[2] < view_left - 4.0 or m[0] > view_left + 964.0:
 			continue
-		draw_rect(Rect2(m[0], TOP + m[1], m[2], m[3]), _c(m[10]))
+		var glass: Texture2D = null
+		var bars: Texture2D = null
+		for a in za.get("meters", []):
+			if int(a["x"]) == int(m[0]):
+				glass = _art(str(a["background_file"]))
+				bars = _art(str(a["height_file"]))
+		if glass != null:
+			draw_texture(glass, Vector2(m[0], TOP + m[1]))
+		else:
+			draw_rect(Rect2(m[0], TOP + m[1], m[2], m[3]), _c(m[10]))
 		var top_room: int = m[4] - m[1] - 3
 		for j in int(m[5]):
 			var h := roundi(4 + (top_room - 4) * absf(sin(j * 0.6 + clock * (3 + j % 4))))
-			draw_rect(Rect2(m[8] + m[7] * j, TOP + m[4] - h, m[6], h), _c(m[9]))
+			if bars != null:
+				draw_texture_rect_region(bars, Rect2(m[8] + m[7] * j, TOP + m[1], 4, m[3]), Rect2(clampi(h, 0, 43) * 4, 0, 4, m[3]))
+			else:
+				draw_rect(Rect2(m[8] + m[7] * j, TOP + m[4] - h, m[6], h), _c(m[9]))
