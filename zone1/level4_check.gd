@@ -152,7 +152,7 @@ func _run() -> void:
 		st.citrus_wait = 0.01
 		st.step_citrus(0.02, true, g.feet, 1)
 		var kind: String = ["fall", "press", "pipe"][z - 1]
-		if kind == "pipe":
+		if kind == "pipe" and st.L4_FIXED_PIPES:
 			var near_pipe := false
 			for pp in st.L4_PIPES:
 				if st.citrus.size() == 1 and absf(float(st.citrus[0]["x"]) - float(pp[0])) < 1.0: near_pipe = true

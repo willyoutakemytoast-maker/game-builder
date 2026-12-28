@@ -126,6 +126,9 @@ const L4_EVERY := {1: 4.4, 2: 5.7, 3: 4.8}
 # and drips; none within reach = no drip that time.
 const L4_PIPES := [[300.0, 0], [640.0, 2], [980.0, 1], [1320.0, 0], [1660.0, 2], [2000.0, 1], [2340.0, 0]]
 const L4_PIPE_REACH := 260.0
+# Mark: the long hanging pipes look broken. Off until Kane's drop-in ceiling
+# pipe art replaces them; the drip then comes down from the top of the screen.
+const L4_FIXED_PIPES := false
 const L4_WARN := 1.05
 const LANE_Y := [399.0, 450.0, 503.0]
 # Zone 2 conveyors: [x, lane, direction]
@@ -389,7 +392,7 @@ func step_citrus(dt: float, live: bool, hero: Vector2, facing: int) -> void:
 		if citrus_wait <= 0.0:
 			citrus_wait = float(L4_EVERY[zone])
 			var x := clampf(hero.x + facing * 36.0, _view_left + 68.0, _view_left + 892.0)
-			if zone == 3:
+			if zone == 3 and L4_FIXED_PIPES:
 				var best: Array = []
 				var best_d := L4_PIPE_REACH
 				for pp in L4_PIPES:
@@ -690,7 +693,7 @@ func _oval(cx: float, y: float, w: float) -> void:
 
 
 func _draw_citrus_floor() -> void:
-	if level == 4 and zone == 3:
+	if level == 4 and zone == 3 and L4_FIXED_PIPES:
 		for pp in L4_PIPES:
 			var px: float = pp[0]
 			if _pipe_busy(px):
@@ -750,9 +753,7 @@ func _draw_top() -> void:
 				var pf := 2 - roundi(dist * 2.0)
 				top_layer.draw_texture_rect_region(L4_ART["press"], Rect2(Vector2(x - 80, v - 232), Vector2(160, 240)), Rect2(pf * 160, 0, 160, 240))
 			"pipe":
-				if true:
-					top_layer.draw_rect(Rect2(x - 70, 44, 27, maxf(0.0, y - 263.0)), Color("162b23"))
-					top_layer.draw_rect(Rect2(x - 64, 44, 6, maxf(0.0, y - 263.0)), Color("588531"))
+				if t < 0.72:
 					var qf := 0 if t < -0.69 else (1 if t < 0.0 or t > 0.54 else 2)
 					top_layer.draw_texture_rect_region(L4_ART["pipe"], Rect2(Vector2(x - 108, y - 232), Vector2(160, 240)), Rect2(qf * 160, 0, 160, 240))
 
