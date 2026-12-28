@@ -9,6 +9,13 @@ const BONK_TEX := preload("res://BonkRain/BONK.png")
 # BONK asteroids: BONK.png (86x86) scaled to about 70% with nearest-neighbor (60x60).
 const ROCK_SCALE := 0.7
 const ROCK_SIZE := Vector2(60.0, 60.0)
+# Kane's BONK Rain art (BonkRain/fx): embers rising off the sigil (8 x 80x80,
+# bottom anchor 40,69, ~70 px wide), the ground target ring (8 x 160x56,
+# centre 80,28, drawn half-radii ~74x21) and the asteroid trail (8 x 96x160,
+# lower tip 48,152). All 12 fps; same marks, falls and timing.
+const BONK_EMBERS := preload("res://BonkRain/fx/bonk_embers.png")
+const BONK_RING := preload("res://BonkRain/fx/bonk_target_ring.png")
+const BONK_TRAIL := preload("res://BonkRain/fx/asteroid_trail.png")
 
 signal rock_impact(point: Vector2, radius: float, rock_index: int, facing: int)
 
@@ -48,16 +55,10 @@ class _SigilDraw extends Node2D:
 			# Crimson outer ring + unmirrored red-and-silver sigil anchored at feet.
 			_draw_ellipse_ring(center, r * 1.065, Color("ab1129"), 2.0)
 			draw_texture_rect(SIGIL_TEX, Rect2(center - r, size), false)
-		for j in 24:
-			var theta := TAU * float(j) / 24.0 + t * 0.7
-			var is_front := sin(theta) > 0.0
-			if is_front != front_layer:
-				continue
-			var at := center + Vector2.from_angle(theta) * r * 1.04
-			draw_rect(Rect2(at - Vector2(1.0, 1.0), Vector2(2.0, 2.0)), Color("ff795f"))
-			var rise := fmod(39.0 * float(j) + 60.0 * t, 64.0)
-			var col := Color("ff5740") if rise < 32.0 else Color("932235")
-			draw_rect(Rect2(at - Vector2(1.0, rise * fade + 1.5), Vector2(2.0, 3.0)), col)
+		if front_layer:
+			var ek := maxf(0.05, (2.0 * r.x * 1.04) / 70.0)
+			var ef := int(t * 12.0) % 8
+			draw_texture_rect_region(ctrl.BONK_EMBERS, Rect2(center + Vector2(0.0, r.y) - Vector2(40, 69) * ek, Vector2(80, 80) * ek), Rect2(ef * 80, 0, 80, 80), Color(1, 1, 1, fade))
 
 	func _draw_ellipse_ring(center: Vector2, radius: Vector2, color: Color, width: float) -> void:
 		var pts := PackedVector2Array()
@@ -81,11 +82,9 @@ class _GroundMarksDraw extends Node2D:
 				var p: Vector2 = ctrl.rain.marks[i]
 				var sc: float = ctrl.get_depth_scale(p.y)
 				var rad := Vector2(38.0, 8.0) * sc
-				var pts := PackedVector2Array()
-				var segs := 40
-				for j in segs + 1:
-					pts.append(p + Vector2.from_angle(TAU * float(j) / float(segs)) * rad)
-				draw_polyline(pts, Color("ff392a"), 2.0, false)
+				var kk := Vector2(rad.x / 74.0, rad.y / 21.0)
+				var rf := int(t * 12.0) % 8
+				draw_texture_rect_region(ctrl.BONK_RING, Rect2(p - Vector2(80, 28) * kk, Vector2(160, 56) * kk), Rect2(rf * 160, 0, 160, 56))
 
 class _SkyFxDraw extends Node2D:
 	var ctrl = null
@@ -105,20 +104,12 @@ class _SkyFxDraw extends Node2D:
 			var dest: Vector2 = ctrl.rain.marks[i]
 			if u < 1.0:
 				var pos := dest + Vector2(-49.0 * float(side) * (1.0 - u), -42.0 - (dest.y + 8.0) * (1.0 - u * u))
-				for j in 90:
-					var k := 89 - j
-					var center := pos - Vector2(float(k) * 0.28 * float(side), (float(k) + 22.0) * ROCK_SCALE + 6.0)
-					var w := maxf(1.0, floorf(ROCK_SCALE * (0.8 * float(90 - k) + 6.0 * sin(float(k) * 0.29 + t * 36.0))))
-					draw_rect(Rect2(center - Vector2(w * 0.5, 1.0), Vector2(w, 2.0)), Color("b31b20"))
-					var mid_w := maxf(1.0, floorf(w * 0.75))
-					var mid_c := center + Vector2(4.0 * sin(float(k) * 0.21 + t * 22.0), 0.0)
-					draw_rect(Rect2(mid_c - Vector2(mid_w * 0.5, 1.0), Vector2(mid_w, 2.0)), Color("ff5313"))
-					if k < 65:
-						var core_w := floorf(w * 0.5) + 1.0
-						draw_rect(Rect2(center - Vector2(core_w * 0.5, 1.0), Vector2(core_w, 2.0)), Color("ffd351"))
-				for j in 18:
-					var sp := pos + Vector2(ROCK_SCALE * (48.0 * sin(23.0 * float(j)) - 14.0 * float(side)), ROCK_SCALE * (-25.0 - fmod(float(j) * 47.0 + t * 144.0, 96.0)) - 4.0)
-					draw_rect(Rect2(sp - Vector2(1.0, 2.5), Vector2(2.0, 5.0)), Color("ffaf32"))
+				var tf := int(t * 12.0) % 8
+				var tk := ROCK_SCALE * 1.4
+				var trail_rect := Rect2(pos - Vector2(48, 152) * tk, Vector2(96, 160) * tk)
+				if side < 0:
+					trail_rect = Rect2(Vector2(pos.x + 48.0 * tk, trail_rect.position.y), Vector2(-96.0 * tk, 160.0 * tk))
+				draw_texture_rect_region(ctrl.BONK_TRAIL, trail_rect, Rect2(tf * 96, 0, 96, 160))
 				# Draw BONK asteroid UNMIRRORED so BONK lettering is always readable in both directions.
 				draw_texture_rect(BONK_TEX, Rect2((pos.round() - ROCK_SIZE * 0.5).round(), ROCK_SIZE), false)
 			else:
