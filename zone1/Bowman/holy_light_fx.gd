@@ -40,13 +40,17 @@ static func _draw_star(canvas: CanvasItem, p: Vector2, n: float) -> void:
 	canvas.draw_texture_rect_region(HOLY_CROSS, Rect2(p.round() - Vector2(19, 19) * k, Vector2(40, 40) * k), Rect2(f * 40, 0, 40, 40))
 
 static func _draw_pillar(canvas: CanvasItem, foot: Vector2, top_y: float, beam_w: float, alpha: float) -> void:
+	# Kane's Engulf V3 (Mark's pick): 8 x 128x320 at 12 fps, anchor (64,309).
+	# Drawn 128/96 as wide as the old pillar; the 11 rows below the anchor
+	# (the bottom outline) are kept, so nothing is cut off at the floor.
 	var k := beam_w / 72.0
 	var h := foot.y - top_y
 	if h <= 1.0:
 		return
-	var src_h := minf(309.0, h / k)
+	var above := minf(309.0, h / k)
+	var src_h := above + 11.0
 	var f := int(Time.get_ticks_msec() / 83) % 8
-	canvas.draw_texture_rect_region(HOLY_PILLAR, Rect2(Vector2(foot.x - 48.0 * k, foot.y - src_h * k), Vector2(96.0 * k, src_h * k)), Rect2(f * 96, 309.0 - src_h, 96, src_h), Color(1, 1, 1, alpha))
+	canvas.draw_texture_rect_region(HOLY_PILLAR, Rect2(Vector2(foot.x - 64.0 * k, foot.y - above * k), Vector2(128.0 * k, src_h * k)), Rect2(f * 128, 309.0 - above, 128, src_h), Color(1, 1, 1, alpha))
 
 class _CasterFxDraw extends Node2D:
 	var ctrl = null
@@ -65,10 +69,15 @@ class _CasterFxDraw extends Node2D:
 		if ctrl.skill.pose() == 5:
 			ctrl._draw_star(self, Vector2(21.0 * side, -104.0), 7.0)
 
+# Mark's rule (Dec 29): soft glow only on pure light, drawn with an additive
+# blend so it brightens what's behind it. Kane's V3 pillar is soft light.
 class _PillarsFxDraw extends Node2D:
 	var ctrl = null
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var addm := CanvasItemMaterial.new()
+		addm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = addm
 	func _draw() -> void:
 		if ctrl == null or ctrl.skill == null:
 			return
@@ -77,7 +86,7 @@ class _PillarsFxDraw extends Node2D:
 			return
 		var tail := smoothstep(0.72, 1.0, t)
 		var fade := 1.0 - smoothstep(2.58, 3.05, t)
-		if tail <= 0.0 or fade <= 0.0:
+		if fade <= 0.0:
 			return
 		var top_y: float = ctrl.get_beam_top_y()
 		for e in ctrl.skill.targets:
@@ -302,6 +311,7 @@ func _queue_redraw_all() -> void:
 		_caster_fx.queue_redraw()
 	if is_instance_valid(_pillars_fx):
 		_pillars_fx.queue_redraw()
+
 	if is_instance_valid(_status_fx):
 		_status_fx.queue_redraw()
 

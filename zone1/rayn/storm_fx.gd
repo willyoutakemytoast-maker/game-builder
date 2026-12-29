@@ -483,9 +483,11 @@ func _draw_actor_fx(canvas: CanvasItem) -> void:
 			var top := start_y - 12.0
 			var bot := cur_y - 16.0
 			if bot - top > 1.0:
-				var src_h := minf(327.0, bot - top)
+				# Keep the tapered tip below the anchor (rows 331..335) too (Mark, Dec 29).
+				var above := minf(331.0, bot - top)
+				var src_h := above + 5.0
 				var lf := int(clock * 20.0) % 6
-				canvas.draw_texture_rect_region(RAYN_COLUMN, Rect2(Vector2(x - 64.0, bot - src_h), Vector2(128, src_h)), Rect2(lf * 128, 331.0 - src_h, 128, src_h))
+				canvas.draw_texture_rect_region(RAYN_COLUMN, Rect2(Vector2(x - 64.0, bot - above), Vector2(128, src_h)), Rect2(lf * 128, 331.0 - above, 128, src_h))
 		elif state == "pinned":
 			var guard_pt := Vector2(x, sy - 31.0)
 			canvas.draw_texture_rect_region(RAYN_RING, Rect2(guard_pt - Vector2(40, 24) * 0.5, Vector2(80, 48) * 0.5), Rect2(rf * 80, 0, 80, 48))
