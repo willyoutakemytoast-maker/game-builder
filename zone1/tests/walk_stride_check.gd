@@ -2,7 +2,7 @@ extends SceneTree
 # Verifies Mags Noctis, Comet Eclipse and Bowman walk at Enter2Credits' speed with
 # Enter2Credits' distance-based walk cadence (one frame per 22 px traveled),
 # while E-Va keeps her 7 FPS time-based walk and (140, 90) movement.
-# Run: godot --headless --path zone1 --script res://walk_stride_check.gd
+# Run: godot --headless --path zone1 --script res://tests/walk_stride_check.gd
 
 const STRIDE := 22.0
 var game
