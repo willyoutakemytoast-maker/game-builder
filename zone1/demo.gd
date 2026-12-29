@@ -4850,14 +4850,33 @@ func bonk_volley_on() -> bool:
 	return BonkVolleyScript.test_on and BonkVolleyScript.available() and is_instance_valid(bonk_volley)
 
 
-# A barrage fireball reached an enemy: the first one per enemy per cast deals
-# BONK's usual hit (same damage, push and stagger as the old burst).
+# A barrage fireball reached an enemy. On par with the other heroes' specials
+# (Mark, Dec 29): every fireball deals BONK's damage, capped per enemy per
+# cast like BONK Rain (4, and the boss caps). The first one also pushes and
+# staggers, as the old burst did.
+var _bonk_volley_cast_damage := {}
+
 func _on_bonk_volley_hit(e: Node2D, first: bool) -> void:
-	if not first or not is_instance_valid(e) or not enemies.has(e):
+	if not is_instance_valid(e) or not enemies.has(e):
 		return
+	var rank: String = str(e.get_meta("rank", "normal"))
+	var cap := BONK_RAIN_MAX_PER_ENEMY
+	if BOSS_BONK_CAPS.has(rank):
+		var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+		cap = mini(cap, maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank]))))
+	var eid: int = e.get_instance_id()
+	var used := int(_bonk_volley_cast_damage.get(eid, 0))
+	var dmg := mini(int(damage.bonk), cap - used)
+	if dmg <= 0:
+		return
+	_bonk_volley_cast_damage[eid] = used + dmg
 	_special_strike += 1
+	if not first:
+		hit_enemy(e, dmg)
+		_special_strike -= 1
+		return
 	var side := 1 if e.position.x >= feet.x else -1
-	if not hit_enemy(e, damage.bonk):
+	if not hit_enemy(e, dmg):
 		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
 		var push_min := STREET_MIN_X
 		var push_max := street_max_x()
@@ -5871,6 +5890,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 				camera_shake_amp = maxf(camera_shake_amp, 5.0)
 				if not bonk_volley.proxies.is_empty():
 					bonk_volley.use_proxy_hands(hero.get_parent().scale.x)
+				_bonk_volley_cast_damage.clear()
 				bonk_volley.cast(feet, player_facing(), get_bonk_rain_target_enemies(feet))
 		if special_wind <= 0.0:
 			silver.advance(dt, attack, yo_taps)

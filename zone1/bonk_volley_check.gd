@@ -18,7 +18,7 @@ func _on_hit(e, first) -> void:
 		firsts += 1
 func _run() -> void:
 	var BV := preload("res://fx/bonk_volley.gd")
-	expect(BV.test_on == false, "the barrage is off by default (old BONK ships)")
+	expect(BV.test_on == true, "the barrage is on for playtest builds")
 	expect(BV.available(), "Kane's barrage art is in the project")
 	BV.test_on = true
 	var g = load("res://demo.tscn").instantiate()
@@ -57,7 +57,7 @@ func _run() -> void:
 	for i in hp0.size():
 		if hp0[i] - hp1[i] != hp0[0] - hp1[0] or hp0[i] - hp1[i] <= 0:
 			same = false
-	expect(same, "each enemy takes the same single BONK hit %s -> %s" % [str(hp0), str(hp1)])
-	BV.test_on = false
+	expect(same, "each enemy takes the same damage %s -> %s" % [str(hp0), str(hp1)])
+	expect(hp0[0] - hp1[0] == 4, "on par with the other specials: 4 per enemy per cast (%d)" % (hp0[0] - hp1[0]))
 	print("bonk_volley_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

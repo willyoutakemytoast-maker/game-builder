@@ -13,13 +13,14 @@ extends Node2D
 # light and draws with additive blending (Mark's glow rule).
 #
 # TEST ONLY until Kane's native cast sheet replaces the hero's BONK pose:
-# test_on is off by default, so the shipped game keeps the old BONK.
+# On for playtest builds (Mark, Dec 29). The arm poses are Kane's temporary
+# proxies, unchanged, until his native cast sheet replaces them.
 
-static var test_on := false
+static var test_on := true
 # Test only: Kane's archived arm-thrust proxies (reference/, never installed in
 # the game). A test script points these at the files; the game leaves them "".
-static var proxy_near_path := ""
-static var proxy_far_path := ""
+static var proxy_near_path := "res://street/fx/bonk_barrage/temp_arms/palm_near.png"
+static var proxy_far_path := "res://street/fx/bonk_barrage/temp_arms/palm_far.png"
 # Proxy cells are 160x128 with the foot reference at (80, 125) (Kane).
 const PROXY_FEET := Vector2(80, 125)
 static var ART_DIR := "res://street/fx/bonk_barrage"
@@ -123,6 +124,11 @@ func _ready() -> void:
 	add_child(_light)
 	if proxy_near_path != "" and proxy_far_path != "":
 		for pth in [proxy_near_path, proxy_far_path]:
+			if pth.begins_with("res://"):
+				var tex: Texture2D = load(pth)
+				if tex != null:
+					proxies.append(tex)
+				continue
 			var img := Image.load_from_file(pth)
 			if img != null:
 				proxies.append(ImageTexture.create_from_image(img))
