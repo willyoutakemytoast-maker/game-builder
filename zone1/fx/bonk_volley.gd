@@ -20,26 +20,46 @@ static var test_on := false
 # the game). A test script points these at the files; the game leaves them "".
 static var proxy_near_path := ""
 static var proxy_far_path := ""
-# Proxy cells are 160x128 with feet at (81, 124); palms at (154, 44) / (149, 43).
-const PROXY_FEET := Vector2(81, 124)
-const PROXY_PALMS := [Vector2(154, 44), Vector2(149, 43)]
+# Proxy cells are 160x128 with the foot reference at (80, 125) (Kane).
+const PROXY_FEET := Vector2(80, 125)
 static var ART_DIR := "res://street/fx/bonk_barrage"
 
 signal fireball_hit(enemy: Node2D, first_for_enemy: bool)
 
+# Kane's approved preview, exactly (BONK-V2-Approved-Motion-Numbers.json):
+# 12 balls, 4 alternating-hand thrusts, 3 balls per thrust 22 ms apart.
+# Each ball flies Kane's art path: x = palm + 17 + vx*age; y fans to dy over
+# 0.60 s (or eases with a gentle wave on the curved middle ball). Mark then
+# asked for every enemy to be heat-seeked, so after SEEK_AGE each ball bends
+# smoothly onto its target (gentle ramped steering, no snapping or bunching).
+const BALLS := [
+	{"hand": 0, "release": 0.145, "dy": 0.0, "vx": 650.0, "curve": false},
+	{"hand": 0, "release": 0.167, "dy": -52.0, "vx": 715.0, "curve": true},
+	{"hand": 0, "release": 0.189, "dy": 58.0, "vx": 780.0, "curve": false},
+	{"hand": 1, "release": 0.295, "dy": -18.0, "vx": 650.0, "curve": false},
+	{"hand": 1, "release": 0.317, "dy": 42.0, "vx": 715.0, "curve": true},
+	{"hand": 1, "release": 0.339, "dy": -75.0, "vx": 780.0, "curve": false},
+	{"hand": 0, "release": 0.445, "dy": 80.0, "vx": 650.0, "curve": false},
+	{"hand": 0, "release": 0.467, "dy": 15.0, "vx": 715.0, "curve": true},
+	{"hand": 0, "release": 0.489, "dy": -42.0, "vx": 780.0, "curve": false},
+	{"hand": 1, "release": 0.595, "dy": 56.0, "vx": 650.0, "curve": false},
+	{"hand": 1, "release": 0.617, "dy": -9.0, "vx": 715.0, "curve": true},
+	{"hand": 1, "release": 0.639, "dy": 27.0, "vx": 780.0, "curve": false},
+]
 const COUNT := 12
 const THRUSTS := 4
-const THRUST_TIMES := [0.12, 0.26, 0.40, 0.54]   # seconds into the cast
-const SPEED := 600.0             # px/s
-# Kane's study: the volley leaves as a wide forward swarm and only then bends
-# onto its targets, so steering starts gentle and tightens with flight time.
-const TURN_START := 0.4          # radians/s at launch
-const TURN_LATE := 6.0           # radians/s once settled
-const TURN_RAMP := 0.55         # seconds to go from start to late
-const SPREAD_DEG := 16.0         # each thrust fans its balls this wide (a tight forward band)
+const THRUST_TIMES := [0.145, 0.295, 0.445, 0.595]
+const CORE_OFFSET := 17.0
+const FAN_TIME := 0.60
+const SEEK_AGE := 0.40           # art path first, then homing
+const TURN_START := 0.6          # radians/s when homing begins
+const TURN_LATE := 8.0           # radians/s once settled
+const TURN_RAMP := 0.35
 const HIT_RADIUS := 26.0
-const LIFETIME := 2.4            # a fireball that never arrives bursts here
-const FREE_FLIGHT := 420.0       # no targets: fly this far forward, then burst
+const LIFETIME := 1.2            # Kane: removed after 1.2 s or off screen
+const OFFSCREEN := 70.0          # px past the view edge
+const GROW_TIME := 0.09          # scale 0.34 -> 1.0
+const PALM_DRAW := 0.5833        # palm flash drawn 56 px from its 96 px cell
 # Kane's manifest: cell, frames, anchor, fps.
 const ART := {
 	"ball": {"file": "bonk_projectile_unlettered.png", "frames": 6, "cell": Vector2(128, 64), "anchor": Vector2(88, 32), "fps": 18.0},
@@ -50,7 +70,10 @@ const ART := {
 }
 # Hand offsets from the feet, facing right. Placeholder until Kane's native
 # cast sheet gives the drawn palm positions.
-var hands: Array = [Vector2(46, -66), Vector2(58, -60)]
+var hands: Array = [Vector2(69, -80), Vector2(74, -79)]   # Kane: palms A/B from the foot
+var hand_scale := 1.0          # hero draw scale (palms follow the drawn hands)
+var view_left := -1e9           # camera view (world x of the left edge)
+var _ball_i := 0
 
 var tex := {}
 var balls: Array = []            # {pos, vel, target, t, frame_t, start}
@@ -80,7 +103,7 @@ class _LightDraw extends Node2D:
 		if ctrl == null:
 			return
 		for b in ctrl.balls:
-			ctrl.draw_frame_on(self, "light", b["pos"], b["frame_t"], b["vel"].angle(), true)
+			ctrl.draw_frame_on(self, "light", b["pos"], b["t"] + float(b["i"]) / 18.0, b["vel"].angle(), true, ctrl.ball_scale(b))
 
 
 func _ready() -> void:
@@ -105,11 +128,9 @@ func _ready() -> void:
 				proxies.append(ImageTexture.create_from_image(img))
 
 
-# Test: hand offsets from the proxy palms at the hero's draw scale.
+# Test: the proxy hero is drawn at the hero's scale, so its palms are too.
 func use_proxy_hands(scale: float) -> void:
-	hands = []
-	for pm in PROXY_PALMS:
-		hands.append((pm - PROXY_FEET) * scale)
+	hand_scale = scale
 
 
 func is_active() -> bool:
@@ -124,68 +145,99 @@ func cast(feet: Vector2, facing: int, targets: Array) -> void:
 	_hit_this_cast.clear()
 	_cast_t = 0.0
 	_thrust_i = 0
+	_ball_i = 0
 
 
 func _hand(h: int) -> Vector2:
-	return _feet + Vector2(hands[h].x * _facing, hands[h].y)
+	return _feet + Vector2(hands[h].x * _facing, hands[h].y) * hand_scale
 
 
-func _thrust(n: int) -> void:
-	var h := n % 2                         # alternate hands
-	current_hand = h
-	var origin := _hand(h)
-	flashes.append({"pos": origin, "t": 0.0})
-	var per := COUNT / THRUSTS
-	for j in per:
-		var i := n * per + j
-		var frac := (float(j) / float(maxi(1, per - 1))) - 0.5
-		var ang := deg_to_rad(SPREAD_DEG) * frac
-		var dir := Vector2(cos(ang) * _facing, sin(ang))
-		var target = _targets[i % _targets.size()] if not _targets.is_empty() else null
-		balls.append({"pos": origin, "vel": dir * SPEED, "target": target, "t": 0.0,
-			"start": origin, "frame_t": randf()})
+func _release(i: int) -> void:
+	var row: Dictionary = BALLS[i]
+	var origin := _hand(int(row["hand"])) + Vector2(CORE_OFFSET * _facing, 0)
+	var target = _targets[i % _targets.size()] if not _targets.is_empty() else null
+	balls.append({"i": i, "pos": origin, "base": origin, "vel": Vector2(float(row["vx"]) * _facing, 0),
+		"target": target, "t": 0.0, "seek": false, "seek_t": 0.0})
+
+
+func ball_scale(b: Dictionary) -> float:
+	return 0.34 + 0.66 * minf(1.0, float(b["t"]) / GROW_TIME)
+
+
+# Kane's art path for one ball at a given age: [offset from release, velocity].
+func _art_path(row: Dictionary, age: float) -> Array:
+	var vx: float = float(row["vx"]) * _facing
+	var dy: float = float(row["dy"])
+	var y: float
+	var vy: float
+	if bool(row["curve"]):
+		y = dy * (1.0 - exp(-4.2 * age)) + 18.0 * sin(7.0 * age) * (1.0 - exp(-2.0 * age))
+		vy = dy * 4.2 * exp(-4.2 * age) + 126.0 * cos(7.0 * age) * (1.0 - exp(-2.0 * age)) + 36.0 * sin(7.0 * age) * exp(-2.0 * age)
+	else:
+		y = dy * minf(1.0, age / FAN_TIME)
+		vy = dy / FAN_TIME if age < FAN_TIME else 0.0
+	return [Vector2(vx * age, y), Vector2(vx, vy)]
 
 
 func step(dt: float) -> void:
 	if _cast_t >= 0.0:
 		_cast_t += dt
 		while _thrust_i < THRUSTS and _cast_t >= THRUST_TIMES[_thrust_i]:
-			_thrust(_thrust_i)
+			flashes.append({"pos": _hand(_thrust_i % 2), "t": 0.0})
+			current_hand = _thrust_i % 2
 			_thrust_i += 1
-		if _thrust_i >= THRUSTS and _cast_t >= 0.72:
+		# Kane: each extended pose holds 88 ms, then the arm retracts.
+		if current_hand >= 0 and _thrust_i > 0 and _cast_t - float(THRUST_TIMES[_thrust_i - 1]) >= 0.088:
+			current_hand = -1
+		while _ball_i < COUNT and _cast_t >= float(BALLS[_ball_i]["release"]):
+			_release(_ball_i)
+			_ball_i += 1
+		if _ball_i >= COUNT and _cast_t >= 0.72:
 			_cast_t = -1.0
 			current_hand = -1
 	for b in balls.duplicate():
 		b["t"] += dt
-		b["frame_t"] += dt
+		var row: Dictionary = BALLS[b["i"]]
 		var tgt = b["target"]
-		var aim := Vector2.ZERO
-		if tgt != null and is_instance_valid(tgt):
-			aim = (tgt.position + Vector2(0, -40)) - b["pos"]
-		elif tgt != null:
-			b["target"] = null       # target gone: carry on straight and burst
-		if aim != Vector2.ZERO:
+		if tgt != null and not is_instance_valid(tgt):
+			b["target"] = null
+			tgt = null
+		if not b["seek"] and tgt != null and b["t"] >= SEEK_AGE:
+			b["seek"] = true
+		if b["seek"] and tgt != null:
+			# Homing: keep speed, bend gently toward the target's body.
+			b["seek_t"] += dt
+			var aim: Vector2 = (tgt.position + Vector2(0, -40)) - b["pos"]
 			var cur: float = b["vel"].angle()
-			var rate := lerpf(TURN_START, TURN_LATE, clampf(b["t"] / TURN_RAMP, 0.0, 1.0))
+			var rate := lerpf(TURN_START, TURN_LATE, clampf(b["seek_t"] / TURN_RAMP, 0.0, 1.0))
 			var turn := clampf(wrapf(aim.angle() - cur, -PI, PI), -rate * dt, rate * dt)
-			b["vel"] = Vector2.from_angle(cur + turn) * SPEED
-		b["pos"] += b["vel"] * dt
+			b["vel"] = Vector2.from_angle(cur + turn) * b["vel"].length()
+			b["pos"] += b["vel"] * dt
+		elif b["seek"]:
+			b["pos"] += b["vel"] * dt        # target gone mid-homing: carry on
+		else:
+			var p: Array = _art_path(row, b["t"])
+			b["pos"] = b["base"] + p[0]
+			b["vel"] = p[1]
 		var done := false
-		if tgt != null and is_instance_valid(tgt) and aim.length() <= HIT_RADIUS:
+		var burst := true
+		if tgt != null and (tgt.position + Vector2(0, -40)).distance_to(b["pos"]) <= HIT_RADIUS:
 			var first := not _hit_this_cast.has(tgt)
 			_hit_this_cast[tgt] = true
 			fireball_hit.emit(tgt, first)
 			done = true
-		elif b["target"] == null and b["pos"].distance_to(b["start"]) >= FREE_FLIGHT:
+		elif tgt == null and (b["t"] >= LIFETIME or b["pos"].x > view_left + 960.0 + OFFSCREEN or b["pos"].x < view_left - OFFSCREEN):
 			done = true
-		elif b["t"] >= LIFETIME:
-			done = true
+			burst = b["t"] >= LIFETIME       # off screen: just gone
+		elif b["t"] >= LIFETIME * 2.0:
+			done = true                      # a homing ball that never connects
 		if done:
-			bursts.append({"pos": b["pos"], "t": 0.0})
+			if burst:
+				bursts.append({"pos": b["pos"], "t": 0.0})
 			balls.erase(b)
 	for f in flashes.duplicate():
 		f["t"] += dt
-		if f["t"] >= _duration("palm"):
+		if f["t"] >= 0.1:
 			flashes.erase(f)
 	for x in bursts.duplicate():
 		x["t"] += dt
@@ -200,7 +252,7 @@ func _duration(k: String) -> float:
 	return float(ART[k]["frames"]) / float(ART[k]["fps"])
 
 
-func draw_frame_on(node: CanvasItem, k: String, at: Vector2, t: float, rot := 0.0, loop := false) -> void:
+func draw_frame_on(node: CanvasItem, k: String, at: Vector2, t: float, rot := 0.0, loop := false, sc := 1.0) -> void:
 	if not tex.has(k):
 		return
 	var a: Dictionary = ART[k]
@@ -208,16 +260,18 @@ func draw_frame_on(node: CanvasItem, k: String, at: Vector2, t: float, rot := 0.
 	var f := int(t * float(a["fps"]))
 	f = (f % frames) if loop else mini(f, frames - 1)
 	var cell: Vector2 = a["cell"]
-	node.draw_set_transform(at.round(), rot, Vector2.ONE)
+	node.draw_set_transform(at.round(), rot, Vector2(sc, sc))
 	node.draw_texture_rect_region(tex[k], Rect2(-a["anchor"], cell), Rect2(Vector2(cell.x * f, 0), cell))
 	node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw() -> void:
 	for f in flashes:
-		draw_frame_on(self, "palm", f["pos"], f["t"])
+		draw_frame_on(self, "palm", f["pos"], f["t"], 0.0, false, PALM_DRAW)
 	for b in balls:
-		draw_frame_on(self, "ball", b["pos"], b["frame_t"], b["vel"].angle(), true)
-		draw_frame_on(self, "label", b["pos"], 0.0)       # upright over the core
+		var sc := ball_scale(b)
+		# Kane: frame = floor(age*18 + index) % 6.
+		draw_frame_on(self, "ball", b["pos"], b["t"] + float(b["i"]) / 18.0, b["vel"].angle(), true, sc)
+		draw_frame_on(self, "label", b["pos"], 0.0, 0.0, false, sc)       # upright over the core
 	for x in bursts:
 		draw_frame_on(self, "impact", x["pos"], x["t"])

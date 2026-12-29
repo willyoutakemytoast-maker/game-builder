@@ -5889,6 +5889,7 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			bonk_burst(push_min, push_max)
 	if is_instance_valid(bonk_volley) and bonk_volley.is_active():
 		_special_strike += 1
+		bonk_volley.view_left = $Camera.position.x - 480.0
 		bonk_volley.step(dt)
 		_special_strike -= 1
 	for slot in coop_bonk_rains:
