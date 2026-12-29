@@ -142,6 +142,12 @@ func configure_archetype(next_id: String, pace_mult: float = 1.0) -> void:
 	var freeze_path := EnemyArchetypesScript.art_path(art_id, archetype_id, "freeze")
 	var getup_path := EnemyArchetypesScript.art_path(art_id, archetype_id, "getup")
 	freeze_sheet = load(freeze_path) if ResourceLoader.exists(freeze_path) else null
+	# Mark (Dec 29): Kane's ice-on-legs frost sprites replace the old ice block
+	# for every enemy that has one (fx/status/frost/<enemy>_frost.png, same
+	# cell, anchor and 4 frames as its freeze sheet).
+	var frost_path := "res://fx/status/frost/%s_frost.png" % freeze_path.get_base_dir().get_file()
+	if freeze_sheet != null and ResourceLoader.exists(frost_path):
+		freeze_sheet = load(frost_path)
 	getup_sheet = load(getup_path) if ResourceLoader.exists(getup_path) else null
 	freeze_art_drawn = freeze_sheet != null
 	walk_speed = float(spec["walk_speed"]) * pace_mult

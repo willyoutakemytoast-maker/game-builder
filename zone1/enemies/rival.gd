@@ -255,6 +255,10 @@ func configure_rival(id: String, slot: int) -> void:
 			var path := "res://enemies/%s/%s.png" % [id, k]
 			if ResourceLoader.exists(path):
 				crab_sheets[k] = load(path)
+		# Mark (Dec 29): Kane's ice-on-legs frost sprite in place of the ice block.
+		var frost_path := "res://fx/status/frost/%s_frost.png" % id
+		if crab_sheets.has("freeze") and ResourceLoader.exists(frost_path):
+			crab_sheets["freeze"] = load(frost_path)
 
 
 func is_crab() -> bool:
