@@ -102,7 +102,10 @@ func _run() -> void:
 	g.gate_t = 1.2
 	g.step_zone3_story(DT, true)
 	expect(g.current_level == 5 and g.current_zone == 1, "the Level 4 results lead on to Level 5")
-	expect(st.backdrop.texture == Street.BACKDROPS[5][1], "Zone 1 shows the Butter Barn")
+	expect(st.backdrop.texture == Street.BACKDROPS[5][1] or (st.far_sky.visible and st.backdrop.texture.resource_path.ends_with("z1_world_plate.png")), "Zone 1 shows the Butter Barn (Kane's sky-cut world plate over the far sky)")
+	expect(st.far_sky.visible and st.far_sky.texture.resource_path.ends_with("z1_far_sky_plate.png"), "Zone 1 has the far-sky parallax layer")
+	st.set_view(800.0)
+	expect(is_equal_approx(st.far_sky.position.x, roundf(800.0 * (1.0 - st.sky_scroll))), "the far sky trails the camera at its scroll rate")
 	expect(g.waves.size() == 3 and g.waves[2]["thugs"].size() == 6, "three groups, the last a six-enemy barn brawl")
 	var belle_seen := false
 	for z in [1, 2, 3]:
