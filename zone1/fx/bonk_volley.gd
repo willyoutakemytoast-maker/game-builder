@@ -16,6 +16,13 @@ extends Node2D
 # test_on is off by default, so the shipped game keeps the old BONK.
 
 static var test_on := false
+# Test only: Kane's archived arm-thrust proxies (reference/, never installed in
+# the game). A test script points these at the files; the game leaves them "".
+static var proxy_near_path := ""
+static var proxy_far_path := ""
+# Proxy cells are 160x128 with feet at (81, 124); palms at (154, 44) / (149, 43).
+const PROXY_FEET := Vector2(81, 124)
+const PROXY_PALMS := [Vector2(154, 44), Vector2(149, 43)]
 static var ART_DIR := "res://street/fx/bonk_barrage"
 
 signal fireball_hit(enemy: Node2D, first_for_enemy: bool)
@@ -23,11 +30,15 @@ signal fireball_hit(enemy: Node2D, first_for_enemy: bool)
 const COUNT := 12
 const THRUSTS := 4
 const THRUST_TIMES := [0.12, 0.26, 0.40, 0.54]   # seconds into the cast
-const SPEED := 560.0             # px/s
-const TURN := 7.5                # radians/s of steering toward the target
-const SPREAD_DEG := 50.0         # each thrust fans its balls this wide
+const SPEED := 600.0             # px/s
+# Kane's study: the volley leaves as a wide forward swarm and only then bends
+# onto its targets, so steering starts gentle and tightens with flight time.
+const TURN_START := 0.4          # radians/s at launch
+const TURN_LATE := 6.0           # radians/s once settled
+const TURN_RAMP := 0.55         # seconds to go from start to late
+const SPREAD_DEG := 16.0         # each thrust fans its balls this wide (a tight forward band)
 const HIT_RADIUS := 26.0
-const LIFETIME := 1.8            # a fireball that never arrives bursts here
+const LIFETIME := 2.4            # a fireball that never arrives bursts here
 const FREE_FLIGHT := 420.0       # no targets: fly this far forward, then burst
 # Kane's manifest: cell, frames, anchor, fps.
 const ART := {
@@ -52,6 +63,8 @@ var _feet := Vector2.ZERO
 var _targets: Array = []
 var _thrust_i := 0
 var _light: Node2D
+var proxies: Array = []          # [near, far] Texture2D, test only
+var current_hand := -1           # hand of the latest thrust (for the pose)
 
 
 static func available() -> bool:
@@ -85,6 +98,18 @@ func _ready() -> void:
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_light.material = add
 	add_child(_light)
+	if proxy_near_path != "" and proxy_far_path != "":
+		for pth in [proxy_near_path, proxy_far_path]:
+			var img := Image.load_from_file(pth)
+			if img != null:
+				proxies.append(ImageTexture.create_from_image(img))
+
+
+# Test: hand offsets from the proxy palms at the hero's draw scale.
+func use_proxy_hands(scale: float) -> void:
+	hands = []
+	for pm in PROXY_PALMS:
+		hands.append((pm - PROXY_FEET) * scale)
 
 
 func is_active() -> bool:
@@ -107,6 +132,7 @@ func _hand(h: int) -> Vector2:
 
 func _thrust(n: int) -> void:
 	var h := n % 2                         # alternate hands
+	current_hand = h
 	var origin := _hand(h)
 	flashes.append({"pos": origin, "t": 0.0})
 	var per := COUNT / THRUSTS
@@ -126,8 +152,9 @@ func step(dt: float) -> void:
 		while _thrust_i < THRUSTS and _cast_t >= THRUST_TIMES[_thrust_i]:
 			_thrust(_thrust_i)
 			_thrust_i += 1
-		if _thrust_i >= THRUSTS:
+		if _thrust_i >= THRUSTS and _cast_t >= 0.72:
 			_cast_t = -1.0
+			current_hand = -1
 	for b in balls.duplicate():
 		b["t"] += dt
 		b["frame_t"] += dt
@@ -139,7 +166,8 @@ func step(dt: float) -> void:
 			b["target"] = null       # target gone: carry on straight and burst
 		if aim != Vector2.ZERO:
 			var cur: float = b["vel"].angle()
-			var turn := clampf(wrapf(aim.angle() - cur, -PI, PI), -TURN * dt, TURN * dt)
+			var rate := lerpf(TURN_START, TURN_LATE, clampf(b["t"] / TURN_RAMP, 0.0, 1.0))
+			var turn := clampf(wrapf(aim.angle() - cur, -PI, PI), -rate * dt, rate * dt)
 			b["vel"] = Vector2.from_angle(cur + turn) * SPEED
 		b["pos"] += b["vel"] * dt
 		var done := false

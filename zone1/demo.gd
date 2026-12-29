@@ -2403,11 +2403,21 @@ func guard_pose() -> void:
 
 func update_bonk_pose() -> void:
 	if bonk_volley_on():
-		# Test: Kane's native cast sheet isn't in yet, so the hero holds the
-		# guard pose (no old mouth blast) while the barrage flies.
-		guard_pose()
 		for beam in bonk_fan:
 			beam.hide()
+		# Test: Kane's native cast sheet isn't in yet. With his archived arm
+		# proxies loaded (test scripts only) the hero thrusts the casting hand;
+		# otherwise he holds the guard pose (never the old mouth blast).
+		var px: Array = bonk_volley.proxies
+		if px.size() == 2 and bonk_volley.current_hand >= 0:
+			hero.texture = px[bonk_volley.current_hand]
+			hero.hframes = 1
+			hero.vframes = 1
+			hero.frame = 0
+			var feet_off: Vector2 = bonk_volley.PROXY_FEET - Vector2(80, 64)
+			hero.position = Vector2(-feet_off.x if not hero.flip_h else feet_off.x, -feet_off.y)
+			return
+		guard_pose()
 		return
 	use_sheet(BONK_SHEET, 3, 4)
 	# Body feet in each 512 x 208 BONK cell sit at (86, 197) (170 px left of cell center);
@@ -5859,6 +5869,8 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			if bonk_volley_on():
 				camera_shake_time = maxf(camera_shake_time, 0.18)
 				camera_shake_amp = maxf(camera_shake_amp, 5.0)
+				if not bonk_volley.proxies.is_empty():
+					bonk_volley.use_proxy_hands(hero.get_parent().scale.x)
 				bonk_volley.cast(feet, player_facing(), get_bonk_rain_target_enemies(feet))
 		if special_wind <= 0.0:
 			silver.advance(dt, attack, yo_taps)
