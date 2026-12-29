@@ -89,14 +89,14 @@
  ],
  "ambient": [
   {
-   "file": "z2_sail_ambient.png",
+   "file": "z2_sail_sky_cutout_ambient.png",
    "x": 1598,
    "y": 77,
    "frames": 8,
    "fps": 8
   },
   {
-   "file": "z2_tide_ambient.png",
+   "file": "z2_tide_sky_cutout_ambient.png",
    "x": 1114,
    "y": 191,
    "frames": 8,
@@ -109,5 +109,17 @@
    "frames": 8,
    "fps": 8
   }
- ]
+ ],
+ "sky": {
+  "far": "z2_far_sky_plate.png",
+  "world": "z2_world_plate.png",
+  "scroll": 0.2,
+  "cloud": {
+   "file": "z2_cloud_drift.png",
+   "scroll": 0.25,
+   "speed": 5.0,
+   "x": 620,
+   "y": 18
+  }
+ }
 }

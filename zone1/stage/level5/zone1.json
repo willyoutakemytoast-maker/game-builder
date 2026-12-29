@@ -89,7 +89,7 @@
  ],
  "ambient": [
   {
-   "file": "z1_windmill_sails_ambient.png",
+   "file": "z1_windmill_sky_cutout_ambient.png",
    "x": 698,
    "y": 9,
    "frames": 8,
@@ -103,11 +103,16 @@
    "fps": 4
   },
   {
-   "file": "z1_chimney_smoke_ambient.png",
+   "file": "z1_smoke_sky_cutout_ambient.png",
    "x": 2390,
    "y": 0,
    "frames": 8,
    "fps": 5
   }
- ]
+ ],
+ "sky": {
+  "far": "z1_far_sky_plate.png",
+  "world": "z1_world_plate.png",
+  "scroll": 0.2
+ }
 }

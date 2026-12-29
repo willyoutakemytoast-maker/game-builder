@@ -238,6 +238,19 @@ var _butter_turn := 0
 var blind_t := 0.0                # set by the host: cream in the eyes
 var blind_at := Vector2.ZERO
 var _view_left := 0.0
+# Far-sky parallax (Kane's sky packs, Dec 29): when the zone's stage json has
+# {"sky": {"far", "world", "scroll", "cloud"?}}, the far sky scrolls at
+# `scroll` x the camera behind a world plate whose sky is cut out, and the
+# world plate replaces the backdrop. Zones without it keep the one backdrop.
+const StageData := preload("res://fx/stage_dressing.gd")
+var far_sky: Sprite2D
+var sky_cloud: Sprite2D
+var sky_scroll := 0.0
+var cloud_scroll := 0.25
+var cloud_speed := 0.0
+var cloud_x := 0.0
+var cloud_y := 0.0
+var cloud_span := 0.0
 var rng := RandomNumberGenerator.new()
 
 # The current shock discharge (Level 2 Zone 1).
@@ -256,6 +269,16 @@ var coast_id := 0
 
 func _ready() -> void:
 	rng.randomize()
+	far_sky = Sprite2D.new()
+	far_sky.centered = false
+	far_sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	far_sky.visible = false
+	add_child(far_sky)
+	sky_cloud = Sprite2D.new()
+	sky_cloud.centered = false
+	sky_cloud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sky_cloud.visible = false
+	add_child(sky_cloud)
 	backdrop = Sprite2D.new()
 	backdrop.centered = false
 	backdrop.position = Vector2(0, TOP)
@@ -287,6 +310,7 @@ func set_zone(z: int) -> void:
 	zone = clampi(z, 1, 3)
 	if is_instance_valid(backdrop):
 		backdrop.texture = BACKDROPS[level][zone]
+		_setup_sky()
 	if is_instance_valid(sky):
 		sky.visible = level == 6
 		sky.set_process(level == 6)
@@ -317,10 +341,65 @@ func set_zone(z: int) -> void:
 
 func set_view(left: float) -> void:
 	_view_left = clampf(left, 0.0, float(LIMIT))
+	_place_sky()
 	if is_instance_valid(sky):
 		sky.view_left = _view_left
 	if is_instance_valid(studio):
 		studio.view_left = _view_left
+
+
+# Reads the zone's optional "sky" entry; missing data or art = the plain backdrop.
+func _setup_sky() -> void:
+	far_sky.visible = false
+	sky_cloud.visible = false
+	set_process(false)
+	var path := StageData.data_path(level, zone)
+	if not FileAccess.file_exists(path):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or not data.has("sky"):
+		return
+	var sk: Dictionary = data["sky"]
+	var dir := path.get_base_dir()
+	var far_path := dir.path_join(str(sk.get("far", "")))
+	var world_path := dir.path_join(str(sk.get("world", "")))
+	if not ResourceLoader.exists(far_path) or not ResourceLoader.exists(world_path):
+		return
+	far_sky.texture = load(far_path)
+	backdrop.texture = load(world_path)
+	sky_scroll = float(sk.get("scroll", 0.2))
+	far_sky.visible = true
+	var cl = sk.get("cloud", null)
+	if typeof(cl) == TYPE_DICTIONARY and ResourceLoader.exists(dir.path_join(str(cl.get("file", "")))):
+		sky_cloud.texture = load(dir.path_join(str(cl.get("file", ""))))
+		cloud_scroll = float(cl.get("scroll", 0.25))
+		cloud_speed = float(cl.get("speed", 5.0))
+		cloud_y = float(cl.get("y", 20))
+		cloud_x = float(cl.get("x", 600))
+		cloud_span = float(sky_cloud.texture.get_width())
+		sky_cloud.visible = true
+		set_process(true)
+	_place_sky()
+
+
+# Far sky at scroll x camera (so it trails the world); pixel-snapped.
+func _place_sky() -> void:
+	if not is_instance_valid(far_sky) or not far_sky.visible:
+		return
+	far_sky.position = Vector2(roundf(_view_left * (1.0 - sky_scroll)), TOP)
+	if sky_cloud.visible:
+		# Screen x of the cloud: its own drift plus parallax; wraps when it
+		# leaves the view so one sparse cloud keeps crossing.
+		var sx := cloud_x - _view_left * cloud_scroll
+		var wrap := 960.0 + cloud_span
+		sx = fposmod(sx + cloud_span, wrap) - cloud_span
+		sky_cloud.position = Vector2(roundf(_view_left + sx), TOP + cloud_y)
+
+
+func _process(dt: float) -> void:
+	if sky_cloud.visible:
+		cloud_x -= cloud_speed * dt
+		_place_sky()
 
 
 func near_edge(_x: float) -> float:
