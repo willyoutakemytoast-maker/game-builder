@@ -168,6 +168,8 @@ func setup(hero_id: String, lineup: Array, seed_value: int = -1) -> void:
 	music = AudioStreamPlayer.new()
 	music.stream = load("res://bonus/beat_loop.wav")
 	music.volume_db = -4.0
+	preload("res://game_state.gd").ensure_settings()
+	music.bus = "Music"
 	add_child(music)
 	state = "intro"
 	t = 0.0

@@ -16,6 +16,7 @@ func _ready():
 		art.append(load(dir.path_join(file+".png")))
 	for file in ["Volley","Cannon"]:
 		var audio=AudioStreamPlayer.new()
+		audio.bus="SFX"
 		add_child(audio)
 		audio.stream=load(dir.path_join(file+".wav"))
 		sounds.append(audio)

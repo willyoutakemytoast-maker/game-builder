@@ -36,12 +36,19 @@ const INK_DARK := Color("1d1424")
 var rope_layer := Node2D.new()
 const MINT := Color("48efb8")
 
-var screen := "title"             # title, select, controls
+var screen := "title"             # title, select, controls, options, licenses
 var t := 0.0
 var fade := 1.0                    # 1 = black; fades in on start
 var leaving := -1.0               # >= 0 while fading out into the game
 var pressed_start := false
-var menu_items := ["START", "CONTROLS", "FLASH", "QUIT"]
+var menu_items := ["START", "CONTROLS", "OPTIONS", "QUIT"]
+# Options screen: up/down picks a row, left/right moves a volume slider.
+var options_items := ["FLASH", "MUSIC", "SFX", "LICENSES", "BACK"]
+var options_i := 0
+var license_scroll := 0
+var _license_lines: PackedStringArray = []
+const VOLUME_STEP := 0.1
+const LICENSE_ROWS := 21
 var menu_i := 0
 var hero_i := 0
 var ready_t := -1.0
@@ -124,7 +131,7 @@ func _process(dt: float) -> void:
 			capturing = false
 			_ctrl_say("Nothing pressed: kept the old binding.")
 	_update_preview()
-	sign_glow.visible = screen != "select"
+	sign_glow.visible = screen != "select" and screen != "licenses"
 	sign_glow.queue_redraw()
 	queue_redraw()
 	rope_layer.queue_redraw()
@@ -164,9 +171,9 @@ func _unhandled_input(event: InputEvent) -> void:
 						ctrl_row = 0
 						ctrl_col = 0
 						capturing = false
-					"FLASH":
-						GameState.reduced_flash = not GameState.reduced_flash
-						GameState.save_settings()
+					"OPTIONS":
+						screen = "options"
+						options_i = 0
 					"QUIT":
 						get_tree().quit()
 			elif back:
@@ -182,6 +189,91 @@ func _unhandled_input(event: InputEvent) -> void:
 				screen = "title"
 		"controls":
 			pass
+		"options":
+			_options_input(dir, ok, back)
+		"licenses":
+			if dir.y != 0:
+				license_scroll = clampi(license_scroll + dir.y * 4, 0, maxi(0, license_lines().size() - LICENSE_ROWS))
+			elif back or ok:
+				screen = "options"
+
+
+func _options_input(dir: Vector2i, ok: bool, back: bool) -> void:
+	var item: String = options_items[options_i]
+	if dir.y != 0:
+		options_i = wrapi(options_i + dir.y, 0, options_items.size())
+	elif dir.x != 0 and (item == "MUSIC" or item == "SFX"):
+		change_volume(item, dir.x * VOLUME_STEP)
+	elif ok:
+		match item:
+			"FLASH":
+				GameState.reduced_flash = not GameState.reduced_flash
+				GameState.save_settings()
+			"MUSIC", "SFX":
+				change_volume(item, VOLUME_STEP if get_volume(item) < 0.999 else -1.0)
+			"LICENSES":
+				screen = "licenses"
+				license_scroll = 0
+			"BACK":
+				screen = "title"
+	elif back:
+		screen = "title"
+
+
+func get_volume(item: String) -> float:
+	return GameState.music_volume if item == "MUSIC" else GameState.sfx_volume
+
+
+func change_volume(item: String, delta: float) -> void:
+	var v := clampf(snappedf(get_volume(item) + delta, 0.1), 0.0, 1.0)
+	if item == "MUSIC":
+		GameState.music_volume = v
+	else:
+		GameState.sfx_volume = v
+	GameState.apply_audio()
+	GameState.save_settings()
+
+
+# Godot's MIT license (required in the game) and the third-party parts the
+# engine bundles, read from the engine itself so they stay right on upgrades.
+func license_lines() -> PackedStringArray:
+	if not _license_lines.is_empty():
+		return _license_lines
+	var out := PackedStringArray()
+	out.append("CLUB TARTARUS")
+	out.append("Code: Claude (Anthropic). Art: Kane. Music: Mark (placeholder loop until his track).")
+	out.append("Sound effects synthesized for this game.")
+	out.append("")
+	out.append("This game uses Godot Engine, available under the following license:")
+	out.append("")
+	for line in Engine.get_license_text().split("\n"):
+		out.append(line)
+	out.append("")
+	out.append("Godot Engine includes these third-party components:")
+	for info in Engine.get_copyright_info():
+		var names := PackedStringArray()
+		for part in info.get("parts", []):
+			for c in part.get("copyright", []):
+				names.append(str(c))
+			var lic := str(part.get("license", ""))
+			if lic != "":
+				names.append("License: " + lic)
+		out.append("- " + str(info.get("name", "")) + (" (" + "; ".join(names) + ")" if names.size() > 0 else ""))
+	out.append("")
+	out.append("Full license texts: godotengine.org/license")
+	# Wrap long lines so they fit the panel.
+	var wrapped := PackedStringArray()
+	for line in out:
+		var rest: String = line
+		while rest.length() > 96:
+			var cut := rest.rfind(" ", 96)
+			if cut <= 0:
+				cut = 96
+			wrapped.append(rest.substr(0, cut))
+			rest = "  " + rest.substr(cut).strip_edges()
+		wrapped.append(rest)
+	_license_lines = wrapped
+	return _license_lines
 
 
 func _is(event: InputEvent, actions: Array, keys: Array, pads: Array) -> bool:
@@ -285,6 +377,12 @@ func _draw() -> void:
 		"controls":
 			_draw_title_backdrop()
 			_draw_controls()
+		"options":
+			_draw_title_backdrop()
+			_draw_options()
+		"licenses":
+			_draw_title_backdrop()
+			_draw_licenses()
 	if fade > 0.0:
 		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, fade))
 
@@ -335,7 +433,41 @@ func _draw_title_backdrop() -> void:
 func item_label(item: String) -> String:
 	if item == "FLASH":
 		return "FLASH: REDUCED" if GameState.reduced_flash else "FLASH: FULL"
+	if item == "MUSIC" or item == "SFX":
+		return "%s: %d%%" % [item, int(round(get_volume(item) * 100.0))]
 	return item
+
+
+func _draw_options() -> void:
+	draw_rect(Rect2(270, 150, 420, 330), Color(0.05, 0.03, 0.1, 0.94))
+	draw_rect(Rect2(270, 150, 420, 3), GOLD)
+	_text(Vector2(0, 190), "OPTIONS", 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
+	for i in options_items.size():
+		var item: String = options_items[i]
+		var y := 248.0 + i * 44.0
+		var sel := i == options_i
+		if sel:
+			draw_rect(Rect2(300, y - 27, 360, 36), Color(0.1, 0.06, 0.18, 0.9))
+			draw_rect(Rect2(300, y - 27, 4, 36), MINT)
+		_text(Vector2(0, y), item_label(item), 20, GOLD if sel else Color(PAPER, 0.8), HORIZONTAL_ALIGNMENT_CENTER, W)
+		if item == "MUSIC" or item == "SFX":
+			var v := get_volume(item)
+			draw_rect(Rect2(380, y + 4, 200, 4), Color(DIM, 0.35))
+			draw_rect(Rect2(380, y + 4, 200.0 * v, 4), MINT if sel else Color(MINT, 0.6))
+	_text(Vector2(0, 500), "Up/Down: choose   Left/Right: volume   Enter: select   Esc: back", 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
+
+
+func _draw_licenses() -> void:
+	draw_rect(Rect2(60, 40, 840, 468), Color(0.04, 0.02, 0.08, 0.96))
+	draw_rect(Rect2(60, 40, 840, 3), GOLD)
+	_text(Vector2(0, 72), "LICENSES", 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, W)
+	var lines := license_lines()
+	for r in LICENSE_ROWS:
+		var i := license_scroll + r
+		if i >= lines.size():
+			break
+		draw_string(body_font, Vector2(84, 100 + r * 18), lines[i], HORIZONTAL_ALIGNMENT_LEFT, 800, 12, Color(PAPER, 0.9))
+	_text(Vector2(0, 528), "Up/Down: scroll   Esc: back   (%d / %d)" % [mini(license_scroll + LICENSE_ROWS, lines.size()), lines.size()], 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, W, body_font)
 
 
 func _draw_title() -> void:
