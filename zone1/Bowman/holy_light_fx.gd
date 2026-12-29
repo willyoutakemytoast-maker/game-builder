@@ -18,7 +18,6 @@ var depth_scale_fn: Callable = Callable()
 
 var _caster_fx: Node2D = null
 var _pillars_fx: Node2D = null
-var _pillars_back: Node2D = null   # Kane's V5: rear field layer, behind the enemies
 var _status_fx: Node2D = null
 
 var _saved_flip_h := false
@@ -33,10 +32,6 @@ var _burn_flashes: Dictionary = {}
 # bottom-centre anchor 48,309, beam 72 px wide) and the sparkle cross
 # (6 x 40x40, anchor 19,19, ~30 px drawn), sized to the old shapes.
 const HOLY_PILLAR := preload("res://Bowman/fx/holy_light_pillar.png")
-const FIELD_HOLD_BACK := preload("res://Bowman/fx/holy_field_hold_back.png")
-const FIELD_HOLD_FRONT := preload("res://Bowman/fx/holy_field_hold_front.png")
-const FIELD_ARRIVAL_BACK := preload("res://Bowman/fx/holy_field_arrival_back.png")
-const FIELD_ARRIVAL_FRONT := preload("res://Bowman/fx/holy_field_arrival_front.png")
 const HOLY_CROSS := preload("res://Bowman/fx/holy_light_cross.png")
 
 static func _draw_star(canvas: CanvasItem, p: Vector2, n: float) -> void:
@@ -45,13 +40,17 @@ static func _draw_star(canvas: CanvasItem, p: Vector2, n: float) -> void:
 	canvas.draw_texture_rect_region(HOLY_CROSS, Rect2(p.round() - Vector2(19, 19) * k, Vector2(40, 40) * k), Rect2(f * 40, 0, 40, 40))
 
 static func _draw_pillar(canvas: CanvasItem, foot: Vector2, top_y: float, beam_w: float, alpha: float) -> void:
+	# Kane's Engulf V3 (Mark's pick): 8 x 128x320 at 12 fps, anchor (64,309).
+	# Drawn 128/96 as wide as the old pillar; the 11 rows below the anchor
+	# (the bottom outline) are kept, so nothing is cut off at the floor.
 	var k := beam_w / 72.0
 	var h := foot.y - top_y
 	if h <= 1.0:
 		return
-	var src_h := minf(309.0, h / k)
+	var above := minf(309.0, h / k)
+	var src_h := above + 11.0
 	var f := int(Time.get_ticks_msec() / 83) % 8
-	canvas.draw_texture_rect_region(HOLY_PILLAR, Rect2(Vector2(foot.x - 48.0 * k, foot.y - src_h * k), Vector2(96.0 * k, src_h * k)), Rect2(f * 96, 309.0 - src_h, 96, src_h), Color(1, 1, 1, alpha))
+	canvas.draw_texture_rect_region(HOLY_PILLAR, Rect2(Vector2(foot.x - 64.0 * k, foot.y - above * k), Vector2(128.0 * k, src_h * k)), Rect2(f * 128, 309.0 - above, 128, src_h), Color(1, 1, 1, alpha))
 
 class _CasterFxDraw extends Node2D:
 	var ctrl = null
@@ -70,17 +69,15 @@ class _CasterFxDraw extends Node2D:
 		if ctrl.skill.pose() == 5:
 			ctrl._draw_star(self, Vector2(21.0 * side, -104.0), 7.0)
 
-# Kane's Holy Light V5 "containment field" (Bowman/fx/holy_field_*): a rear
-# layer drawn behind the enemy and a front layer after it, 160x720 cells,
-# foot anchor (80,693). Arrival frames follow the beam's arrival (0.72..1.0),
-# then the hold loop at 12 fps; both fade with the old beam fade (2.58..3.05).
-# Drawn width = 160/72 x the old beam width; the lower 112 px + ring keep the
-# depth scale and the rest stretches up to the top of the play area (y 44).
+# Mark's rule (Dec 29): soft glow only on pure light, drawn with an additive
+# blend so it brightens what's behind it. Kane's V3 pillar is soft light.
 class _PillarsFxDraw extends Node2D:
 	var ctrl = null
-	var back := false
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var addm := CanvasItemMaterial.new()
+		addm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = addm
 	func _draw() -> void:
 		if ctrl == null or ctrl.skill == null:
 			return
@@ -91,32 +88,18 @@ class _PillarsFxDraw extends Node2D:
 		var fade := 1.0 - smoothstep(2.58, 3.05, t)
 		if fade <= 0.0:
 			return
-		var arriving := t < 1.0
-		var tex: Texture2D
-		var fr := 0
-		if arriving:
-			tex = ctrl.FIELD_ARRIVAL_BACK if back else ctrl.FIELD_ARRIVAL_FRONT
-			fr = clampi(int(tail * 4.0), 0, 3)
-		else:
-			tex = ctrl.FIELD_HOLD_BACK if back else ctrl.FIELD_HOLD_FRONT
-			fr = int(t * 12.0) % 8
+		var top_y: float = ctrl.get_beam_top_y()
 		for e in ctrl.skill.targets:
 			var p: Vector2 = ctrl.get_target_pos(e)
 			var sc: float = ctrl.get_depth_scale(p.y)
+			var full_h := maxf(8.0, p.y - top_y)
+			var bottom_h := roundf(full_h * tail)
+			if bottom_h <= 1.0:
+				continue
 			var beam_w := maxf(16.0, roundf(100.0 * sc))
-			var k := beam_w / 72.0
-			var w := 160.0 * k
-			var x0 := p.x - 80.0 * k
-			var col := Color(1, 1, 1, fade)
-			# Lower section: source rows 581..719 at the depth scale.
-			var low_top := p.y - 112.0 * k
-			draw_texture_rect_region(tex, Rect2(Vector2(x0, low_top), Vector2(w, 139.0 * k)), Rect2(fr * 160, 581, 160, 139), col)
-			# Upper section: rows 0..580 from the top of the play area down.
-			var top := minf(44.0, low_top - 581.0 * k) if low_top - 581.0 * k <= 44.0 else 44.0
-			if low_top - top > 1.0:
-				draw_texture_rect_region(tex, Rect2(Vector2(x0, top), Vector2(w, low_top - top)), Rect2(fr * 160, 0, 160, 581), col)
-			if not back and t < 1.16:
-				ctrl._draw_star(self, Vector2(p.x, p.y), 10.0 * sc)
+			ctrl._draw_pillar(self, Vector2(p.x, top_y + bottom_h), top_y, beam_w, fade)
+			if t < 1.16:
+				ctrl._draw_star(self, Vector2(p.x, top_y + bottom_h), 10.0 * sc)
 
 class _StatusFxDraw extends Node2D:
 	var ctrl = null
@@ -194,13 +177,6 @@ func setup(actor_node: Node2D, sprite_node: Node, world_node: Node2D, scale_call
 	_caster_fx.z_index = 2
 	if owner_actor != null:
 		owner_actor.add_child(_caster_fx)
-
-	_pillars_back = _PillarsFxDraw.new()
-	_pillars_back.ctrl = self
-	_pillars_back.back = true
-	_pillars_back.z_index = -2
-	if world_root != null:
-		world_root.add_child(_pillars_back)
 
 	_pillars_fx = _PillarsFxDraw.new()
 	_pillars_fx.ctrl = self
@@ -335,13 +311,12 @@ func _queue_redraw_all() -> void:
 		_caster_fx.queue_redraw()
 	if is_instance_valid(_pillars_fx):
 		_pillars_fx.queue_redraw()
-	if is_instance_valid(_pillars_back):
-		_pillars_back.queue_redraw()
+
 	if is_instance_valid(_status_fx):
 		_status_fx.queue_redraw()
 
 func cleanup() -> void:
 	cancel(false)
-	for n in [_caster_fx, _pillars_fx, _pillars_back, _status_fx]:
+	for n in [_caster_fx, _pillars_fx, _status_fx]:
 		if is_instance_valid(n):
 			n.queue_free()
