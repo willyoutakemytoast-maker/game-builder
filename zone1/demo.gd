@@ -9,6 +9,7 @@ var follow_step := 2240.0
 var feet := Vector2(152,397)
 var hero := Sprite2D.new()
 const BonkRainFx := preload("res://BonkRain/bonk_rain_fx.gd")
+const BonkVolleyScript := preload("res://fx/bonk_volley.gd")
 # Every BONK Rain drops 8 rocks: 4 homing on the nearest enemies (sharing when
 # there are fewer) and 4 on random spots of the street. A lone rock matches
 # Credits' BONK; stacked hits top out at Bowman's and E-Va's 4 per cast.
@@ -19,6 +20,8 @@ const BONK_RAIN_RANDOM := 4
 const BOSS_BONK_CAPS := {"miniboss": 0.15, "boss": 0.05}
 var mags_sprite := preload("res://Mags/mags.gd").new()
 var mags_bonk_rain = BonkRainFx.new()
+# Enter2Credits BONK V2 barrage (test only until Kane's cast sheet; fx/bonk_volley.gd).
+var bonk_volley: Node2D = null
 var coop_bonk_rains: Dictionary = {}
 var _bonk_rain_cast_counter := 0
 var _bonk_rain_cast_id := ""
@@ -701,6 +704,9 @@ func _ready() -> void:
 	mags_sprite.sword_hit.connect(mags_hit)
 	mags_sprite.summon_apex.connect(_on_mags_summon_apex)
 	add_child(mags_bonk_rain)
+	bonk_volley = BonkVolleyScript.new()
+	add_child(bonk_volley)
+	bonk_volley.fireball_hit.connect(_on_bonk_volley_hit)
 	mags_bonk_rain.setup(actor, mags_sprite, self, depth_scale)
 	mags_bonk_rain.rock_impact.connect(_on_mags_bonk_rain_impact)
 	comet_sprite.visible = false
@@ -2396,6 +2402,23 @@ func guard_pose() -> void:
 	hero.frame = 0
 
 func update_bonk_pose() -> void:
+	if bonk_volley_on():
+		for beam in bonk_fan:
+			beam.hide()
+		# Test: Kane's native cast sheet isn't in yet. With his archived arm
+		# proxies loaded (test scripts only) the hero thrusts the casting hand;
+		# otherwise he holds the guard pose (never the old mouth blast).
+		var px: Array = bonk_volley.proxies
+		if px.size() == 2 and bonk_volley.current_hand >= 0:
+			hero.texture = px[bonk_volley.current_hand]
+			hero.hframes = 1
+			hero.vframes = 1
+			hero.frame = 0
+			var feet_off: Vector2 = bonk_volley.PROXY_FEET - Vector2(80, 64)
+			hero.position = Vector2(-feet_off.x if not hero.flip_h else feet_off.x, -feet_off.y)
+			return
+		guard_pose()
+		return
 	use_sheet(BONK_SHEET, 3, 4)
 	# Body feet in each 512 x 208 BONK cell sit at (86, 197) (170 px left of cell center);
 	# mirror about feet so BONK stays planted without snapping back on exit.
@@ -4823,6 +4846,48 @@ const BONK_BACK_REACH := 115.0
 const BONK_LANE_SPAN := 140.0
 const BONK_PUSH := 78.0
 
+func bonk_volley_on() -> bool:
+	return BonkVolleyScript.test_on and BonkVolleyScript.available() and is_instance_valid(bonk_volley)
+
+
+# A barrage fireball reached an enemy. On par with the other heroes' specials
+# (Mark, Dec 29): every fireball deals BONK's damage, capped per enemy per
+# cast like BONK Rain (4, and the boss caps). The first one also pushes and
+# staggers, as the old burst did.
+var _bonk_volley_cast_damage := {}
+
+func _on_bonk_volley_hit(e: Node2D, first: bool) -> void:
+	if not is_instance_valid(e) or not enemies.has(e):
+		return
+	var rank: String = str(e.get_meta("rank", "normal"))
+	var cap := BONK_RAIN_MAX_PER_ENEMY
+	if BOSS_BONK_CAPS.has(rank):
+		var max_hp := float(e.get_meta("max_hp", e.get_meta("max_life", e.get_meta("life", 1))))
+		cap = mini(cap, maxi(1, floori(max_hp * float(BOSS_BONK_CAPS[rank]))))
+	var eid: int = e.get_instance_id()
+	var used := int(_bonk_volley_cast_damage.get(eid, 0))
+	var dmg := mini(int(damage.bonk), cap - used)
+	if dmg <= 0:
+		return
+	_bonk_volley_cast_damage[eid] = used + dmg
+	_special_strike += 1
+	if not first:
+		hit_enemy(e, dmg)
+		_special_strike -= 1
+		return
+	var side := 1 if e.position.x >= feet.x else -1
+	if not hit_enemy(e, dmg):
+		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
+		var push_min := STREET_MIN_X
+		var push_max := street_max_x()
+		if wave_active:
+			push_min = waves[wave_index].min_x
+			push_max = waves[wave_index].max_x
+		e.position.x = clampf(e.position.x + side * (BONK_PUSH * kb_mult), push_min, push_max)
+		e.stagger(0.42, true)
+	_special_strike -= 1
+
+
 func bonk_burst(push_min: float, push_max: float) -> void:
 	_special_strike += 1
 	_bonk_burst_impl(push_min, push_max)
@@ -5820,6 +5885,13 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 			bonk_charges -= 1
 			special_wind = SPECIAL_WIND
 			special_hit_done = false
+			if bonk_volley_on():
+				camera_shake_time = maxf(camera_shake_time, 0.18)
+				camera_shake_amp = maxf(camera_shake_amp, 5.0)
+				if not bonk_volley.proxies.is_empty():
+					bonk_volley.use_proxy_hands(hero.get_parent().scale.x)
+				_bonk_volley_cast_damage.clear()
+				bonk_volley.cast(feet, player_facing(), get_bonk_rain_target_enemies(feet))
 		if special_wind <= 0.0:
 			silver.advance(dt, attack, yo_taps)
 		yo_taps = 0
@@ -5833,7 +5905,13 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 	var bonk_t := 1.0 - special_wind / SPECIAL_WIND
 	if special_wind > 0.0 and not special_hit_done and bonk_t >= SPECIAL_HIT_T:
 		special_hit_done = true
-		bonk_burst(push_min, push_max)
+		if not bonk_volley_on():
+			bonk_burst(push_min, push_max)
+	if is_instance_valid(bonk_volley) and bonk_volley.is_active():
+		_special_strike += 1
+		bonk_volley.view_left = $Camera.position.x - 480.0
+		bonk_volley.step(dt)
+		_special_strike -= 1
 	for slot in coop_bonk_rains:
 		var ctrl = coop_bonk_rains[slot]
 		if is_instance_valid(ctrl):
