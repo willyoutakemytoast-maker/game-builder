@@ -6,10 +6,13 @@ var t=-1.0
 var art=[]
 var crew=[]
 var sparks=[]
-const SIZES=[Vector2(224,80),Vector2(128,128),Vector2(128,128),Vector2(80,96),Vector2(48,48),Vector2(112,32)]
+const SIZES=[Vector2(224,80),Vector2(128,128),Vector2(128,128),Vector2(80,96),Vector2(48,48),Vector2(112,32),Vector2(160,192),Vector2(160,192)]
+# Kane's summon engulf (summon_engulf_back/front, 12 x 160x192 at 20 fps,
+# foot anchor 80,164): green fire swallows Bones as he appears (0.23..0.83 s),
+# rear layer before him, front after. Timing and poses unchanged.
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	for file in ["Circle","Bones-Jangles","Skeleton","GreenFire","Fire","Grave"]:
+	for file in ["Circle","Bones-Jangles","Skeleton","GreenFire","Fire","Grave","summon_engulf_back","summon_engulf_front"]:
 		art.append(load(get_script().resource_path.get_base_dir().path_join(file+".png")))
 func cast(center:Vector2)->bool:
 	if t>=0:return false
@@ -85,7 +88,11 @@ func tiles():
 	var out=[]
 	var f=0 if t<0.61 or t>5.9 else (1 if t<1.06 else (2 if t<2.47 or t>5.42 else 3))
 	out.append([0,0,0,0,1,1,smoothstep(0,0.3,t)*(1-smoothstep(6.32,6.83,t)),1])
-	out.append([1,f,[0,8,0,4][f],-61,1,1,smoothstep(0.23,0.6,t)*(1-smoothstep(6,6.58,t)),1])
+	var engulf=int((t-0.23)*20.0)
+	var bx=[0,8,0,4][f]
+	if engulf>=0 and engulf<12:out.append([6,engulf,bx,-61+64-68,1,1,1,1])
+	out.append([1,f,bx,-61,1,1,smoothstep(0.23,0.6,t)*(1-smoothstep(6,6.58,t)),1])
+	if engulf>=0 and engulf<12:out.append([7,engulf,bx,-61+64-68,1,1,1,1])
 	var order=crew.duplicate()
 	order.sort_custom(func(a,b):return a.p.y<b.p.y)
 	for m in order:
