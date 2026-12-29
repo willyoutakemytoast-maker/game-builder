@@ -6,6 +6,8 @@ var hud
 var failures := 0
 
 func _initialize() -> void:
+	# These checks cover the old instant BONK; bonk_volley_check covers the barrage.
+	load("res://fx/bonk_volley.gd").test_on = false
 	call_deferred("run")
 
 func expect(ok: bool, label: String) -> void:
