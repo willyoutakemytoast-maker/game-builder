@@ -12,6 +12,8 @@ func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(snap)
 	add_child(crash)
+	snap.bus="SFX"
+	crash.bus="SFX"
 	snap.stream=load(get_script().resource_path.get_base_dir().path_join("snap.wav"))
 	crash.stream=load(get_script().resource_path.get_base_dir().path_join("crash.wav"))
 	for name_ in ["Circle","NachtNova","Cars","Circle","Nova"]:

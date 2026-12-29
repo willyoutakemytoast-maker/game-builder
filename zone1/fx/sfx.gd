@@ -5,6 +5,7 @@ extends Node
 # Same switch style as fx/juice.gd: sound_on = false is the old silent game.
 
 static var sound_on := true
+const GameStateScript := preload("res://game_state.gd")
 
 const CLIPS := {
 	"hit_light": preload("res://sfx/hit_light.wav"),
@@ -30,8 +31,10 @@ var last_clip := ""               # for tests
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	GameStateScript.ensure_settings()
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
+		p.bus = GameStateScript.SFX_BUS
 		add_child(p)
 		_pool.append(p)
 

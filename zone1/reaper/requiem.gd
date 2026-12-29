@@ -39,6 +39,7 @@ var _impact_emitted := false
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	audio.stream = SEQUENCE_WAV
+	audio.bus = "SFX"
 	add_child(audio)
 	cloud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cloud.material = ShaderMaterial.new()

@@ -91,7 +91,7 @@ func _run() -> void:
 			steady2 = false
 	expect(steady2, "FLASH: REDUCED from the title menu holds the sign steady")
 	var menu = load("res://menu/menu.gd").new()
-	expect(menu.menu_items.has("FLASH") and menu.item_label("FLASH") == "FLASH: REDUCED", "the title menu shows the FLASH setting")
+	expect(menu.menu_items.has("OPTIONS") and menu.options_items.has("FLASH") and menu.item_label("FLASH") == "FLASH: REDUCED", "the title menu's OPTIONS screen shows the FLASH setting")
 	GS.reduced_flash = false
 	expect(menu.item_label("FLASH") == "FLASH: FULL", "and shows FULL when it's off")
 	menu.free()
