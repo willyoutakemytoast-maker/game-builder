@@ -59,6 +59,7 @@ var depth_scale_fn: Callable = Callable()
 
 var beast_sprite: Sprite2D = null
 var _aura_fx: Node2D = null
+var _column_fx: Node2D = null
 var _swipe_fx: Node2D = null
 var _shockwave_fx: Node2D = null
 
@@ -88,6 +89,25 @@ var _next_wave_id := 0
 var _shockwaves: Array[Dictionary] = [] # {id, origin, facing, dist, max_dist, age, fade_age, active, lane, damage, kb, scale}
 
 
+# Comet light column V2 on its own node with an additive blend (Mark's Dec 29
+# rule: soft glow only on pure light, drawn so it brightens what's behind it).
+class _ColumnDraw extends Node2D:
+	var ctrl = null
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var addm := CanvasItemMaterial.new()
+		addm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = addm
+	func _draw() -> void:
+		if ctrl == null or ctrl.t < 0.0:
+			return
+		var t: float = ctrl.t
+		if t < ctrl.TRANSFORM_IN:
+			var u := clampf(t / ctrl.TRANSFORM_IN, 0.0, 1.0)
+			var cf := int(t * 12.0) % 8
+			draw_texture_rect_region(ctrl.LIGHT_COLUMN, Rect2(Vector2(-56, -303), Vector2(112, 320)), Rect2(cf * 112, 0, 112, 320), Color(1, 1, 1, 1.0 - u))
+
+
 class _BeastAuraDraw extends Node2D:
 	var ctrl = null
 
@@ -108,8 +128,6 @@ class _BeastAuraDraw extends Node2D:
 		# transformed. Same phases and timing as before.
 		if t < ctrl.TRANSFORM_IN:
 			var u := clampf(t / ctrl.TRANSFORM_IN, 0.0, 1.0)
-			var cf := int(t * 12.0) % 8
-			draw_texture_rect_region(ctrl.LIGHT_COLUMN, Rect2(Vector2(-56, -303), Vector2(112, 320)), Rect2(cf * 112, 0, 112, 320), Color(1, 1, 1, 1.0 - u))
 			var sf := int(t * 16.0)
 			if sf < 8:
 				draw_texture_rect_region(ctrl.TF_SPARKS, Rect2(Vector2(-112, -60 - 112), Vector2(224, 224)), Rect2(sf * 224, 0, 224, 224))
@@ -353,6 +371,11 @@ func setup(actor_node: Node2D, sprite_node: Node, world_node: Node2D, scale_call
 	world_root = world_node
 	depth_scale_fn = scale_callable
 
+	_column_fx = _ColumnDraw.new()
+	_column_fx.ctrl = self
+	_column_fx.z_index = 2
+	if owner_actor != null:
+		owner_actor.add_child(_column_fx)
 	_aura_fx = _BeastAuraDraw.new()
 	_aura_fx.ctrl = self
 	_aura_fx.z_index = -1
@@ -738,6 +761,8 @@ func cancel(restore_charges: bool = false, default_charges: int = 3) -> void:
 func _queue_redraw_all() -> void:
 	if is_instance_valid(_aura_fx):
 		_aura_fx.queue_redraw()
+	if is_instance_valid(_column_fx):
+		_column_fx.queue_redraw()
 	if is_instance_valid(_swipe_fx):
 		_swipe_fx.queue_redraw()
 	if is_instance_valid(_shockwave_fx):
@@ -746,6 +771,6 @@ func _queue_redraw_all() -> void:
 
 func cleanup() -> void:
 	cancel(false)
-	for n in [beast_sprite, _aura_fx, _swipe_fx, _shockwave_fx]:
+	for n in [beast_sprite, _aura_fx, _column_fx, _swipe_fx, _shockwave_fx]:
 		if is_instance_valid(n):
 			n.queue_free()
