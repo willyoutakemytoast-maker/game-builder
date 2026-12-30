@@ -17,7 +17,7 @@ extends Node2D
 
 static var foreground_on := false   # Mark, Dec 30: foreground props off
 # Kane's living-background pilot (zone json "living"); off = the flat backdrop.
-static var living_on := false
+static var living_on := true   # Mark, Dec 30: L1Z1 living background on for playtest
 static var ambient_on := true         # background life loops (#7)
 static var doors_on := true
 # Mark: mix doors with edge entrances so players can't camp a door. A wave
