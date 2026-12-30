@@ -44,6 +44,8 @@ func _ready() -> void:
 	fg_layer.z_as_relative = false
 	fg_layer.z_index = 12
 	add_child(fg_layer)
+	# Foreground props follow the same switch (Mark, Dec 30: off).
+	fg_layer.visible = preload("res://fx/stage_dressing.gd").foreground_on
 	for p in PROPS:
 		fg_layer.add_child(_sprite(p[0], p[1]))
 	set_open(0.0)

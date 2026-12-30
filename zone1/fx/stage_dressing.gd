@@ -15,7 +15,7 @@ extends Node2D
 # drawn over an enemy stepping out. The host asks for a free door on screen
 # when a wave starts; at most one enemy per wave uses one.
 
-static var foreground_on := true
+static var foreground_on := false   # Mark, Dec 30: foreground props off
 static var ambient_on := true         # background life loops (#7)
 static var doors_on := true
 # Mark: mix doors with edge entrances so players can't camp a door. A wave
