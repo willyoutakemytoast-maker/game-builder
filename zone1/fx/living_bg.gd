@@ -43,6 +43,9 @@ void fragment() {
 }
 """
 
+const LEVEL_DIRS := {1: "res://stage/level1", 2: "res://stage/level2", 3: "res://stage/level3", 4: "res://stage/level4",
+	5: "res://stage/level5", 6: "res://stage/level6", 7: "res://stage/level7", 8: "res://stage/level8"}
+
 static var _ripple_shader: Shader
 static var _pulse_shader: Shader
 
@@ -76,6 +79,43 @@ static func pulse_material(amount := 0.18, speed := 1.6) -> ShaderMaterial:
 	m.set_shader_parameter("amount", amount)
 	m.set_shader_parameter("speed", speed)
 	return m
+
+
+# The zone's "living" config and art folder, or {} when it has none, the
+# switch is off, or any layer's art is missing (then the flat backdrop stays).
+static func zone_config(level: int, zone: int) -> Dictionary:
+	if not preload("res://fx/stage_dressing.gd").living_on or not LEVEL_DIRS.has(level):
+		return {}
+	var path: String = LEVEL_DIRS[level].path_join("zone%d.json" % zone)
+	if not FileAccess.file_exists(path):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY or not data.has("living"):
+		return {}
+	var cfg: Dictionary = data["living"]
+	var dir: String = LEVEL_DIRS[level].path_join(str(cfg.get("dir", "living")))
+	for l in cfg.get("layers", []):
+		if not ResourceLoader.exists(dir.path_join(str(l.get("file", "")))):
+			return {}
+	if cfg.get("layers", []).is_empty():
+		return {}
+	return {"cfg": cfg, "dir": dir}
+
+
+# Swap a zone's flat backdrop for its living layers (or back). Returns the
+# living node, or null when the zone has none. Pass the old node to replace it.
+static func attach(host: Node2D, backdrop: Sprite2D, level: int, zone: int, old: Node2D) -> Node2D:
+	if old != null and is_instance_valid(old):
+		old.queue_free()
+	var zc := zone_config(level, zone)
+	backdrop.visible = zc.is_empty()
+	if zc.is_empty():
+		return null
+	var n: Node2D = load("res://fx/living_bg.gd").new()
+	host.add_child(n)
+	host.move_child(n, backdrop.get_index() + 1)
+	n.build(zc["cfg"], zc["dir"])
+	return n
 
 
 func clear() -> void:

@@ -21,6 +21,7 @@ func _ready() -> void:
 	backdrop.position = Vector2(0, 44)
 	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(backdrop)
+	living = preload("res://fx/living_bg.gd").attach(self, backdrop, 1, 2, null)
 
 	# Real pixel-art walk-behind foreground parallax layer (z_index = 12).
 	fg_layer = Node2D.new()
@@ -33,8 +34,18 @@ func _ready() -> void:
 	_lamp_glows.clear()
 
 
+var living: Node2D = null   # living-background layers, when the zone has them
+
+
+func _process(dt: float) -> void:
+	if living != null and is_visible_in_tree():
+		living.step(dt)
+
+
 func set_view(left: float) -> void:
 	_view_left = clampf(left, 0.0, float(LIMIT))
+	if living != null:
+		living.set_view(_view_left)
 	if is_instance_valid(fg_layer):
 		fg_layer.position.x = -roundf(_view_left * 0.12)
 

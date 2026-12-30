@@ -311,6 +311,10 @@ func set_zone(z: int) -> void:
 	if is_instance_valid(backdrop):
 		backdrop.texture = BACKDROPS[level][zone]
 		_setup_sky()
+		living = preload("res://fx/living_bg.gd").attach(self, backdrop, level, zone, living)
+		if living != null:   # the living layers carry their own sky
+			far_sky.visible = false
+			sky_cloud.visible = false
 	if is_instance_valid(sky):
 		sky.visible = level == 6
 		sky.set_process(level == 6)
@@ -339,9 +343,14 @@ func set_zone(z: int) -> void:
 	_redraw_tiles()
 
 
+var living: Node2D = null   # living-background layers, when the zone has them
+
+
 func set_view(left: float) -> void:
 	_view_left = clampf(left, 0.0, float(LIMIT))
 	_place_sky()
+	if living != null:
+		living.set_view(_view_left)
 	if is_instance_valid(sky):
 		sky.view_left = _view_left
 	if is_instance_valid(studio):
@@ -397,6 +406,8 @@ func _place_sky() -> void:
 
 
 func _process(dt: float) -> void:
+	if living != null and is_visible_in_tree():
+		living.step(dt)
 	if sky_cloud.visible:
 		cloud_x -= cloud_speed * dt
 		_place_sky()

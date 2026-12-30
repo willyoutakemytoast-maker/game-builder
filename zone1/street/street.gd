@@ -50,24 +50,7 @@ var living: Node2D = null
 
 
 func _setup_living() -> void:
-	var SD := preload("res://fx/stage_dressing.gd")
-	if not SD.living_on:
-		return
-	var path := "res://stage/level1/zone1.json"
-	if not FileAccess.file_exists(path):
-		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(data) != TYPE_DICTIONARY or not data.has("living"):
-		return
-	var cfg: Dictionary = data["living"]
-	var dir := "res://stage/level1".path_join(str(cfg.get("dir", "living")))
-	if not ResourceLoader.exists(dir.path_join("z1_mid_world.png")):
-		return
-	living = preload("res://fx/living_bg.gd").new()
-	add_child(living)
-	move_child(living, backdrop.get_index() + 1)
-	living.build(cfg, dir)
-	backdrop.visible = false
+	living = preload("res://fx/living_bg.gd").attach(self, backdrop, 1, 1, living)
 
 
 func _process(dt: float) -> void:
