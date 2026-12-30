@@ -89,13 +89,6 @@
  ],
  "ambient": [
   {
-   "file": "z1_central_ash_ambient.png",
-   "x": 945,
-   "y": 18,
-   "frames": 12,
-   "fps": 4
-  },
-  {
    "file": "z1_west_cloud_ambient.png",
    "x": 340,
    "y": 17,
