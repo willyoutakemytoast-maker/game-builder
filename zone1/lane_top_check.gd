@@ -26,5 +26,28 @@ func _run() -> void:
 	g.feet = Vector2(400, 380)
 	g.refresh()
 	expect(g.feet.y >= 400.0, "the hero can't walk up past the back limit (feet y %s)" % g.feet.y)
+	g.set_process(false)
+	var bosses := {}
+	for pair in [["Breaker", "res://Breaker/breaker_boss.gd"], ["Menoga", "res://Menoga/menoga_boss.gd"]]:
+		var boss = load(pair[1]).new()
+		boss.setup(g, 1)
+		g.get_node("Actors").add_child(boss)
+		bosses[pair[0]] = boss
+	# Reuse the same bosses across zones to check that they read the live limit.
+	var zones := {Vector2i(1, 2): 380.0, Vector2i(1, 3): 373.0, Vector2i(6, 2): 400.0, Vector2i(2, 1): 373.0}
+	for k in zones:
+		g.debug_goto(k.x, k.y)
+		await process_frame
+		var top: float = zones[k]
+		for name in bosses:
+			var boss = bosses[name]
+			var cases := [Vector2(360.0, top), Vector2(373.0, top), Vector2(top, top), Vector2(447.0, 447.0), Vector2(530.0, 520.0)]
+			for c in cases:
+				boss._rest(99.0)
+				boss.position = Vector2(400.0, c.x)
+				boss.boss_step(1.0 / 60.0, Vector2(300.0, 447.0), Vector2(0, 2000))
+				expect(is_equal_approx(boss.position.y, c.y), "L%dZ%d %s at y %s -> %s (want %s)" % [k.x, k.y, name, c.x, boss.position.y, c.y])
+	for boss in bosses.values():
+		boss.free()
 	print("lane_top_check: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
 	quit(0 if fails == 0 else 1)
