@@ -46,6 +46,9 @@ const TIMELINES := {
 const SOUR_CELL := Vector2(192, 160)
 const DOWN_HOLD := 0.45
 const GET_UP := [[10, 0.17], [11, 0.18]]
+# Kane's optional per-hero get-up (hero_reactions/moves/<hero>_getup.png, 4 cells):
+# same 0.35 s total, ending on the hero's exact guard pose.
+const GETUP_STRIP := [0.10, 0.10, 0.08, 0.07]
 const FLIGHT := 0.62
 const TOSS_TRAVEL := 275.0
 
@@ -100,6 +103,7 @@ func _ensure_frames() -> bool:
 		_add_toss(_frames_cache[k], k)
 		_add_move(_frames_cache[k], k, &"dazed")
 		_add_move(_frames_cache[k], k, &"pulled")
+		_add_move(_frames_cache[k], k, &"getup")
 	if hero_key != k:
 		hero_key = k
 		sprite_frames = _frames_cache[k]
@@ -355,7 +359,16 @@ func step(dt: float) -> void:
 				t = 0.0
 		"get_up":
 			position = Vector2(0, -64)
-			if t < GET_UP[0][1]:
+			if sprite_frames != null and sprite_frames.has_animation(&"getup"):
+				var acc := 0.0
+				for i in GETUP_STRIP.size():
+					acc += float(GETUP_STRIP[i])
+					if t < acc:
+						animation = &"getup"
+						frame = i
+						return
+				_finish()
+			elif t < GET_UP[0][1]:
 				_tile(GET_UP[0][0])
 			elif t < GET_UP[0][1] + GET_UP[1][1]:
 				_tile(GET_UP[1][0])

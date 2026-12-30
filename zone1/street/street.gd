@@ -34,6 +34,7 @@ func _ready() -> void:
 	backdrop.position = Vector2(0, 44)
 	backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(backdrop)
+	_setup_living()
 
 	# Real pixel-art walk-behind foreground lamps (z_index = 12, above actors, below aerial VFX/HUD).
 	fg_layer = Node2D.new()
@@ -43,8 +44,24 @@ func _ready() -> void:
 	# Old street lamps removed for the new backdrop; new foreground props go in fg_layer.
 
 
+# Kane's living-background pilot: built from stage/level1/zone1.json "living"
+# when StageDressing.living_on; the flat backdrop is hidden while it shows.
+var living: Node2D = null
+
+
+func _setup_living() -> void:
+	living = preload("res://fx/living_bg.gd").attach(self, backdrop, 1, 1, living)
+
+
+func _process(dt: float) -> void:
+	if living != null and is_visible_in_tree():
+		living.step(dt)
+
+
 func set_view(left: float) -> void:
 	var x := clampf(left, 0.0, float(LIMIT))
+	if living != null:
+		living.set_view(x)
 	far.position.x = roundf(x * 0.76)
 	shops.position.x = roundf(x * 0.05)
 	if is_instance_valid(fg_layer):

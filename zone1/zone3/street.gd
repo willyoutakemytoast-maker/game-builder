@@ -31,6 +31,7 @@ var _view_left := 0.0
 func _ready() -> void:
 	backdrop = _sprite(BACKDROP_TEX, Vector2(0, 44))
 	add_child(backdrop)
+	living = preload("res://fx/living_bg.gd").attach(self, backdrop, 1, 3, null)
 	door_l = _sprite(DOORS_TEX, DOORS_TOP_LEFT)
 	door_l.region_enabled = true
 	add_child(door_l)
@@ -40,10 +41,14 @@ func _ready() -> void:
 	# One layer above the backdrop so "behind_gate" hall loops sit under them.
 	door_l.z_index = 1
 	door_r.z_index = 1
+	# Living layers sit at the backdrop's layer (relative z 0), so the doors at
+	# 1 stay above them and still below stage dressing and the fighters.
 	fg_layer = Node2D.new()
 	fg_layer.z_as_relative = false
 	fg_layer.z_index = 12
 	add_child(fg_layer)
+	# Foreground props follow the same switch (Mark, Dec 30: off).
+	fg_layer.visible = preload("res://fx/stage_dressing.gd").foreground_on
 	for p in PROPS:
 		fg_layer.add_child(_sprite(p[0], p[1]))
 	set_open(0.0)
@@ -79,8 +84,18 @@ func is_open() -> bool:
 	return open_amount >= 1.0
 
 
+var living: Node2D = null   # living-background layers, when the zone has them
+
+
+func _process(dt: float) -> void:
+	if living != null and is_visible_in_tree():
+		living.step(dt)
+
+
 func set_view(left: float) -> void:
 	_view_left = clampf(left, 0.0, float(LIMIT))
+	if living != null:
+		living.set_view(_view_left)
 
 
 func step_fx(_dt: float) -> void:
