@@ -276,7 +276,7 @@ func step(dt: float) -> void:
 				spot.visible = true
 		else:
 			spot_t += dt
-			var dur := float(spot_cfg.get("time", 6.0))
+			var dur := maxf(0.01, float(spot_cfg.get("time", 6.0)))
 			var a := clampf(spot_t / dur, 0.0, 1.0)
 			spot.position.x = roundf(lerpf(float(spot_cfg.get("from", 200)), float(spot_cfg.get("to", 2000)), a))
 			# Fade in and out over the first and last fifth; subtle overall.
