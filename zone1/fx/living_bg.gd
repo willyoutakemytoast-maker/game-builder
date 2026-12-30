@@ -234,7 +234,7 @@ func _place() -> void:
 		if l["wrap"] > 0.0:
 			# Wrap around the view (Game Builder fix): starts at its json x at
 			# camera 0 and keeps crossing the visible 960 px at every camera.
-			var w: float = l["sprite"].texture.get_width()
+			var w: float = float(l["sprite"].texture.get_width()) / float(l["sprite"].hframes)
 			var span: float = maxf(l["wrap"], 960.0 + w)
 			x = _view_left - w + fposmod(x - _view_left + w, span)
 		l["sprite"].position.x = roundf(x)
@@ -257,7 +257,7 @@ func step(dt: float) -> void:
 				sp.visible = true
 		else:
 			e["t"] += dt
-			var dur := float(e["cfg"].get("time", 0.4))
+			var dur := maxf(0.01, float(e["cfg"].get("time", 0.4)))
 			var a := clampf(e["t"] / dur, 0.0, 1.0)
 			sp.modulate.a = e["alpha"] * minf(1.0, minf(a, 1.0 - a) * 5.0)
 			if sp.hframes > 1:
