@@ -130,5 +130,90 @@
    "frames": 8,
    "fps": 4
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z1_rear_wall.png",
+    "x": -240,
+    "y": 0,
+    "scroll": 0.85,
+    "z": -2
+   },
+   {
+    "file": "z1_bay_light.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1.0,
+    "z": -1,
+    "blend": "add",
+    "alpha": 0.9
+   },
+   {
+    "file": "z1_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1.0,
+    "z": 0
+   },
+   {
+    "file": "z1_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1.0,
+    "z": 0
+   },
+   {
+    "file": "z1_speaker_cone.png",
+    "x": 462,
+    "y": 193,
+    "scroll": 1.0,
+    "z": 0,
+    "frames": 6,
+    "fps": 6
+   },
+   {
+    "file": "z1_speaker_cone.png",
+    "x": 1252,
+    "y": 193,
+    "scroll": 1.0,
+    "z": 0,
+    "frames": 6,
+    "fps": 6
+   },
+   {
+    "file": "z1_speaker_cone.png",
+    "x": 1662,
+    "y": 193,
+    "scroll": 1.0,
+    "z": 0,
+    "frames": 6,
+    "fps": 6
+   }
+  ],
+  "events": [
+   {
+    "file": "z1_rare_stage_beam.png",
+    "x": 2069,
+    "y": 144,
+    "scroll": 1.0,
+    "z": 0,
+    "every": [
+     40,
+     70
+    ],
+    "time": 1.3,
+    "frames": 1,
+    "blend": "add",
+    "alpha": 0.4
+   }
+  ],
+  "ambient_replace": {
+   "z1_crowd_left_ambient.png": "living/z1_crowd_left_shaped.png",
+   "z1_crowd_center_ambient.png": "living/z1_crowd_center_shaped.png",
+   "z1_crowd_right_ambient.png": "living/z1_crowd_right_shaped.png",
+   "z1_disco_ambient.png": "living/z1_disco_shaped.png"
+  }
+ }
 }
