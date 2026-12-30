@@ -116,5 +116,118 @@
    "frames": 8,
    "fps": 8
   }
- ]
+ ],
+ "living": {
+  "_note": "Kane's L1Z1 living-background pilot (TEST ONLY). Used only when StageDressing.living_on is true; the flat backdrop_v2 stays the default.",
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z1_far_sky.png",
+    "x": -960,
+    "y": 0,
+    "scroll": 0.35,
+    "z": 0
+   },
+   {
+    "file": "z1_cloud_wisp.png",
+    "x": 300,
+    "y": 40,
+    "scroll": 0.55,
+    "drift": 5.0,
+    "wrap": 2600,
+    "alpha": 0.45,
+    "z": 1
+   },
+   {
+    "file": "z1_cloud_wisp.png",
+    "x": 1400,
+    "y": 78,
+    "scroll": 0.6,
+    "drift": 4.0,
+    "wrap": 2600,
+    "alpha": 0.45,
+    "z": 1
+   },
+   {
+    "file": "z1_river_haze_light.png",
+    "x": 600,
+    "y": 228,
+    "scroll": 0.72,
+    "drift": 3.5,
+    "wrap": 2600,
+    "alpha": 0.12,
+    "blend": "add",
+    "z": 2
+   },
+   {
+    "file": "z1_far_skyline.png",
+    "x": -80,
+    "y": 4,
+    "scroll": 0.65,
+    "z": 3
+   },
+   {
+    "file": "z1_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1.0,
+    "z": 4
+   },
+   {
+    "file": "z1_street_floor.png",
+    "x": 0,
+    "y": 316,
+    "scroll": 1.0,
+    "z": 5
+   }
+  ],
+  "pulse": [
+   {
+    "file": "z1_emissive_light.png",
+    "x": 0,
+    "y": 0,
+    "amount": 0.18,
+    "z": 6
+   }
+  ],
+  "spotlight": {
+   "file": "z1_spotlight_light.png",
+   "y": 0,
+   "from": 200,
+   "to": 2000,
+   "time": 6.0,
+   "every": [
+    40,
+    70
+   ],
+   "alpha": 0.15,
+   "z": 6
+  },
+  "ambient_add": [
+   {
+    "file": "living/z1_cafe_steam.png",
+    "x": 1148,
+    "y": 141,
+    "frames": 6,
+    "fps": 6
+   },
+   {
+    "file": "living/z1_car_roof_blink.png",
+    "x": 1868,
+    "y": 243,
+    "frames": 4,
+    "fps": 2
+   },
+   {
+    "file": "living/z1_tailor_shadow.png",
+    "x": 698,
+    "y": 107,
+    "frames": 6,
+    "fps": 3
+   }
+  ],
+  "ambient_replace": {
+   "z1_railcar_windows_ambient.png": "living/z1_railcar_windows_living.png"
+  }
+ }
 }

@@ -16,6 +16,8 @@ extends Node2D
 # when a wave starts; at most one enemy per wave uses one.
 
 static var foreground_on := false   # Mark, Dec 30: foreground props off
+# Kane's living-background pilot (zone json "living"); off = the flat backdrop.
+static var living_on := false
 static var ambient_on := true         # background life loops (#7)
 static var doors_on := true
 # Mark: mix doors with edge entrances so players can't camp a door. A wave
@@ -87,7 +89,15 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 	# Background life: {"file", "x", "y" (top-left, backdrop-local), "frames",
 	# "fps", optional "behind_gate"}; a strip of equal cells looping behind the fighters.
 	if ambient_on:
-		for a in data.get("ambient", []):
+		var amb: Array = data.get("ambient", []).duplicate(true)
+		var lv: Dictionary = data.get("living", {})
+		if living_on and not lv.is_empty():
+			var rep: Dictionary = lv.get("ambient_replace", {})
+			for a in amb:
+				if rep.has(str(a.get("file", ""))):
+					a["file"] = rep[str(a["file"])]
+			amb.append_array(lv.get("ambient_add", []))
+		for a in amb:
 			var at := _tex(dir, str(a.get("file", "")))
 			if at == null:
 				continue

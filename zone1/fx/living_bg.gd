@@ -4,7 +4,8 @@ extends Node2D
 # glow, PointLight2D, GPUParticles2D or global CanvasModulate; nearest filtering.
 #
 # Built from a zone json "living" entry, all parts optional:
-#   "layers":    [{"file", "x", "y", "scroll", "drift", "wrap", "z"}]
+#   "layers":    [{"file", "x", "y", "scroll", "drift", "wrap", "z", "alpha", "blend"}]
+#                alpha: node opacity (default 1); blend "add" for pure light.
 #                scroll < 1 trails the camera (far sky); drift px/s; wrap = width
 #                to loop over (0 = no wrap). Only for Kane's painted-complete
 #                layers, never a cut-out of a flat backdrop.
@@ -95,6 +96,11 @@ func build(cfg: Dictionary, dir: String) -> void:
 		if s == null:
 			continue
 		s.z_index = int(l.get("z", 0))
+		s.modulate.a = float(l.get("alpha", 1.0))
+		if str(l.get("blend", "")) == "add":
+			var cm := CanvasItemMaterial.new()
+			cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			s.material = cm
 		layers.append({"sprite": s, "x": float(l.get("x", 0)), "scroll": float(l.get("scroll", 1.0)),
 			"drift": float(l.get("drift", 0.0)), "wrap": float(l.get("wrap", 0.0)), "off": 0.0})
 	for r in cfg.get("ripple", []):
@@ -109,6 +115,7 @@ func build(cfg: Dictionary, dir: String) -> void:
 		var s := _sprite(dir, p)
 		if s != null:
 			s.material = pulse_material(float(p.get("amount", 0.18)), float(p.get("speed", 1.6)))
+			s.z_index = int(p.get("z", 0))
 	var sp: Dictionary = cfg.get("spotlight", {})
 	if not sp.is_empty():
 		spot = _sprite(dir, {"file": sp.get("file", ""), "x": sp.get("from", 0), "y": sp.get("y", 0)})
@@ -116,6 +123,7 @@ func build(cfg: Dictionary, dir: String) -> void:
 			spot.material = CanvasItemMaterial.new()
 			(spot.material as CanvasItemMaterial).blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			spot.visible = false
+			spot.z_index = int(sp.get("z", 0))
 			spot_cfg = sp
 			_next_spot_wait()
 	_place()
