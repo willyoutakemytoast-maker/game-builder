@@ -315,6 +315,7 @@ func set_zone(z: int) -> void:
 		if living != null:   # the living layers carry their own sky
 			far_sky.visible = false
 			sky_cloud.visible = false
+			set_process(true)   # living layers need _process even without a sky cloud
 	if is_instance_valid(sky):
 		sky.visible = level == 6
 		sky.set_process(level == 6)
