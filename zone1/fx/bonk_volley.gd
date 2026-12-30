@@ -13,14 +13,14 @@ extends Node2D
 # light and draws with additive blending (Mark's glow rule).
 #
 # TEST ONLY until Kane's native cast sheet replaces the hero's BONK pose:
-# On for playtest builds (Mark, Dec 29). The arm poses are Kane's temporary
-# proxies, unchanged, until his native cast sheet replaces them.
+# On for playtest builds (Mark, Dec 29), with Kane's native cast sheet
+# (street/panda_bonk.png), approved by Mark Dec 29.
 
 static var test_on := true
 # Test only: Kane's archived arm-thrust proxies (reference/, never installed in
 # the game). A test script points these at the files; the game leaves them "".
-static var proxy_near_path := "res://street/fx/bonk_barrage/temp_arms/palm_near.png"
-static var proxy_far_path := "res://street/fx/bonk_barrage/temp_arms/palm_far.png"
+static var proxy_near_path := ""
+static var proxy_far_path := ""
 # Proxy cells are 160x128 with the foot reference at (80, 125) (Kane).
 const PROXY_FEET := Vector2(80, 125)
 static var ART_DIR := "res://street/fx/bonk_barrage"
@@ -76,7 +76,7 @@ var hand_scale := 1.0          # hero draw scale (palms follow the drawn hands)
 # Kane's native cast sheet (panda_bonk.png, 12 cells): each thrust's drawn palm
 # from the feet, facing right, and each frame's start time in the 0.72 s cast.
 # Frame choice: the greatest start <= time (not floor(t*12)).
-static var native_cast := false
+static var native_cast := true
 const NATIVE_PALMS := [Vector2(72, -75), Vector2(74, -67), Vector2(72, -77), Vector2(76, -68)]
 const NATIVE_STARTS := [0.0, 0.07, 0.145, 0.233, 0.295, 0.383, 0.445, 0.533, 0.595, 0.683, 0.702, 0.72]
 var view_left := -1e9           # camera view (world x of the left edge)
