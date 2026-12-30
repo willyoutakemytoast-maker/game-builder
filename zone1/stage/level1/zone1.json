@@ -220,5 +220,6 @@
   "ambient_replace": {
    "z1_railcar_windows_ambient.png": "living/z1_railcar_windows_living.png"
   }
- }
+ },
+ "lane_top": 380
 }

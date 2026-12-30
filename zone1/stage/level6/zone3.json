@@ -87,5 +87,6 @@
    "face": "left"
   }
  ],
- "ambient": []
+ "ambient": [],
+ "lane_top": 378
 }
