@@ -146,6 +146,12 @@
     "alpha": 0.45
    },
    {
+    "file": "z1_far_skyline.png",
+    "x": -80,
+    "y": 4,
+    "scroll": 0.65
+   },
+   {
     "file": "z1_river_haze_light.png",
     "x": 600,
     "y": 228,
@@ -154,12 +160,6 @@
     "wrap": 2600,
     "alpha": 0.12,
     "blend": "add"
-   },
-   {
-    "file": "z1_far_skyline.png",
-    "x": -80,
-    "y": 4,
-    "scroll": 0.65
    },
    {
     "file": "z1_mid_world.png",

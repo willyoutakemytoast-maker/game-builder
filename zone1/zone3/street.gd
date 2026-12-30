@@ -41,9 +41,8 @@ func _ready() -> void:
 	# One layer above the backdrop so "behind_gate" hall loops sit under them.
 	door_l.z_index = 1
 	door_r.z_index = 1
-	if living != null:   # gate doors above every living layer
-		door_l.z_index = 20
-		door_r.z_index = 20
+	# Living layers sit at the backdrop's layer (relative z 0), so the doors at
+	# 1 stay above them and still below stage dressing and the fighters.
 	fg_layer = Node2D.new()
 	fg_layer.z_as_relative = false
 	fg_layer.z_index = 12

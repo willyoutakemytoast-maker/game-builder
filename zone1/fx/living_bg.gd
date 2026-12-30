@@ -96,6 +96,7 @@ static func zone_config(level: int, zone: int) -> Dictionary:
 	var dir: String = LEVEL_DIRS[level].path_join(str(cfg.get("dir", "living")))
 	for l in cfg.get("layers", []):
 		if not ResourceLoader.exists(dir.path_join(str(l.get("file", "")))):
+			push_warning("living background L%dZ%d: missing layer %s; keeping the flat backdrop" % [level, zone, str(l.get("file", ""))])
 			return {}
 	if cfg.get("layers", []).is_empty():
 		return {}
@@ -172,6 +173,8 @@ func build(cfg: Dictionary, dir: String) -> void:
 func _sprite(dir: String, d: Dictionary) -> Sprite2D:
 	var path := dir.path_join(str(d.get("file", "")))
 	if str(d.get("file", "")).is_empty() or not ResourceLoader.exists(path):
+		if not str(d.get("file", "")).is_empty():
+			push_warning("living background: missing %s; skipped" % path)
 		return null
 	var s := Sprite2D.new()
 	s.texture = load(path)
@@ -197,7 +200,11 @@ func _place() -> void:
 	for l in layers:
 		var x: float = l["x"] + _view_left * (1.0 - l["scroll"]) + l["off"]
 		if l["wrap"] > 0.0:
-			x = l["x"] + fposmod(x - l["x"] + l["wrap"], l["wrap"]) - l["wrap"]
+			# Wrap around the view (Game Builder fix): starts at its json x at
+			# camera 0 and keeps crossing the visible 960 px at every camera.
+			var w: float = l["sprite"].texture.get_width()
+			var span: float = maxf(l["wrap"], 960.0 + w)
+			x = _view_left - w + fposmod(x - _view_left + w, span)
 		l["sprite"].position.x = roundf(x)
 
 
