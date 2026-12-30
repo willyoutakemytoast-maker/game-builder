@@ -107,7 +107,8 @@
    "x": 2021,
    "y": 129,
    "frames": 8,
-   "fps": 7
+   "fps": 7,
+   "behind_gate": true
   },
   {
    "file": "z3_red_clouds_ambient.png",

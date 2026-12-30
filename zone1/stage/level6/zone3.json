@@ -87,27 +87,5 @@
    "face": "left"
   }
  ],
- "ambient": [
-  {
-   "file": "z3_west_cloud_ambient.png",
-   "x": 540,
-   "y": 113,
-   "frames": 12,
-   "fps": 5
-  },
-  {
-   "file": "z3_central_ash_ambient.png",
-   "x": 1390,
-   "y": 158,
-   "frames": 12,
-   "fps": 4
-  },
-  {
-   "file": "z3_east_cloud_ambient.png",
-   "x": 1710,
-   "y": 109,
-   "frames": 12,
-   "fps": 6
-  }
- ]
+ "ambient": []
 }
