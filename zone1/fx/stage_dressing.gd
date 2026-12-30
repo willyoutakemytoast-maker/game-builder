@@ -96,6 +96,8 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 			for a in amb:
 				if rep.has(str(a.get("file", ""))):
 					a["file"] = rep[str(a["file"])]
+			# A replacement of "" retires that loop (its motion moved into a layer).
+			amb = amb.filter(func(a): return not str(a.get("file", "")).is_empty())
 			amb.append_array(lv.get("ambient_add", []))
 		for a in amb:
 			var at := _tex(dir, str(a.get("file", "")))
