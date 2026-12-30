@@ -2292,6 +2292,8 @@ func refresh() -> void:
 		zone3_street.set_view(left)
 	else:
 		$Street.set_view(left)
+	if is_instance_valid(dressing):
+		dressing.set_view(left)
 	# Level 2 Zone 3: the last wave is done, the freight lift is the way out.
 	if current_level == 8 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed" \
 			and is_instance_valid(fox) and not fox.asleep() and not fox.active() and feet.x >= 1900.0:

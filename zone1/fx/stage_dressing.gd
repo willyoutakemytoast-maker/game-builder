@@ -142,9 +142,29 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 				front.offset = Vector2(float(rect[0]) - ex.x, float(rect[1]) + TOP - ex.y - 1.0)
 				front.position = ex + Vector2(0, 1.0)
 				actors.add_child(front)
+			var sp0 := _spawn_point(rect, exit)
 			doors.append({"id": str(d.get("id", "")), "sprite": spr, "front": front,
-				"exit": _spawn_point(rect, exit), "enemy": null,
-				"face": str(d.get("face", "right")), "t": -1.0, "used_wave": -1})
+				"exit": sp0, "enemy": null,
+				"face": str(d.get("face", "right")), "t": -1.0, "used_wave": -1,
+				"scroll": float(d.get("scroll", 1.0)), "x0": spr.position.x, "exit_x0": sp0.x})
+	set_view(_view_left)
+
+
+# Doors set in a slower-scrolling layer (Level 6 rock plates: "scroll" < 1,
+# rect in that layer's coordinates) move with it, so the opening stays fixed to
+# the rocks; the enemy still appears at the foot of the opening.
+var _view_left := 0.0
+func set_view(left: float) -> void:
+	_view_left = left
+	for d in doors:
+		var sc: float = d.get("scroll", 1.0)
+		if sc >= 1.0:
+			continue
+		var dx := roundf(left * (1.0 - sc))
+		d["sprite"].position.x = d["x0"] + dx
+		d["exit"] = Vector2(d["exit_x0"] + dx, d["exit"].y)
+		if d["front"] != null and is_instance_valid(d["front"]):
+			d["front"].position.x = d["exit_x0"] + dx
 
 
 # Where the enemy appears: at the foot of the doorway (just onto the floor),
