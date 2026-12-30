@@ -6,6 +6,7 @@ var t=-1.0
 var art=[]
 var crew=[]
 var sparks=[]
+var host
 const SIZES=[Vector2(224,80),Vector2(128,128),Vector2(128,128),Vector2(80,96),Vector2(48,48),Vector2(112,32)]
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -28,6 +29,7 @@ func cancel():
 func raise_crew():
 	var foes=get_tree().get_nodes_in_group("enemies").filter(eligible)
 	foes.sort_custom(func(a,b):return a.global_position.x<b.global_position.x)
+	var top:float=float(host.STREET_TOP_Y) if host!=null and "STREET_TOP_Y" in host else 373.0
 	for i in 4:
 		var e=null if foes.is_empty() else foes[i%foes.size()]
 		var scale_factor=0.68 if i==0 or i==3 else 1.0
@@ -35,13 +37,13 @@ func raise_crew():
 		if e!=null:
 			p=e.get_global_transform_with_canvas().origin
 			p.x+=-196 if p.x>310 else 196
-			p.y=clampf(p.y,373,518)
+			p.y=clampf(p.y,top,518)
 		var slot=int(i/maxi(1,foes.size()))
 		if e!=null and slot>0:
 			var anchor=e.get_global_transform_with_canvas().origin
 			var side=1 if slot%2==1 else -1
 			p.x=clampf(anchor.x+side*(146 if slot<2 else 86),44,916)
-			p.y=clampf(anchor.y+[-0,24,-28,-32][slot],368,520)
+			p.y=clampf(anchor.y+[-0,24,-28,-32][slot],top-5,520)
 		var home=get_global_transform_with_canvas().affine_inverse()*p
 		crew.append({"target":e,"slot":slot,"home":home,"p":home,"size":scale_factor,"delay":1.12+0.14*i,"dir":1,"frame":0,"hits":0,"next":0.0,"last":-2.0})
 func _process(dt):

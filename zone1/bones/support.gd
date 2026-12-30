@@ -41,6 +41,7 @@ func _ready() -> void:
 	add_child(portrait)
 
 	skill = BonesSkillScript.new()
+	skill.host = host
 	skill.damage = hit_damage
 	skill.z_as_relative = false
 	skill.z_index = 20
