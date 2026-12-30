@@ -13,14 +13,14 @@ extends Node2D
 # light and draws with additive blending (Mark's glow rule).
 #
 # TEST ONLY until Kane's native cast sheet replaces the hero's BONK pose:
-# On for playtest builds (Mark, Dec 29). The arm poses are Kane's temporary
-# proxies, unchanged, until his native cast sheet replaces them.
+# On for playtest builds (Mark, Dec 29), with Kane's native cast sheet
+# (street/panda_bonk.png), approved by Mark Dec 29.
 
 static var test_on := true
 # Test only: Kane's archived arm-thrust proxies (reference/, never installed in
 # the game). A test script points these at the files; the game leaves them "".
-static var proxy_near_path := "res://street/fx/bonk_barrage/temp_arms/palm_near.png"
-static var proxy_far_path := "res://street/fx/bonk_barrage/temp_arms/palm_far.png"
+static var proxy_near_path := ""
+static var proxy_far_path := ""
 # Proxy cells are 160x128 with the foot reference at (80, 125) (Kane).
 const PROXY_FEET := Vector2(80, 125)
 static var ART_DIR := "res://street/fx/bonk_barrage"
@@ -73,6 +73,12 @@ const ART := {
 # cast sheet gives the drawn palm positions.
 var hands: Array = [Vector2(69, -80), Vector2(74, -79)]   # Kane: palms A/B from the foot
 var hand_scale := 1.0          # hero draw scale (palms follow the drawn hands)
+# Kane's native cast sheet (panda_bonk.png, 12 cells): each thrust's drawn palm
+# from the feet, facing right, and each frame's start time in the 0.72 s cast.
+# Frame choice: the greatest start <= time (not floor(t*12)).
+static var native_cast := true
+const NATIVE_PALMS := [Vector2(72, -75), Vector2(74, -67), Vector2(72, -77), Vector2(76, -68)]
+const NATIVE_STARTS := [0.0, 0.07, 0.145, 0.233, 0.295, 0.383, 0.445, 0.533, 0.595, 0.683, 0.702, 0.72]
 var view_left := -1e9           # camera view (world x of the left edge)
 var _ball_i := 0
 
@@ -154,13 +160,35 @@ func cast(feet: Vector2, facing: int, targets: Array) -> void:
 	_ball_i = 0
 
 
-func _hand(h: int) -> Vector2:
-	return _feet + Vector2(hands[h].x * _facing, hands[h].y) * hand_scale
+# Palm of thrust k (0-3). Native sheet: that thrust's own drawn palm.
+func _hand(k: int) -> Vector2:
+	var p: Vector2 = NATIVE_PALMS[k] if native_cast else hands[k % 2]
+	return _feet + Vector2(p.x * _facing, p.y) * hand_scale
+
+
+func _thrust_of(release: float) -> int:
+	var k := 0
+	for j in THRUSTS:
+		if release >= float(THRUST_TIMES[j]) - 0.0001:
+			k = j
+	return k
+
+
+# Which of the 12 native cells to show now (-1 when not casting).
+func cast_frame() -> int:
+	if _cast_t < 0.0:
+		return -1
+	var f := 0
+	for j in NATIVE_STARTS.size():
+		if _cast_t >= float(NATIVE_STARTS[j]):
+			f = j
+	return f
 
 
 func _release(i: int) -> void:
 	var row: Dictionary = BALLS[i]
-	var origin := _hand(int(row["hand"])) + Vector2(CORE_OFFSET * _facing, 0)
+	var k := _thrust_of(float(row["release"]))
+	var origin := (_hand(k) if native_cast else _hand(int(row["hand"]))) + Vector2(CORE_OFFSET * _facing, 0)
 	var target = _targets[i % _targets.size()] if not _targets.is_empty() else null
 	balls.append({"i": i, "pos": origin, "base": origin, "vel": Vector2(float(row["vx"]) * _facing, 0),
 		"target": target, "t": 0.0, "seek": false, "seek_t": 0.0})
@@ -189,7 +217,7 @@ func step(dt: float) -> void:
 	if _cast_t >= 0.0:
 		_cast_t += dt
 		while _thrust_i < THRUSTS and _cast_t >= THRUST_TIMES[_thrust_i]:
-			flashes.append({"pos": _hand(_thrust_i % 2), "t": 0.0})
+			flashes.append({"pos": _hand(_thrust_i), "t": 0.0})
 			current_hand = _thrust_i % 2
 			_thrust_i += 1
 		# Kane: each extended pose holds 88 ms, then the arm retracts.

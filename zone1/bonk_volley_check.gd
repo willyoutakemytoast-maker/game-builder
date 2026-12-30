@@ -19,6 +19,7 @@ func _on_hit(e, first) -> void:
 func _run() -> void:
 	var BV := preload("res://fx/bonk_volley.gd")
 	expect(BV.test_on == true, "the barrage is on for playtest builds")
+	expect(BV.native_cast == true, "uses Kane's native cast sheet")
 	expect(BV.available(), "Kane's barrage art is in the project")
 	BV.test_on = true
 	var g = load("res://demo.tscn").instantiate()
