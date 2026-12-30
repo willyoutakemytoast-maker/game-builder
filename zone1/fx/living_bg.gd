@@ -1,0 +1,181 @@
+extends Node2D
+# Living backgrounds (Game Builder's L1Z1 spec, Mark approved Dec 30): small,
+# reusable, phone-friendly motion for any zone backdrop. No WorldEnvironment
+# glow, PointLight2D, GPUParticles2D or global CanvasModulate; nearest filtering.
+#
+# Built from a zone json "living" entry, all parts optional:
+#   "layers":    [{"file", "x", "y", "scroll", "drift", "wrap", "z"}]
+#                scroll < 1 trails the camera (far sky); drift px/s; wrap = width
+#                to loop over (0 = no wrap). Only for Kane's painted-complete
+#                layers, never a cut-out of a flat backdrop.
+#   "ripple":    [{"file", "x", "y", "strength", "speed"}]  water / wet street, 1 px
+#   "sway":      [{"file", "x", "y", "amp", "speed"}]        whole-pixel sway (sign)
+#   "pulse":     [{"file", "x", "y", "amount", "speed"}]     additive light pulse
+#   "spotlight": {"file", "y", "from", "to", "time", "every": [min, max], "alpha"}
+# Coordinates are backdrop-local (top-left); TOP is the backdrop's world y.
+# Everything here is cosmetic: it never touches gameplay, collision or timing.
+
+const TOP := 44.0
+
+const RIPPLE_CODE := """
+shader_type canvas_item;
+uniform float strength = 1.0;
+uniform float speed = 2.0;
+void fragment() {
+	vec2 px = 1.0 / TEXTURE_PIXEL_SIZE;
+	float wave = sin(UV.y * px.y * 0.33 + TIME * speed);
+	float dx = floor(wave * strength + 0.5);
+	COLOR = texture(TEXTURE, UV + vec2(dx * TEXTURE_PIXEL_SIZE.x, 0.0));
+}
+"""
+
+const PULSE_CODE := """
+shader_type canvas_item;
+render_mode blend_add;
+uniform float amount = 0.18;
+uniform float speed = 1.6;
+void fragment() {
+	float p = 0.5 + 0.5 * sin(TIME * speed);
+	float flick = 0.85 + 0.15 * sin(TIME * 7.3);
+	vec4 t = texture(TEXTURE, UV);
+	COLOR = vec4(t.rgb * amount * p * flick, t.a);
+}
+"""
+
+static var _ripple_shader: Shader
+static var _pulse_shader: Shader
+
+var layers: Array = []     # [{sprite, x, scroll, drift, wrap, off}]
+var sways: Array = []      # [{sprite, base, amp, speed}]
+var spot: Sprite2D = null
+var spot_cfg := {}
+var spot_t := -1.0         # >= 0 while sweeping
+var spot_wait := 0.0
+var _view_left := 0.0
+var _clock := 0.0
+
+
+static func ripple_material(strength := 1.0, speed := 2.0) -> ShaderMaterial:
+	if _ripple_shader == null:
+		_ripple_shader = Shader.new()
+		_ripple_shader.code = RIPPLE_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _ripple_shader
+	m.set_shader_parameter("strength", strength)
+	m.set_shader_parameter("speed", speed)
+	return m
+
+
+static func pulse_material(amount := 0.18, speed := 1.6) -> ShaderMaterial:
+	if _pulse_shader == null:
+		_pulse_shader = Shader.new()
+		_pulse_shader.code = PULSE_CODE
+	var m := ShaderMaterial.new()
+	m.shader = _pulse_shader
+	m.set_shader_parameter("amount", amount)
+	m.set_shader_parameter("speed", speed)
+	return m
+
+
+func clear() -> void:
+	for c in get_children():
+		c.queue_free()
+	layers.clear()
+	sways.clear()
+	spot = null
+	spot_cfg = {}
+	spot_t = -1.0
+
+
+# cfg: the zone json's "living" dictionary; dir: folder its files live in.
+func build(cfg: Dictionary, dir: String) -> void:
+	clear()
+	for l in cfg.get("layers", []):
+		var s := _sprite(dir, l)
+		if s == null:
+			continue
+		s.z_index = int(l.get("z", 0))
+		layers.append({"sprite": s, "x": float(l.get("x", 0)), "scroll": float(l.get("scroll", 1.0)),
+			"drift": float(l.get("drift", 0.0)), "wrap": float(l.get("wrap", 0.0)), "off": 0.0})
+	for r in cfg.get("ripple", []):
+		var s := _sprite(dir, r)
+		if s != null:
+			s.material = ripple_material(float(r.get("strength", 1.0)), float(r.get("speed", 2.0)))
+	for w in cfg.get("sway", []):
+		var s := _sprite(dir, w)
+		if s != null:
+			sways.append({"sprite": s, "base": s.position, "amp": float(w.get("amp", 1.0)), "speed": float(w.get("speed", 1.3))})
+	for p in cfg.get("pulse", []):
+		var s := _sprite(dir, p)
+		if s != null:
+			s.material = pulse_material(float(p.get("amount", 0.18)), float(p.get("speed", 1.6)))
+	var sp: Dictionary = cfg.get("spotlight", {})
+	if not sp.is_empty():
+		spot = _sprite(dir, {"file": sp.get("file", ""), "x": sp.get("from", 0), "y": sp.get("y", 0)})
+		if spot != null:
+			spot.material = CanvasItemMaterial.new()
+			(spot.material as CanvasItemMaterial).blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			spot.visible = false
+			spot_cfg = sp
+			_next_spot_wait()
+	_place()
+
+
+func _sprite(dir: String, d: Dictionary) -> Sprite2D:
+	var path := dir.path_join(str(d.get("file", "")))
+	if str(d.get("file", "")).is_empty() or not ResourceLoader.exists(path):
+		return null
+	var s := Sprite2D.new()
+	s.texture = load(path)
+	s.centered = false
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.position = Vector2(float(d.get("x", 0)), float(d.get("y", 0)) + TOP)
+	add_child(s)
+	return s
+
+
+func _next_spot_wait() -> void:
+	var ev: Array = spot_cfg.get("every", [40.0, 70.0])
+	spot_wait = randf_range(float(ev[0]), float(ev[1]))
+
+
+func set_view(left: float) -> void:
+	_view_left = left
+	_place()
+
+
+# Whole-pixel placement so nothing shimmers.
+func _place() -> void:
+	for l in layers:
+		var x: float = l["x"] + _view_left * (1.0 - l["scroll"]) + l["off"]
+		if l["wrap"] > 0.0:
+			x = l["x"] + fposmod(x - l["x"] + l["wrap"], l["wrap"]) - l["wrap"]
+		l["sprite"].position.x = roundf(x)
+
+
+func step(dt: float) -> void:
+	_clock += dt
+	for l in layers:
+		if l["drift"] != 0.0:
+			l["off"] += l["drift"] * dt
+	for w in sways:
+		w["sprite"].position = w["base"] + Vector2(roundf(sin(_clock * w["speed"]) * w["amp"]), 0)
+	if spot != null:
+		if spot_t < 0.0:
+			spot_wait -= dt
+			if spot_wait <= 0.0:
+				spot_t = 0.0
+				spot.visible = true
+		else:
+			spot_t += dt
+			var dur := float(spot_cfg.get("time", 6.0))
+			var a := clampf(spot_t / dur, 0.0, 1.0)
+			spot.position.x = roundf(lerpf(float(spot_cfg.get("from", 200)), float(spot_cfg.get("to", 2000)), a))
+			# Fade in and out over the first and last fifth; subtle overall.
+			var fade := minf(1.0, minf(a, 1.0 - a) * 5.0)
+			spot.modulate.a = fade * float(spot_cfg.get("alpha", 0.6))
+			if spot_t >= dur:
+				spot_t = -1.0
+				spot.visible = false
+				_next_spot_wait()
+	_place()
