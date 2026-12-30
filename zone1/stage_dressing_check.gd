@@ -27,6 +27,8 @@ func _process(d):
 			"doors": [{"id": "T", "open": "door_open.png", "front": "door_front.png", "rect": [500, 190, 90, 150], "exit": [545, 345], "face": "right"}]}
 		var f := FileAccess.open("user://stage_test/zone1.json", FileAccess.WRITE); f.store_string(JSON.stringify(data)); f.close()
 		SD.level_dirs[2] = "user://stage_test"
+		check(SD.foreground_on == false, "foreground props are off by default (Mark, Dec 30)")
+		SD.foreground_on = true   # test the feature itself
 		SD.doors_on = true
 		SD.door_chance = 1.0
 		g.debug_goto(2, 1); g.god_mode = true
