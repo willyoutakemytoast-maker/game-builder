@@ -87,34 +87,5 @@
    "face": "left"
   }
  ],
- "ambient": [
-  {
-   "file": "z2_static_ambient.png",
-   "x": 622,
-   "y": 66,
-   "frames": 8,
-   "fps": 10
-  },
-  {
-   "file": "z2_vu_ambient.png",
-   "x": 855,
-   "y": 146,
-   "frames": 8,
-   "fps": 8
-  },
-  {
-   "file": "z2_vu_b_ambient.png",
-   "x": 1244,
-   "y": 146,
-   "frames": 8,
-   "fps": 6
-  },
-  {
-   "file": "z2_static_b_ambient.png",
-   "x": 1409,
-   "y": 147,
-   "frames": 8,
-   "fps": 7
-  }
- ]
+ "ambient": []
 }

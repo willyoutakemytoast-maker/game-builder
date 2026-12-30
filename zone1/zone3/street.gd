@@ -37,6 +37,9 @@ func _ready() -> void:
 	door_r = _sprite(DOORS_TEX, DOORS_TOP_LEFT + Vector2(HALF, 0))
 	door_r.region_enabled = true
 	add_child(door_r)
+	# One layer above the backdrop so "behind_gate" hall loops sit under them.
+	door_l.z_index = 1
+	door_r.z_index = 1
 	fg_layer = Node2D.new()
 	fg_layer.z_as_relative = false
 	fg_layer.z_index = 12

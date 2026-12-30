@@ -85,7 +85,7 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 			actors.add_child(s)
 			pieces.append(s)
 	# Background life: {"file", "x", "y" (top-left, backdrop-local), "frames",
-	# "fps"}; a strip of equal cells looping behind the fighters.
+	# "fps", optional "behind_gate"}; a strip of equal cells looping behind the fighters.
 	if ambient_on:
 		for a in data.get("ambient", []):
 			var at := _tex(dir, str(a.get("file", "")))
@@ -97,6 +97,11 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 			sp.centered = false
 			sp.hframes = maxi(1, int(a.get("frames", 1)))
 			sp.position = Vector2(float(a.get("x", 0)), float(a.get("y", 0)) + TOP)
+			# "behind_gate": inside the L1Z3 hall. Drawn at the backdrop's layer
+			# (dressing -5, -5 more = -10), so the closed gate doors (one layer
+			# up, zone3/street.gd) cover it and it shows as they open.
+			if bool(a.get("behind_gate", false)):
+				sp.z_index = -5
 			add_child(sp)
 			ambient.append({"sprite": sp, "fps": maxf(0.5, float(a.get("fps", 8))), "t": randf() * 4.0})
 	if doors_on:
