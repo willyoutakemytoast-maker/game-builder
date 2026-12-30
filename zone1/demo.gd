@@ -572,11 +572,12 @@ func play_muffin_toss() -> void:
 
 
 # From the results screen: on to the next level, keeping lives, continues,
-# the hero and the support slot.
+# the hero and the equipped support with its charges. Support drops left on
+# the ground stay behind (Mark, Dec 30); between zones they still carry.
 func start_level(level: int) -> void:
 	current_level = clampi(level, 1, LAST_LEVEL)
 	_keep_lives_once = true
-	load_zone(1, true)
+	load_zone(1, true, false)
 
 
 func debug_goto(level: int, zone: int) -> void:
@@ -1300,9 +1301,12 @@ func step_support_drops(dt: float) -> void:
 
 # One support slot: picking up a different support replaces the equipped one,
 # clearing the old support's unused charges and giving the new one 1 charge.
-# Picking up the same support again adds a charge.
+# The same support you already hold with charges left does not stack (Mark,
+# Dec 30): the duplicate stays on the ground. With 0 charges it refills to 1.
 func collect_support_drop(drop: Sprite2D) -> void:
 	var who = drop.get_meta("support")
+	if who != null and is_instance_valid(who) and who == equipped_support and support_charge_count(who) > 0:
+		return
 	support_drops.erase(drop)
 	drop.queue_free()
 	if who == null or not is_instance_valid(who):
@@ -1838,7 +1842,7 @@ func zone_lane_top(level: int, zone: int) -> float:
 # holds keeps its charges, and support drops still on the ground (a mini-boss
 # drop the player walked past) are waiting at the start of the next zone, so the
 # player still chooses whether to swap. A fresh level start (carry false) resets.
-func load_zone(zone_num: int, carry_support: bool = false) -> void:
+func load_zone(zone_num: int, carry_support: bool = false, carry_drops: bool = true) -> void:
 	var carried = null
 	var carried_charges := 0
 	var carried_drops: Array = []
@@ -1847,7 +1851,7 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 			carried = equipped_support
 			carried_charges = support_charge_count(carried)
 		for drop in support_drops:
-			if is_instance_valid(drop) and drop.get_meta("support") != null:
+			if carry_drops and is_instance_valid(drop) and drop.get_meta("support") != null:
 				carried_drops.append(drop.get_meta("support"))
 	current_zone = clampi(zone_num, 1, 3)
 	STREET_TOP_Y = zone_lane_top(current_level, current_zone)
