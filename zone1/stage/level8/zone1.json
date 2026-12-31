@@ -156,8 +156,8 @@
    },
    {
     "file": "z1_city_window_group_4.png",
-    "x": 942,
-    "y": 213,
+    "x": 1052,
+    "y": 202,
     "scroll": 0.85,
     "z": -1,
     "frames": 12,
@@ -174,8 +174,8 @@
    },
    {
     "file": "z1_city_window_group_6.png",
-    "x": 1523,
-    "y": 255,
+    "x": 1484,
+    "y": 152,
     "scroll": 0.85,
     "z": -1,
     "frames": 12,
@@ -192,8 +192,8 @@
    },
    {
     "file": "z1_city_window_group_8.png",
-    "x": 2059,
-    "y": 216,
+    "x": 1866,
+    "y": 130,
     "scroll": 0.85,
     "z": -1,
     "frames": 12,
