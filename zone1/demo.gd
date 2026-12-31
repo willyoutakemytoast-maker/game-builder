@@ -3700,7 +3700,10 @@ func _door_entry(spec: Array, entry: String, arch: String, rank: String) -> bool
 	if d.is_empty():
 		return false
 	dressing.open_door(d, wave_id)
-	var e := spawn_thug(d["exit"], int(spec[3]), spec[0], spec[1], entry, arch, rank)
+	# Never spawn behind the zone's back limit (L6Z2: 400, below the lava band).
+	var at: Vector2 = d["exit"]
+	at.y = maxf(at.y, STREET_TOP_Y + 4.0)
+	var e := spawn_thug(at, int(spec[3]), spec[0], spec[1], entry, arch, rank)
 	if is_instance_valid(e):
 		e.flip_h = str(d["face"]) == "right"
 		e.set_meta("door", str(d["id"]))

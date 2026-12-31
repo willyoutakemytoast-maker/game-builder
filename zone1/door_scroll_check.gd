@@ -29,5 +29,18 @@ func _run() -> void:
 	expect(b["sprite"].position.x == bx, "a normal door stays put")
 	dr.set_view(0.0)
 	expect(a["sprite"].position.x == ax0, "back at camera 0 it is at its rect x")
+	# Door spawns respect the zone's back limit (Kane's L6Z2 finding).
+	g.debug_goto(6, 2)
+	await process_frame
+	var spawned := 0
+	for dd in g.dressing.doors:
+		dd["used_wave"] = -1
+	g.waves[g.wave_index].camera = g.get_node("Camera").position.x - 480.0
+	if g._door_entry([3, false, 0, 1], "door", "", "normal"):
+		for e in g.enemies:
+			if is_instance_valid(e) and e.has_meta("door"):
+				spawned += 1
+				expect(e.position.y >= 404.0, "L6Z2 door enemy spawns below the lava band (y %s)" % e.position.y)
+	expect(spawned >= 1, "an L6Z2 door spawned an enemy for the test")
 	print("door_scroll_check: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
 	quit(0 if fails == 0 else 1)

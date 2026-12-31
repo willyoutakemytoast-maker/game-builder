@@ -171,8 +171,13 @@ func set_view(left: float) -> void:
 # under the exit's x, so he walks out of the door rather than popping up on
 # the floor in front of it.
 const FLOOR_TOP := 377.0
+# The exit's own y counts too when it is lower (Kane, Dec 30: L6Z2 exits at 400);
+# demo.gd also keeps every door spawn on or in front of the zone's back limit.
 func _spawn_point(rect: Array, exit: Array) -> Vector2:
-	return Vector2(float(exit[0]), maxf(float(rect[1]) + float(rect[3]) + TOP + 4.0, FLOOR_TOP))
+	var y := maxf(float(rect[1]) + float(rect[3]) + TOP + 4.0, FLOOR_TOP)
+	if exit.size() > 1:
+		y = maxf(y, float(exit[1]))
+	return Vector2(float(exit[0]), y)
 
 
 # The enemy using this door stays hidden until the doors are part open.
