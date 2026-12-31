@@ -91,7 +91,9 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 	if ambient_on:
 		var amb: Array = data.get("ambient", []).duplicate(true)
 		var lv: Dictionary = data.get("living", {})
-		if living_on and not lv.is_empty():
+		# Same condition as LivingBG.attach(), independent of call order.
+		# Load at runtime: living_bg.gd already preloads this script.
+		if living_on and not lv.is_empty() and not load("res://fx/living_bg.gd").zone_config(level, zone).is_empty():
 			var rep: Dictionary = lv.get("ambient_replace", {})
 			for a in amb:
 				if rep.has(str(a.get("file", ""))):
