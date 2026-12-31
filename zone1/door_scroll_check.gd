@@ -33,9 +33,7 @@ func _run() -> void:
 	expect(b["sprite"].position.x == bx, "a normal door stays put")
 	dr.set_view(0.0)
 	expect(a["sprite"].position.x == ax0, "back at camera 0 it is at its rect x")
-	# Door spawns respect the zone's back limit (Kane's L6Z2 finding).
-	g.debug_goto(6, 2)
-	await process_frame
+	# Door spawns respect the zone's back limit: L6Z3 rock entrances (lane_top 378).
 	var spawned := 0
 	for dd in g.dressing.doors:
 		dd["used_wave"] = -1
@@ -44,7 +42,26 @@ func _run() -> void:
 		for e in g.enemies:
 			if is_instance_valid(e) and e.has_meta("door"):
 				spawned += 1
-				expect(e.position.y >= 404.0, "L6Z2 door enemy spawns below the lava band (y %s)" % e.position.y)
-	expect(spawned >= 1, "an L6Z2 door spawned an enemy for the test")
+				expect(e.position.y >= g.STREET_TOP_Y + 4.0, "L6Z3 door enemy spawns on the lane (y %s)" % e.position.y)
+	expect(spawned >= 1, "an L6Z3 door spawned an enemy for the test")
+	# L6Z2 (Mark, Dec 30 9:28 PM): edge entrances only, no cave doors over the lava.
+	g.debug_goto(6, 2)
+	await process_frame
+	expect(g.dressing.doors.is_empty(), "L6Z2 has no cave doors")
+	expect(not g._door_entry([3, false, 0, 1], "door", "", "normal"), "L6Z2 never picks a door entry")
+	load("res://fx/stage_dressing.gd").door_chance = 1.0   # would pick a door if any existed
+	g.start_wave()
+	var seen := 0
+	for e in g.enemies:
+		if is_instance_valid(e):
+			seen += 1
+			expect(not e.has_meta("door"), "L6Z2 enemy did not come from a door")
+	expect(seen >= 1, "L6Z2 enemies still arrive (from the screen edges)")
+	for i in 240:
+		g._process(1.0 / 60.0)
+	for e in g.enemies:
+		if is_instance_valid(e) and e.position.x > g.get_node("Camera").position.x - 470.0 and e.position.x < g.get_node("Camera").position.x + 470.0:
+			expect(e.position.y >= 400.0, "L6Z2 enemy on screen stays in front of the back limit (y %s)" % e.position.y)
+	expect(is_equal_approx(g.STREET_TOP_Y, 400.0), "L6Z2 keeps its 400 back limit")
 	print("door_scroll_check: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
 	quit(0 if fails == 0 else 1)

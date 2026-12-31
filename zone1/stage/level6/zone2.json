@@ -21,72 +21,7 @@
    "y": 479
   }
  ],
- "doors": [
-  {
-   "id": "2A",
-   "open": "z2_2A_open.png",
-   "front": "z2_2A_front.png",
-   "rect": [
-    0,
-    342,
-    118,
-    55
-   ],
-   "exit": [
-    138,
-    365
-   ],
-   "face": "right"
-  },
-  {
-   "id": "2B",
-   "open": "z2_2B_open.png",
-   "front": "z2_2B_front.png",
-   "rect": [
-    620,
-    342,
-    128,
-    55
-   ],
-   "exit": [
-    770,
-    365
-   ],
-   "face": "right"
-  },
-  {
-   "id": "2C",
-   "open": "z2_2C_open.png",
-   "front": "z2_2C_front.png",
-   "rect": [
-    1510,
-    342,
-    128,
-    55
-   ],
-   "exit": [
-    1650,
-    365
-   ],
-   "face": "left"
-  },
-  {
-   "id": "2D",
-   "open": "z2_2D_open.png",
-   "front": "z2_2D_front.png",
-   "rect": [
-    2440,
-    342,
-    120,
-    55
-   ],
-   "exit": [
-    2422,
-    365
-   ],
-   "face": "left"
-  }
- ],
+ "doors": [],
  "ambient": [],
  "lane_top": 400
 }
