@@ -1,6 +1,8 @@
 extends SceneTree
 # Verifies Mags Noctis, Comet Eclipse and Bowman walk at Enter2Credits' speed with
-# Enter2Credits' distance-based walk cadence (one frame per 22 px traveled),
+# a shared distance-based walk cadence (one frame per 22 px traveled), and that
+# Enter2Credits advances one frame per his own WALK_STRIDE (11.6 px, Mark Dec 31:
+# matched to the real foot travel of his walk at mid-lane scale),
 # while E-Va keeps her 7 FPS time-based walk and (140, 90) movement.
 # Run: godot --headless --path zone1 --script res://walk_stride_check.gd
 
@@ -89,17 +91,31 @@ func run() -> void:
 		expect(eva.distance_to(Vector2(140.0, 90.0)) < 0.05, "E-Va keeps (140, 90), got %s" % eva)
 		print("fps=", fps, " e_va px/s (x, depth)=", eva)
 
-	# Frame-by-frame: same input, same frames as Enter2Credits, changing every 22 px.
+	# Enter2Credits: one walk frame per WALK_STRIDE px (11.6).
+	expect(is_equal_approx(game.WALK_STRIDE, 11.6), "Enter2Credits WALK_STRIDE is 11.6 (got %s)" % game.WALK_STRIDE)
 	for fps in [30, 60, 120]:
 		var dt: float = 1.0 / fps
 		setup("enter2credits")
-		var ref_right: Array = hold("enter2credits", KEY_D, fps * 2, dt)
-		setup("enter2credits")
-		var ref_left: Array = hold("enter2credits", KEY_A, fps * 2, dt)
+		var c: Array = hold("enter2credits", KEY_D, fps * 2, dt)
+		var traveled := 0.0
+		var changes := 0
+		for i in c[1].size():
+			traveled += c[0] / c[1].size()
+			if i > 0 and c[1][i] != c[1][i - 1]:
+				changes += 1
+				expect(c[1][i] == int(traveled / game.WALK_STRIDE) % 8, "enter2credits frame %d after %.2f px" % [c[1][i], traveled])
+		expect(changes >= 16, "enter2credits walk advances about twice per 22 px (%d changes)" % changes)
+	# Frame-by-frame: Mags, Comet and Bowman share one cadence, changing every 22 px.
+	for fps in [30, 60, 120]:
+		var dt: float = 1.0 / fps
+		setup("bowman")
+		var ref_right: Array = hold("bowman", KEY_D, fps * 2, dt)
+		setup("bowman")
+		var ref_left: Array = hold("bowman", KEY_A, fps * 2, dt)
 		for id in ["mags_noctis", "comet_eclipse", "bowman"]:
 			setup(id)
 			var r: Array = hold(id, KEY_D, fps * 2, dt)
-			expect(r[1] == ref_right[1], "%s right walk frames match Enter2Credits at %d fps: %s vs %s" % [id, fps, r[1], ref_right[1]])
+			expect(r[1] == ref_right[1], "%s right walk frames match Bowman at %d fps: %s vs %s" % [id, fps, r[1], ref_right[1]])
 			expect(not r[2].has(true), "%s faces right while walking right" % id)
 			var uniq := {}
 			for f in r[1]:
@@ -118,14 +134,14 @@ func run() -> void:
 			var per_frame: float = r[0] / maxf(1.0, float(changes))
 			setup(id)
 			var l: Array = hold(id, KEY_A, fps * 2, dt)
-			expect(l[1] == ref_left[1], "%s left walk frames match Enter2Credits at %d fps" % [id, fps])
+			expect(l[1] == ref_left[1], "%s left walk frames match Bowman at %d fps" % [id, fps])
 			expect(not l[2].has(false), "%s mirrors when facing left" % id)
 			# Depth walk uses the same distance cadence.
-			setup("enter2credits")
-			var ref_down: Array = hold("enter2credits", KEY_DOWN, fps, dt)
+			setup("bowman")
+			var ref_down: Array = hold("bowman", KEY_DOWN, fps, dt)
 			setup(id)
 			var d: Array = hold(id, KEY_DOWN, fps, dt)
-			expect(d[1] == ref_down[1], "%s depth walk frames match Enter2Credits at %d fps" % [id, fps])
+			expect(d[1] == ref_down[1], "%s depth walk frames match Bowman at %d fps" % [id, fps])
 			# Stopping returns to idle frame 0 and restarts the stride.
 			game._process(dt)
 			var s = sprite_for(id)
