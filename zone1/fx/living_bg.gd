@@ -102,7 +102,7 @@ static func zone_config(level: int, zone: int) -> Dictionary:
 	var cfg: Dictionary = data["living"]
 	var dir: String = LEVEL_DIRS[level].path_join(str(cfg.get("dir", "living")))
 	for l in cfg.get("layers", []):
-		if not ResourceLoader.exists(dir.path_join(str(l.get("file", "")))):
+		if not _has_art(dir.path_join(str(l.get("file", "")))):
 			push_warning("living background L%dZ%d: missing layer %s; keeping the flat backdrop" % [level, zone, str(l.get("file", ""))])
 			return {}
 	if cfg.get("layers", []).is_empty():
@@ -188,6 +188,11 @@ func build(cfg: Dictionary, dir: String) -> void:
 func _layer_look(s: Sprite2D, l: Dictionary) -> void:
 	s.z_index = int(l.get("z", 0))
 	s.hframes = maxi(1, int(l.get("frames", 1)))
+	if s.has_meta("grid"):
+		var g: Vector2i = s.get_meta("grid")
+		s.hframes = g.x
+		s.vframes = g.y
+	s.set_meta("count", maxi(1, int(l.get("frames", 1))))
 	s.modulate.a = float(l.get("alpha", 1.0))
 	if l.has("pulse"):
 		s.material = pulse_material(float(l.get("pulse", 0.18)), float(l.get("pulse_speed", 1.6)))
@@ -202,14 +207,58 @@ static func _rand_every(e: Dictionary) -> float:
 	return randf_range(float(ev[0]), float(ev[1]))
 
 
+static func _has_art(path: String) -> bool:
+	return ResourceLoader.exists(path) or FileAccess.file_exists(path)
+
+
+# Widest texture every phone GPU loads. Kane's animated strips wider than this
+# (L5Z2 churns, L7Z1 cable packets: 9192-9600 px) are imported as Image
+# resources (not textures) and their frames re-stacked into rows here on load. Same
+# pixels, same frame order; only how the cells sit in GPU memory changes.
+const MAX_TEX := 8192
+
+
+# Texture for a layer, plus how its frames are laid out: [texture, cols, rows].
+static func strip_texture(path: String, frames: int) -> Array:
+	var tex: Texture2D = null
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var r = load(path)
+		if r is Image:                    # imported as "Image" (the wide strips)
+			img = r
+		elif r is Texture2D:
+			tex = r
+			if tex.get_width() <= MAX_TEX:
+				return [tex, frames, 1]
+			img = tex.get_image()
+	if img == null and FileAccess.file_exists(path):
+		img = Image.load_from_file(path)  # not imported (tests, user://)
+	if img == null:
+		return [tex, frames, 1]
+	if img.get_width() <= MAX_TEX or frames <= 1:
+		return [ImageTexture.create_from_image(img), frames, 1]
+	var cw := img.get_width() / frames
+	var cols := maxi(1, MAX_TEX / cw)
+	var rows := ceili(float(frames) / float(cols))
+	cols = ceili(float(frames) / float(rows))     # balance the rows
+	var grid := Image.create_empty(cols * cw, rows * img.get_height(), false, img.get_format())
+	for i in frames:
+		grid.blit_rect(img, Rect2i(i * cw, 0, cw, img.get_height()),
+			Vector2i((i % cols) * cw, (i / cols) * img.get_height()))
+	return [ImageTexture.create_from_image(grid), cols, rows]
+
+
 func _sprite(dir: String, d: Dictionary) -> Sprite2D:
 	var path := dir.path_join(str(d.get("file", "")))
-	if str(d.get("file", "")).is_empty() or not ResourceLoader.exists(path):
+	if str(d.get("file", "")).is_empty() or not _has_art(path):
 		if not str(d.get("file", "")).is_empty():
 			push_warning("living background: missing %s; skipped" % path)
 		return null
 	var s := Sprite2D.new()
-	s.texture = load(path)
+	var st := strip_texture(path, maxi(1, int(d.get("frames", 1))))
+	s.texture = st[0]
+	if int(st[2]) > 1:
+		s.set_meta("grid", Vector2i(int(st[1]), int(st[2])))
 	s.centered = false
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.position = Vector2(float(d.get("x", 0)), float(d.get("y", 0)) + TOP)
@@ -245,9 +294,10 @@ func step(dt: float) -> void:
 	for l in layers:
 		if l["drift"] != 0.0:
 			l["off"] += l["drift"] * dt
-		if l["fps"] > 0.0 and l["sprite"].hframes > 1:
+		var n: int = l["sprite"].get_meta("count", l["sprite"].hframes)
+		if l["fps"] > 0.0 and n > 1:
 			l["t"] += dt
-			l["sprite"].frame = int(l["t"] * l["fps"]) % l["sprite"].hframes
+			l["sprite"].frame = int(l["t"] * l["fps"]) % n
 	for e in events:
 		var sp: Sprite2D = e["sprite"]
 		if e["t"] < 0.0:
@@ -260,8 +310,9 @@ func step(dt: float) -> void:
 			var dur := maxf(0.01, float(e["cfg"].get("time", 0.4)))
 			var a := clampf(e["t"] / dur, 0.0, 1.0)
 			sp.modulate.a = e["alpha"] * minf(1.0, minf(a, 1.0 - a) * 5.0)
-			if sp.hframes > 1:
-				sp.frame = mini(sp.hframes - 1, int(a * sp.hframes))
+			var n: int = sp.get_meta("count", sp.hframes)
+			if n > 1:
+				sp.frame = mini(n - 1, int(a * n))
 			if e["t"] >= dur:
 				e["t"] = -1.0
 				sp.visible = false

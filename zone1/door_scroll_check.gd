@@ -19,7 +19,11 @@ func _run() -> void:
 	expect(dr.doors.size() >= 2, "L6Z3 has doors")
 	var a: Dictionary = dr.doors[0]
 	var b: Dictionary = dr.doors[1]
+	# Kane's L6Z3 rock entrances all sit on the 0.595 rock plate.
+	for dd in dr.doors:
+		expect(is_equal_approx(dd["scroll"], 0.595), "L6Z3 door %s is on the rock plate" % dd["id"])
 	a["scroll"] = 0.595
+	b["scroll"] = 1.0      # fixture: a normal, world-locked door
 	var ax0: float = a["x0"]
 	var ex0: float = a["exit_x0"]
 	var bx: float = b["sprite"].position.x

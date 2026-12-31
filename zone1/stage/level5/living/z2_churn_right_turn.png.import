@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bcx4efrq4q1sb"
+path="res://.godot/imported/z2_churn_right_turn.png-4d458153b20e9dc527b838d939efbcd5.image"
+
+[deps]
+
+source_file="res://stage/level5/living/z2_churn_right_turn.png"
+dest_files=["res://.godot/imported/z2_churn_right_turn.png-4d458153b20e9dc527b838d939efbcd5.image"]
+
+[params]
+

@@ -116,5 +116,66 @@
    "frames": 8,
    "fps": 6
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z3_factory_base_with_steam.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1.0,
+    "z": -1
+   },
+   {
+    "file": "z3_gear_clean_panel.png",
+    "x": 982,
+    "y": 152,
+    "scroll": 1.0,
+    "z": 0
+   },
+   {
+    "file": "z3_gear_round.png",
+    "x": 1076,
+    "y": 152,
+    "scroll": 1.0,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   }
+  ],
+  "ambient_replace": {
+   "z3_gear_spokes_ambient.png": ""
+  },
+  "ambient_add": [
+   {
+    "file": "z3_extra_steam_a_ambient.png",
+    "x": 756,
+    "y": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z3_extra_steam_b_ambient.png",
+    "x": 1622,
+    "y": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z3_extra_steam_c_ambient.png",
+    "x": 2348,
+    "y": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z3_twin_oven_flames_ambient.png",
+    "x": 1848,
+    "y": 185,
+    "frames": 8,
+    "fps": 8
+   }
+  ]
+ }
 }

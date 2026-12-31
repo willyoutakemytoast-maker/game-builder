@@ -28,15 +28,18 @@
    "front": "z1_1A_front.png",
    "rect": [
     0,
-    334,
+    230,
     118,
-    61
+    100
    ],
    "exit": [
-    138,
-    365
+    59,
+    378
    ],
-   "face": "right"
+   "face": "right",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 1.0
   },
   {
    "id": "1B",
@@ -44,15 +47,18 @@
    "front": "z1_1B_front.png",
    "rect": [
     590,
-    334,
+    230,
     128,
-    60
+    100
    ],
    "exit": [
-    724,
-    365
+    654,
+    378
    ],
-   "face": "right"
+   "face": "right",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 1.0
   },
   {
    "id": "1C",
@@ -66,7 +72,7 @@
    ],
    "exit": [
     1242,
-    365
+    378
    ],
    "face": "right"
   },
@@ -76,15 +82,18 @@
    "front": "z1_1D_front.png",
    "rect": [
     2128,
-    334,
-    136,
-    61
+    230,
+    128,
+    100
    ],
    "exit": [
-    2200,
-    365
+    2192,
+    378
    ],
-   "face": "left"
+   "face": "left",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 1.0
   }
  ],
  "ambient": [],
