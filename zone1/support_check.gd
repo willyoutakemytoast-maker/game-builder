@@ -34,6 +34,13 @@ func collect_drop(d, who = null) -> void:
 	d.spawn_support_drop(d.feet, who)
 	d.step_support_drops(1.0)
 
+# Remove drops left on the ground (a refused same-support duplicate).
+func clear_drops(d) -> void:
+	for dr in d.support_drops.duplicate():
+		if is_instance_valid(dr):
+			dr.queue_free()
+	d.support_drops.clear()
+
 # Kill one enemy through hit_enemy with a forced drop roll.
 func kill_with_roll(d, e, roll: float) -> void:
 	# Find a seed whose first roll lands on the wanted side of the chance.
@@ -249,9 +256,10 @@ func verify() -> void:
 	expect(d.hero.visible and not d.toss.visible, "coin toss finishes after enemy-drop activation")
 	collect_drop(d)
 	collect_drop(d)
-	expect(s.charges == 2 and s.stored, "second dropped pickup adds a charge")
-	s.consume_charge()
-	expect(s.charges == 1 and s.stored and s.portrait.visible, "using one of two charges keeps Rosa ready")
+	expect(s.charges == 1 and s.stored, "same support doesn't stack: still 1 charge (Mark, Dec 30)")
+	expect(d.support_drops.size() == 1, "the duplicate stays on the ground")
+	clear_drops(d)
+	expect(s.portrait.visible, "Rosa ready with her one charge")
 	s.consume_charge()
 	expect(s.charges == 0 and not s.stored and not s.portrait.visible, "using the last charge empties Support")
 	var burn_kills := 0
@@ -297,7 +305,8 @@ func verify() -> void:
 	d.support_drop_pool = [s, support_b]
 	collect_drop(d, s)
 	collect_drop(d, s)
-	expect(d.equipped_support == s and s.charges == 2, "same support picked up again adds a charge (Rosa has 2)")
+	expect(d.equipped_support == s and s.charges == 1, "same support picked up again doesn't stack (Rosa has 1)")
+	clear_drops(d)
 	d.spawn_support_drop(d.feet, support_b)
 	d.step_support_drops(1.0)
 	expect(d.equipped_support == support_b, "picking up Support B replaces equipped Rosa")
@@ -322,7 +331,8 @@ func verify() -> void:
 
 	# Mid-toss: a landed drop under the player waits until the toss finishes.
 	collect_drop(d, s)
-	expect(s.charges == 2, "same-support pickup adds a charge again")
+	expect(s.charges == 1, "same-support pickup still doesn't stack")
+	clear_drops(d)
 	s.advance(0.02, true)
 	expect(d.toss.visible and d.equipped_support == s, "toss running for mid-toss pickup test")
 	d.spawn_support_drop(d.feet, support_b)

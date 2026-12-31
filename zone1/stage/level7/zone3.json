@@ -115,6 +115,13 @@
    "y": 81,
    "frames": 8,
    "fps": 4
+  },
+  {
+   "file": "z3_valance_ambient.png",
+   "x": 309,
+   "y": 74,
+   "frames": 8,
+   "fps": 4
   }
  ]
 }

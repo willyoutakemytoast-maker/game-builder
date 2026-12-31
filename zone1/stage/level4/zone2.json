@@ -116,5 +116,204 @@
    "frames": 8,
    "fps": 8
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z2_rear_brick.png",
+    "x": -240,
+    "y": 0,
+    "scroll": 0.85,
+    "z": -3
+   },
+   {
+    "file": "z2_conveyor_backrail.png",
+    "x": 1310,
+    "y": 213,
+    "scroll": 1,
+    "z": -1
+   },
+   {
+    "file": "z2_right_backrail.png",
+    "x": 2465,
+    "y": 213,
+    "scroll": 1,
+    "z": -1
+   },
+   {
+    "file": "z2_bottles_travel.png",
+    "x": 1310,
+    "y": 181,
+    "scroll": 1,
+    "z": -1,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_right_bottles_travel.png",
+    "x": 2465,
+    "y": 181,
+    "scroll": 1,
+    "z": -1,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_press_juice_flow_1.png",
+    "x": 738,
+    "y": 193,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_press_juice_flow_2.png",
+    "x": 1016,
+    "y": 193,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_rind_drip_1.png",
+    "x": 702,
+    "y": 202,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_rind_drip_2.png",
+    "x": 789,
+    "y": 202,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_rind_drip_3.png",
+    "x": 978,
+    "y": 201,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_rind_drip_4.png",
+    "x": 1066,
+    "y": 203,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_rind_drip_5.png",
+    "x": 1194,
+    "y": 203,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z2_lamp_light_1.png",
+    "x": 617,
+    "y": 3,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.14,
+    "pulse_speed": 1.1
+   },
+   {
+    "file": "z2_lamp_light_2.png",
+    "x": 882,
+    "y": 3,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.14,
+    "pulse_speed": 1.28
+   },
+   {
+    "file": "z2_lamp_light_3.png",
+    "x": 1155,
+    "y": 3,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.14,
+    "pulse_speed": 1.46
+   },
+   {
+    "file": "z2_lamp_light_4.png",
+    "x": 1814,
+    "y": 111,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.14,
+    "pulse_speed": 1.6400000000000001
+   },
+   {
+    "file": "z2_lamp_light_5.png",
+    "x": 2323,
+    "y": 111,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.14,
+    "pulse_speed": 1.82
+   },
+   {
+    "file": "z2_lamp_light_6.png",
+    "x": 83,
+    "y": 121,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.07,
+    "pulse_speed": 2.0
+   }
+  ],
+  "events": [
+   {
+    "file": "z2_pressure_steam.png",
+    "x": 1552,
+    "y": 54,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "every": [
+     45,
+     75
+    ],
+    "time": 2.0
+   }
+  ],
+  "ambient_replace": {
+   "z2_juicer_ambient.png": "living/z2_juicer_shaped.png"
+  }
+ }
 }

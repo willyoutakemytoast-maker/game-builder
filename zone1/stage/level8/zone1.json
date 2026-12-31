@@ -116,5 +116,148 @@
    "frames": 12,
    "fps": 4
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z1_city_plate.png",
+    "x": -240,
+    "y": 0,
+    "scroll": 0.85,
+    "z": -1
+   },
+   {
+    "file": "z1_city_window_group_1.png",
+    "x": 63,
+    "y": 144,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_2.png",
+    "x": 294,
+    "y": 117,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_3.png",
+    "x": 683,
+    "y": 153,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_4.png",
+    "x": 942,
+    "y": 213,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_5.png",
+    "x": 1190,
+    "y": 237,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_6.png",
+    "x": 1523,
+    "y": 255,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_7.png",
+    "x": 1826,
+    "y": 120,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_city_window_group_8.png",
+    "x": 2059,
+    "y": 216,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 2
+   },
+   {
+    "file": "z1_pinned_moon.png",
+    "x": 1224,
+    "y": 9,
+    "scroll": 1,
+    "z": -1
+   },
+   {
+    "file": "z1_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_street_floor.png",
+    "x": 0,
+    "y": 322,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_curtain_shaped.png",
+    "x": 284,
+    "y": 9,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 6
+   },
+   {
+    "file": "z1_pastry_dome_shaped.png",
+    "x": 205,
+    "y": 196,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 5
+   }
+  ],
+  "events": [
+   {
+    "file": "z1_rare_moonlit_cloud.png",
+    "x": 1070,
+    "y": 75,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 16,
+    "time": 6.0,
+    "every": [
+     50,
+     80
+    ]
+   }
+  ],
+  "ambient_replace": {
+   "z1_city_windows_ambient.png": "",
+   "z1_curtain_ambient.png": "",
+   "z1_pastry_dome_ambient.png": ""
+  }
+ }
 }

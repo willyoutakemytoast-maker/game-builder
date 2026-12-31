@@ -28,15 +28,18 @@
    "front": "z3_3A_front.png",
    "rect": [
     0,
-    334,
+    230,
     118,
-    61
+    100
    ],
    "exit": [
-    138,
-    365
+    59,
+    378
    ],
-   "face": "right"
+   "face": "right",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 0.595
   },
   {
    "id": "3B",
@@ -44,48 +47,58 @@
    "front": "z3_3B_front.png",
    "rect": [
     705,
-    240,
-    99,
-    85
+    230,
+    128,
+    100
    ],
    "exit": [
-    762,
-    365
+    769,
+    378
    ],
-   "face": "right"
+   "face": "right",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 0.595
   },
   {
    "id": "3C",
    "open": "z3_3C_open.png",
    "front": "z3_3C_front.png",
    "rect": [
-    1430,
-    334,
+    1019,
+    230,
     128,
-    61
+    100
    ],
    "exit": [
-    1570,
-    365
+    1083,
+    378
    ],
-   "face": "right"
+   "face": "right",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 0.595
   },
   {
    "id": "3D",
    "open": "z3_3D_open.png",
    "front": "z3_3D_front.png",
    "rect": [
-    2440,
-    334,
+    1792,
+    230,
     120,
-    61
+    100
    ],
    "exit": [
-    2422,
-    365
+    1852,
+    378
    ],
-   "face": "left"
+   "face": "left",
+   "frames": 6,
+   "fps": 12,
+   "scroll": 0.595
   }
  ],
- "ambient": []
+ "ambient": [],
+ "lane_top": 378
 }

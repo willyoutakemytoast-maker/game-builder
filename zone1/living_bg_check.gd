@@ -62,5 +62,53 @@ func _initialize() -> void:
 	for l in lj["layers"]:
 		names.append(str(l["file"]))
 	expect(names.find("z1_river_haze_light.png") > names.find("z1_far_skyline.png") and names.find("z1_river_haze_light.png") < names.find("z1_mid_world.png"), "L1Z1 haze sits between skyline and mid world")
+	# Animated strip on a parallax layer, a scrolled pulse, and a rare event.
+	n.build({"layers": [{"file": "sky.png", "x": 0, "y": 0, "scroll": 0.65, "frames": 2, "fps": 10.0},
+		{"file": "sky.png", "x": 0, "y": 0, "scroll": 0.65, "pulse": 0.2}],
+		"events": [{"file": "sky.png", "x": 100, "y": 0, "scroll": 0.35, "every": [1.0, 1.0], "time": 0.4, "blend": "add"}]}, "res://street")
+	var anim: Sprite2D = n.layers[0]["sprite"]
+	n.set_view(800.0)
+	expect(anim.position.x == 280.0, "animated strip follows its layer's scroll: %s" % anim.position.x)
+	var f0 := anim.frame
+	n.step(0.12)
+	expect(anim.frame != f0, "animated strip changes frame")
+	expect(n.layers[1]["sprite"].material is ShaderMaterial, "a layer can carry the light pulse")
+	var ev: Sprite2D = n.events[0]["sprite"]
+	expect(not ev.visible, "rare event hidden at start")
+	for i in 10:
+		n.step(0.1)
+	expect(ev.visible, "rare event plays after its wait")
+	expect(ev.position.x == 620.0, "rare event placed at its scroll: %s" % ev.position.x)
+	for i in 4:
+		n.step(0.1)
+	expect(not ev.visible, "rare event hides after it plays")
+	# QA fix request: a 2-frame strip wraps by one frame's width, on both edges.
+	n.build({"layers": [{"file": "sky.png", "x": 0, "y": 0, "scroll": 0.0, "drift": -1.0, "wrap": 100.0, "frames": 2, "fps": 10.0}],
+		"events": [{"file": "sky.png", "x": 100, "y": 0, "every": [1.0, 1.0], "time": 0, "frames": 2}]}, "res://street")
+	var wrapped: Dictionary = n.layers[0]
+	var ws: Sprite2D = wrapped["sprite"]
+	var fw: float = float(ws.texture.get_width()) / 2.0
+	for v in [0.0, 800.0]:
+		n.set_view(v)
+		wrapped["off"] = -fw + 10.0
+		n.set_view(v)
+		expect(ws.position.x == v - fw + 10.0, "2-frame strip stays until its frame leaves the left edge (cam %s: %s)" % [v, ws.position.x])
+		wrapped["off"] = -fw - 10.0
+		n.set_view(v)
+		expect(ws.position.x == v + 950.0, "2-frame strip leaving the left edge wraps by its frame width (cam %s: %s)" % [v, ws.position.x])
+		wrapped["off"] = 970.0
+		n.set_view(v)
+		expect(ws.position.x == v - fw + 10.0, "2-frame strip leaving the right edge wraps by its frame width (cam %s: %s)" % [v, ws.position.x])
+	# QA fix request: a time-0 event still plays and hides without NaN.
+	var ze: Dictionary = n.events[0]
+	var zs: Sprite2D = ze["sprite"]
+	n.step(1.0)
+	expect(zs.visible, "time-0 event plays after its wait")
+	n.step(0.0)
+	expect(is_finite(zs.modulate.a), "time-0 event alpha is finite with no elapsed time: %s" % zs.modulate.a)
+	n.step(0.001)
+	expect(zs.visible and is_finite(zs.modulate.a) and zs.frame >= 0 and zs.frame < zs.hframes, "time-0 event plays without NaN: alpha %s, frame %s" % [zs.modulate.a, zs.frame])
+	n.step(0.1)
+	expect(not zs.visible and ze["t"] < 0.0 and ze["wait"] > 0.0 and is_finite(zs.modulate.a), "time-0 event hides after playing and waits again without NaN")
 	print("living_bg_check: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
 	quit(0 if fails == 0 else 1)

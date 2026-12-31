@@ -121,5 +121,88 @@
    "x": 620,
    "y": 18
   }
+ },
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z2_far_sky_plate.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 0.2,
+    "z": -4
+   },
+   {
+    "file": "z2_cloud_drift.png",
+    "x": 620,
+    "y": 18,
+    "scroll": 0.25,
+    "drift": -5,
+    "wrap": 1216,
+    "z": -3
+   },
+   {
+    "file": "z2_world_plate.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_street_floor.png",
+    "x": 0,
+    "y": 325,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_shack_lantern_light.png",
+    "x": 604,
+    "y": 190,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.16,
+    "pulse_speed": 1.7
+   },
+   {
+    "file": "z2_standing_lantern_light.png",
+    "x": 1360,
+    "y": 271,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.16,
+    "pulse_speed": 1.3
+   },
+   {
+    "file": "z2_cove_teal_ripple.png",
+    "x": 12,
+    "y": 247,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "alpha": 0.65,
+    "frames": 8,
+    "fps": 5
+   }
+  ],
+  "events": [
+   {
+    "file": "z2_wave_surge.png",
+    "x": 1604,
+    "y": 273,
+    "scroll": 1,
+    "z": 0,
+    "every": [
+     40,
+     70
+    ],
+    "time": 2.0,
+    "frames": 8,
+    "alpha": 0.9
+   }
+  ],
+  "ambient_replace": {}
  }
 }

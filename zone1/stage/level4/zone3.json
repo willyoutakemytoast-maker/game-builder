@@ -116,5 +116,77 @@
    "frames": 8,
    "fps": 4
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z3_rear_marble.png",
+    "x": -240,
+    "y": 0,
+    "scroll": 0.85,
+    "z": -3
+   },
+   {
+    "file": "z3_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z3_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z3_fountain_flow.png",
+    "x": 45,
+    "y": 35,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z3_fountain_contact_light.png",
+    "x": 83,
+    "y": 227,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "alpha": 0.48
+   },
+   {
+    "file": "z3_fountain_contact_light.png",
+    "x": 83,
+    "y": 227,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.08,
+    "pulse_speed": 1.25
+   }
+  ],
+  "events": [
+   {
+    "file": "z3_window_glint.png",
+    "x": 788,
+    "y": 41,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "time": 1.3,
+    "every": [
+     50,
+     85
+    ]
+   }
+  ],
+  "ambient_replace": {
+   "z3_fountain_ambient.png": ""
+  }
+ }
 }

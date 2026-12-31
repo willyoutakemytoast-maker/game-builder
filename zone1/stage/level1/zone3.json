@@ -124,5 +124,67 @@
    "frames": 10,
    "fps": 8
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z3_far_sky.png",
+    "x": -1120,
+    "y": 0,
+    "scroll": 0.35,
+    "z": -4
+   },
+   {
+    "file": "z3_eclipse.png",
+    "x": 325,
+    "y": 1,
+    "scroll": 0.35,
+    "z": -3
+   },
+   {
+    "file": "z3_eclipse_ring_light.png",
+    "x": 325,
+    "y": 1,
+    "scroll": 0.35,
+    "z": -3,
+    "pulse": 0.22,
+    "pulse_speed": 1.4,
+    "blend": "add"
+   },
+   {
+    "file": "z3_red_clouds_sky.png",
+    "x": 447,
+    "y": 22,
+    "scroll": 0.35,
+    "z": -3,
+    "frames": 12,
+    "fps": 5
+   },
+   {
+    "file": "z3_far_skyline.png",
+    "x": -640,
+    "y": 4,
+    "scroll": 0.65,
+    "z": -2
+   },
+   {
+    "file": "z3_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1.0,
+    "z": 0
+   },
+   {
+    "file": "z3_street_floor.png",
+    "x": 0,
+    "y": 322,
+    "scroll": 1.0,
+    "z": 0
+   }
+  ],
+  "ambient_replace": {
+   "z3_red_clouds_ambient.png": ""
+  }
+ }
 }

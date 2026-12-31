@@ -87,13 +87,6 @@
    "face": "left"
   }
  ],
- "ambient": [
-  {
-   "file": "z2_central_cloud_ambient.png",
-   "x": 810,
-   "y": 18,
-   "frames": 12,
-   "fps": 4
-  }
- ]
+ "ambient": [],
+ "lane_top": 400
 }

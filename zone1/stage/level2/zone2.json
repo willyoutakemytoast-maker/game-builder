@@ -116,5 +116,98 @@
    "frames": 8,
    "fps": 4
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z2_city_sky.png",
+    "x": -640,
+    "y": 0,
+    "scroll": 0.65,
+    "z": -3
+   },
+   {
+    "file": "z2_city_windows_1.png",
+    "x": 330,
+    "y": 56,
+    "scroll": 0.65,
+    "z": -2,
+    "frames": 8,
+    "fps": 4
+   },
+   {
+    "file": "z2_city_windows_2.png",
+    "x": 790,
+    "y": 56,
+    "scroll": 0.65,
+    "z": -2,
+    "frames": 8,
+    "fps": 4
+   },
+   {
+    "file": "z2_city_windows_3.png",
+    "x": 1540,
+    "y": 56,
+    "scroll": 0.65,
+    "z": -2,
+    "frames": 8,
+    "fps": 4
+   },
+   {
+    "file": "z2_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_lamp_light.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0,
+    "pulse": 0.15,
+    "pulse_speed": 1.1,
+    "blend": "add"
+   },
+   {
+    "file": "z2_bottle_light.png",
+    "x": 1210,
+    "y": 104,
+    "scroll": 1,
+    "z": 0,
+    "pulse": 0.23,
+    "pulse_speed": 1.7,
+    "blend": "add"
+   }
+  ],
+  "events": [
+   {
+    "file": "z2_city_rare_twinkle.png",
+    "x": 1300,
+    "y": 78,
+    "scroll": 0.65,
+    "z": -1,
+    "frames": 1,
+    "every": [
+     50,
+     80
+    ],
+    "time": 1.4,
+    "blend": "add",
+    "alpha": 0.55
+   }
+  ],
+  "ambient_replace": {
+   "z2_city_window_ambient.png": ""
+  }
+ }
 }

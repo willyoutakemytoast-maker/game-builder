@@ -116,5 +116,83 @@
    "frames": 8,
    "fps": 5
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z2_burning_city_plate.png",
+    "x": 2010,
+    "y": 0,
+    "scroll": 0.85,
+    "z": -1
+   },
+   {
+    "file": "z2_rooftop_fire_1.png",
+    "x": 2101,
+    "y": 176,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z2_rooftop_fire_2.png",
+    "x": 2164,
+    "y": 211,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z2_rooftop_fire_3.png",
+    "x": 2256,
+    "y": 161,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z2_rooftop_smoke.png",
+    "x": 2163,
+    "y": 162,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "fps": 6
+   },
+   {
+    "file": "z2_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_street_floor.png",
+    "x": 0,
+    "y": 322,
+    "scroll": 1,
+    "z": 0
+   }
+  ],
+  "events": [
+   {
+    "file": "z2_rare_rooftop_embers.png",
+    "x": 2155,
+    "y": 164,
+    "scroll": 0.85,
+    "z": -1,
+    "frames": 12,
+    "time": 2.2,
+    "every": [
+     50,
+     80
+    ]
+   }
+  ],
+  "ambient_replace": {}
+ }
 }

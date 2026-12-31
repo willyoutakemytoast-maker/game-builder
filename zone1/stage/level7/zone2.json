@@ -87,5 +87,20 @@
    "face": "left"
   }
  ],
- "ambient": []
+ "ambient": [
+  {
+   "file": "z2_scenic_lava_ambient.png",
+   "x": 1585,
+   "y": 55,
+   "frames": 12,
+   "fps": 8
+  },
+  {
+   "file": "z2_pc_fans_ambient.png",
+   "x": 2497,
+   "y": 163,
+   "frames": 4,
+   "fps": 12
+  }
+ ]
 }

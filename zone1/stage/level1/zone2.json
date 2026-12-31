@@ -116,5 +116,90 @@
    "frames": 10,
    "fps": 8
   }
- ]
+ ],
+ "lane_top": 380,
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z2_far_sky.png",
+    "x": -1120,
+    "y": 0,
+    "scroll": 0.35,
+    "z": -4
+   },
+   {
+    "file": "z2_far_skyline.png",
+    "x": -640,
+    "y": 4,
+    "scroll": 0.65,
+    "z": -2
+   },
+   {
+    "file": "z2_furnace_1_light.png",
+    "x": 1170,
+    "y": 189,
+    "frames": 6,
+    "fps": 6,
+    "scroll": 0.65,
+    "z": -1,
+    "blend": "add",
+    "alpha": 0.65
+   },
+   {
+    "file": "z2_furnace_2_light.png",
+    "x": 1796,
+    "y": 208,
+    "frames": 6,
+    "fps": 6,
+    "scroll": 0.65,
+    "z": -1,
+    "blend": "add",
+    "alpha": 0.65
+   },
+   {
+    "file": "z2_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1.0,
+    "z": 0
+   },
+   {
+    "file": "z2_street_floor.png",
+    "x": 0,
+    "y": 322,
+    "scroll": 1.0,
+    "z": 0
+   },
+   {
+    "file": "z2_opium_pendant_light.png",
+    "x": 619,
+    "y": 121,
+    "scroll": 1.0,
+    "z": 0,
+    "pulse": 0.17,
+    "pulse_speed": 1.6
+   }
+  ],
+  "events": [
+   {
+    "file": "z2_distant_lightning.png",
+    "x": 580,
+    "y": 13,
+    "scroll": 0.35,
+    "z": -3,
+    "every": [
+     45,
+     80
+    ],
+    "time": 0.42,
+    "frames": 1,
+    "blend": "add",
+    "alpha": 0.4
+   }
+  ],
+  "ambient_replace": {
+   "z2_factory_smoke_ambient.png": "living/z2_factory_smoke_shaped.png"
+  }
+ }
 }

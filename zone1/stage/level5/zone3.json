@@ -109,5 +109,102 @@
    "frames": 8,
    "fps": 6
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z3_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z3_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z3_left_steam_rise.png",
+    "x": 420,
+    "y": 121,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 6
+   },
+   {
+    "file": "z3_middle_steam_rise.png",
+    "x": 796,
+    "y": 104,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 6
+   },
+   {
+    "file": "z3_right_steam_rise.png",
+    "x": 1277,
+    "y": 117,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 6
+   },
+   {
+    "file": "z3_left_burner_fire.png",
+    "x": 432,
+    "y": 233,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z3_right_burner_fire.png",
+    "x": 1319,
+    "y": 232,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z3_hearth_fire.png",
+    "x": 1868,
+    "y": 119,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z3_hearth_light.png",
+    "x": 1868,
+    "y": 119,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "alpha": 0.28
+   },
+   {
+    "file": "z3_hearth_light.png",
+    "x": 1868,
+    "y": 119,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.12,
+    "pulse_speed": 1.7
+   }
+  ],
+  "events": [],
+  "ambient_replace": {
+   "z3_left_pan_steam_ambient.png": "",
+   "z3_right_pan_steam_ambient.png": ""
+  }
+ }
 }

@@ -91,11 +91,15 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 	if ambient_on:
 		var amb: Array = data.get("ambient", []).duplicate(true)
 		var lv: Dictionary = data.get("living", {})
-		if living_on and not lv.is_empty():
+		# Same condition as LivingBG.attach(), independent of call order.
+		# Load at runtime: living_bg.gd already preloads this script.
+		if living_on and not lv.is_empty() and not load("res://fx/living_bg.gd").zone_config(level, zone).is_empty():
 			var rep: Dictionary = lv.get("ambient_replace", {})
 			for a in amb:
 				if rep.has(str(a.get("file", ""))):
 					a["file"] = rep[str(a["file"])]
+			# A replacement of "" retires that loop (its motion moved into a layer).
+			amb = amb.filter(func(a): return not str(a.get("file", "")).is_empty())
 			amb.append_array(lv.get("ambient_add", []))
 		for a in amb:
 			var at := _tex(dir, str(a.get("file", "")))
@@ -140,17 +144,42 @@ func build(level: int, zone: int, actors: Node2D) -> void:
 				front.offset = Vector2(float(rect[0]) - ex.x, float(rect[1]) + TOP - ex.y - 1.0)
 				front.position = ex + Vector2(0, 1.0)
 				actors.add_child(front)
+			var sp0 := _spawn_point(rect, exit)
 			doors.append({"id": str(d.get("id", "")), "sprite": spr, "front": front,
-				"exit": _spawn_point(rect, exit), "enemy": null,
-				"face": str(d.get("face", "right")), "t": -1.0, "used_wave": -1})
+				"exit": sp0, "enemy": null,
+				"face": str(d.get("face", "right")), "t": -1.0, "used_wave": -1,
+				"scroll": float(d.get("scroll", 1.0)), "x0": spr.position.x, "exit_x0": sp0.x})
+	set_view(_view_left)
+
+
+# Doors set in a slower-scrolling layer (Level 6 rock plates: "scroll" < 1,
+# rect in that layer's coordinates) move with it, so the opening stays fixed to
+# the rocks; the enemy still appears at the foot of the opening.
+var _view_left := 0.0
+func set_view(left: float) -> void:
+	_view_left = left
+	for d in doors:
+		var sc: float = d.get("scroll", 1.0)
+		if sc >= 1.0:
+			continue
+		var dx := roundf(left * (1.0 - sc))
+		d["sprite"].position.x = d["x0"] + dx
+		d["exit"] = Vector2(d["exit_x0"] + dx, d["exit"].y)
+		if d["front"] != null and is_instance_valid(d["front"]):
+			d["front"].position.x = d["exit_x0"] + dx
 
 
 # Where the enemy appears: at the foot of the doorway (just onto the floor),
 # under the exit's x, so he walks out of the door rather than popping up on
 # the floor in front of it.
 const FLOOR_TOP := 377.0
+# The exit's own y counts too when it is lower (Kane, Dec 30: L6Z2 exits at 400);
+# demo.gd also keeps every door spawn on or in front of the zone's back limit.
 func _spawn_point(rect: Array, exit: Array) -> Vector2:
-	return Vector2(float(exit[0]), maxf(float(rect[1]) + float(rect[3]) + TOP + 4.0, FLOOR_TOP))
+	var y := maxf(float(rect[1]) + float(rect[3]) + TOP + 4.0, FLOOR_TOP)
+	if exit.size() > 1:
+		y = maxf(y, float(exit[1]))
+	return Vector2(float(exit[0]), y)
 
 
 # The enemy using this door stays hidden until the doors are part open.

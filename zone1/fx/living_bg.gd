@@ -6,6 +6,12 @@ extends Node2D
 # Built from a zone json "living" entry, all parts optional:
 #   "layers":    [{"file", "x", "y", "scroll", "drift", "wrap", "z", "alpha", "blend"}]
 #                alpha: node opacity (default 1); blend "add" for pure light.
+#                "frames"/"fps": an animated strip that moves with this layer's
+#                scroll (e.g. furnace flicker on the skyline); "pulse": amount
+#                gives it the additive light pulse at that scroll.
+#   "events":    [{"file", "x", "y", "scroll", "every": [min, max], "time",
+#                "frames", "blend", "alpha"}]  rare one-shot (lightning, flash):
+#                hidden, then plays once (fade in/out) at a random interval.
 #                scroll < 1 trails the camera (far sky); drift px/s; wrap = width
 #                to loop over (0 = no wrap). Only for Kane's painted-complete
 #                layers, never a cut-out of a flat backdrop.
@@ -49,7 +55,8 @@ const LEVEL_DIRS := {1: "res://stage/level1", 2: "res://stage/level2", 3: "res:/
 static var _ripple_shader: Shader
 static var _pulse_shader: Shader
 
-var layers: Array = []     # [{sprite, x, scroll, drift, wrap, off}]
+var layers: Array = []     # [{sprite, x, scroll, drift, wrap, off, fps, t}]
+var events: Array = []     # [{sprite, cfg, wait, t}] rare one-shots (also in layers for placement)
 var sways: Array = []      # [{sprite, base, amp, speed}]
 var spot: Sprite2D = null
 var spot_cfg := {}
@@ -95,7 +102,7 @@ static func zone_config(level: int, zone: int) -> Dictionary:
 	var cfg: Dictionary = data["living"]
 	var dir: String = LEVEL_DIRS[level].path_join(str(cfg.get("dir", "living")))
 	for l in cfg.get("layers", []):
-		if not ResourceLoader.exists(dir.path_join(str(l.get("file", "")))):
+		if not _has_art(dir.path_join(str(l.get("file", "")))):
 			push_warning("living background L%dZ%d: missing layer %s; keeping the flat backdrop" % [level, zone, str(l.get("file", ""))])
 			return {}
 	if cfg.get("layers", []).is_empty():
@@ -123,6 +130,7 @@ func clear() -> void:
 	for c in get_children():
 		c.queue_free()
 	layers.clear()
+	events.clear()
 	sways.clear()
 	spot = null
 	spot_cfg = {}
@@ -136,14 +144,20 @@ func build(cfg: Dictionary, dir: String) -> void:
 		var s := _sprite(dir, l)
 		if s == null:
 			continue
-		s.z_index = int(l.get("z", 0))
-		s.modulate.a = float(l.get("alpha", 1.0))
-		if str(l.get("blend", "")) == "add":
-			var cm := CanvasItemMaterial.new()
-			cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-			s.material = cm
+		_layer_look(s, l)
 		layers.append({"sprite": s, "x": float(l.get("x", 0)), "scroll": float(l.get("scroll", 1.0)),
-			"drift": float(l.get("drift", 0.0)), "wrap": float(l.get("wrap", 0.0)), "off": 0.0})
+			"drift": float(l.get("drift", 0.0)), "wrap": float(l.get("wrap", 0.0)), "off": 0.0,
+			"fps": float(l.get("fps", 0.0)), "t": 0.0})
+	for e in cfg.get("events", []):
+		var s := _sprite(dir, e)
+		if s == null:
+			continue
+		_layer_look(s, e)
+		s.visible = false
+		var entry := {"sprite": s, "x": float(e.get("x", 0)), "scroll": float(e.get("scroll", 1.0)),
+			"drift": 0.0, "wrap": 0.0, "off": 0.0, "fps": float(e.get("fps", 0.0)), "t": 0.0}
+		layers.append(entry)
+		events.append({"sprite": s, "cfg": e, "wait": _rand_every(e), "t": -1.0, "alpha": s.modulate.a})
 	for r in cfg.get("ripple", []):
 		var s := _sprite(dir, r)
 		if s != null:
@@ -170,14 +184,81 @@ func build(cfg: Dictionary, dir: String) -> void:
 	_place()
 
 
+# Opacity, additive blend, animation frames or light pulse for a layer.
+func _layer_look(s: Sprite2D, l: Dictionary) -> void:
+	s.z_index = int(l.get("z", 0))
+	s.hframes = maxi(1, int(l.get("frames", 1)))
+	if s.has_meta("grid"):
+		var g: Vector2i = s.get_meta("grid")
+		s.hframes = g.x
+		s.vframes = g.y
+	s.set_meta("count", maxi(1, int(l.get("frames", 1))))
+	s.modulate.a = float(l.get("alpha", 1.0))
+	if l.has("pulse"):
+		s.material = pulse_material(float(l.get("pulse", 0.18)), float(l.get("pulse_speed", 1.6)))
+	elif str(l.get("blend", "")) == "add":
+		var cm := CanvasItemMaterial.new()
+		cm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		s.material = cm
+
+
+static func _rand_every(e: Dictionary) -> float:
+	var ev: Array = e.get("every", [40.0, 70.0])
+	return randf_range(float(ev[0]), float(ev[1]))
+
+
+static func _has_art(path: String) -> bool:
+	return ResourceLoader.exists(path) or FileAccess.file_exists(path)
+
+
+# Widest texture every phone GPU loads. Kane's animated strips wider than this
+# (L5Z2 churns, L7Z1 cable packets: 9192-9600 px) are imported as Image
+# resources (not textures) and their frames re-stacked into rows here on load. Same
+# pixels, same frame order; only how the cells sit in GPU memory changes.
+const MAX_TEX := 8192
+
+
+# Texture for a layer, plus how its frames are laid out: [texture, cols, rows].
+static func strip_texture(path: String, frames: int) -> Array:
+	var tex: Texture2D = null
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var r = load(path)
+		if r is Image:                    # imported as "Image" (the wide strips)
+			img = r
+		elif r is Texture2D:
+			tex = r
+			if tex.get_width() <= MAX_TEX:
+				return [tex, frames, 1]
+			img = tex.get_image()
+	if img == null and FileAccess.file_exists(path):
+		img = Image.load_from_file(path)  # not imported (tests, user://)
+	if img == null:
+		return [tex, frames, 1]
+	if img.get_width() <= MAX_TEX or frames <= 1:
+		return [ImageTexture.create_from_image(img), frames, 1]
+	var cw := img.get_width() / frames
+	var cols := maxi(1, MAX_TEX / cw)
+	var rows := ceili(float(frames) / float(cols))
+	cols = ceili(float(frames) / float(rows))     # balance the rows
+	var grid := Image.create_empty(cols * cw, rows * img.get_height(), false, img.get_format())
+	for i in frames:
+		grid.blit_rect(img, Rect2i(i * cw, 0, cw, img.get_height()),
+			Vector2i((i % cols) * cw, (i / cols) * img.get_height()))
+	return [ImageTexture.create_from_image(grid), cols, rows]
+
+
 func _sprite(dir: String, d: Dictionary) -> Sprite2D:
 	var path := dir.path_join(str(d.get("file", "")))
-	if str(d.get("file", "")).is_empty() or not ResourceLoader.exists(path):
+	if str(d.get("file", "")).is_empty() or not _has_art(path):
 		if not str(d.get("file", "")).is_empty():
 			push_warning("living background: missing %s; skipped" % path)
 		return null
 	var s := Sprite2D.new()
-	s.texture = load(path)
+	var st := strip_texture(path, maxi(1, int(d.get("frames", 1))))
+	s.texture = st[0]
+	if int(st[2]) > 1:
+		s.set_meta("grid", Vector2i(int(st[1]), int(st[2])))
 	s.centered = false
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.position = Vector2(float(d.get("x", 0)), float(d.get("y", 0)) + TOP)
@@ -202,7 +283,7 @@ func _place() -> void:
 		if l["wrap"] > 0.0:
 			# Wrap around the view (Game Builder fix): starts at its json x at
 			# camera 0 and keeps crossing the visible 960 px at every camera.
-			var w: float = l["sprite"].texture.get_width()
+			var w: float = float(l["sprite"].texture.get_width()) / float(l["sprite"].hframes)
 			var span: float = maxf(l["wrap"], 960.0 + w)
 			x = _view_left - w + fposmod(x - _view_left + w, span)
 		l["sprite"].position.x = roundf(x)
@@ -213,6 +294,29 @@ func step(dt: float) -> void:
 	for l in layers:
 		if l["drift"] != 0.0:
 			l["off"] += l["drift"] * dt
+		var n: int = l["sprite"].get_meta("count", l["sprite"].hframes)
+		if l["fps"] > 0.0 and n > 1:
+			l["t"] += dt
+			l["sprite"].frame = int(l["t"] * l["fps"]) % n
+	for e in events:
+		var sp: Sprite2D = e["sprite"]
+		if e["t"] < 0.0:
+			e["wait"] -= dt
+			if e["wait"] <= 0.0:
+				e["t"] = 0.0
+				sp.visible = true
+		else:
+			e["t"] += dt
+			var dur := maxf(0.01, float(e["cfg"].get("time", 0.4)))
+			var a := clampf(e["t"] / dur, 0.0, 1.0)
+			sp.modulate.a = e["alpha"] * minf(1.0, minf(a, 1.0 - a) * 5.0)
+			var n: int = sp.get_meta("count", sp.hframes)
+			if n > 1:
+				sp.frame = mini(n - 1, int(a * n))
+			if e["t"] >= dur:
+				e["t"] = -1.0
+				sp.visible = false
+				e["wait"] = _rand_every(e["cfg"])
 	for w in sways:
 		w["sprite"].position = w["base"] + Vector2(roundf(sin(_clock * w["speed"]) * w["amp"]), 0)
 	if spot != null:
@@ -223,7 +327,7 @@ func step(dt: float) -> void:
 				spot.visible = true
 		else:
 			spot_t += dt
-			var dur := float(spot_cfg.get("time", 6.0))
+			var dur := maxf(0.01, float(spot_cfg.get("time", 6.0)))
 			var a := clampf(spot_t / dur, 0.0, 1.0)
 			spot.position.x = roundf(lerpf(float(spot_cfg.get("from", 200)), float(spot_cfg.get("to", 2000)), a))
 			# Fade in and out over the first and last fifth; subtle overall.

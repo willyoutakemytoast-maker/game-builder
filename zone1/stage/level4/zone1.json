@@ -116,5 +116,196 @@
    "frames": 8,
    "fps": 6
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z1_far_sky.png",
+    "x": -1120,
+    "y": 0,
+    "scroll": 0.35,
+    "z": -4
+   },
+   {
+    "file": "z1_far_orchard_refinery.png",
+    "x": -640,
+    "y": 4,
+    "scroll": 0.65,
+    "z": -2
+   },
+   {
+    "file": "z1_refinery_light.png",
+    "x": 1628,
+    "y": 39,
+    "scroll": 0.65,
+    "z": -2,
+    "blend": "add",
+    "pulse": 0.13,
+    "pulse_speed": 1.6
+   },
+   {
+    "file": "z1_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_portal_light.png",
+    "x": 50,
+    "y": 119,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.15,
+    "pulse_speed": 1.8
+   },
+   {
+    "file": "z1_farm_pane_light.png",
+    "x": 1465,
+    "y": 111,
+    "scroll": 1,
+    "z": 0,
+    "blend": "add",
+    "pulse": 0.09,
+    "pulse_speed": 1.4
+   },
+   {
+    "file": "z1_lemon_drip_01.png",
+    "x": 371,
+    "y": 115,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_02.png",
+    "x": 535,
+    "y": 84,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_03.png",
+    "x": 720,
+    "y": 159,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_04.png",
+    "x": 806,
+    "y": 121,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_05.png",
+    "x": 968,
+    "y": 157,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_06.png",
+    "x": 1038,
+    "y": 193,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_07.png",
+    "x": 754,
+    "y": 192,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_08.png",
+    "x": 1729,
+    "y": 110,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_09.png",
+    "x": 1715,
+    "y": 173,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_10.png",
+    "x": 1849,
+    "y": 110,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_11.png",
+    "x": 1960,
+    "y": 160,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   },
+   {
+    "file": "z1_lemon_drip_12.png",
+    "x": 2002,
+    "y": 125,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 8
+   }
+  ],
+  "events": [
+   {
+    "file": "z1_rare_fireflies.png",
+    "x": 1010,
+    "y": 181,
+    "scroll": 1,
+    "z": 0,
+    "every": [
+     45,
+     75
+    ],
+    "time": 2.0,
+    "frames": 8
+   }
+  ],
+  "ambient_replace": {
+   "z1_west_fruit_ambient.png": "living/z1_west_fruit_shaped.png",
+   "z1_mid_fruit_ambient.png": "living/z1_mid_fruit_shaped.png",
+   "z1_east_fruit_ambient.png": "living/z1_east_fruit_shaped.png"
+  }
+ }
 }

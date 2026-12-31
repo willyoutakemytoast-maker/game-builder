@@ -572,11 +572,12 @@ func play_muffin_toss() -> void:
 
 
 # From the results screen: on to the next level, keeping lives, continues,
-# the hero and the support slot.
+# the hero and the equipped support with its charges. Support drops left on
+# the ground stay behind (Mark, Dec 30); between zones they still carry.
 func start_level(level: int) -> void:
 	current_level = clampi(level, 1, LAST_LEVEL)
 	_keep_lives_once = true
-	load_zone(1, true)
+	load_zone(1, true, false)
 
 
 func debug_goto(level: int, zone: int) -> void:
@@ -1148,7 +1149,11 @@ const SUPPORT_DROP_CHANCE := 0.10
 const SUPPORT_DROP_FALL := 0.65
 const STREET_MIN_X := 54.0
 const STREET_MAX_X := 2186.0
-const STREET_TOP_Y := 373.0
+const STREET_TOP_DEFAULT := 373.0
+# Back limit of the walkable street, per zone (zone json "lane_top", Mark's
+# 0.48 playtest: players walked into the background). Everything that clamps
+# to the street reads this; the depth scale still uses the fixed 373.
+var STREET_TOP_Y := STREET_TOP_DEFAULT
 const STREET_BOTTOM_Y := 520.0
 const ZONE2_STREET_MAX_X := 2506.0
 
@@ -1296,9 +1301,12 @@ func step_support_drops(dt: float) -> void:
 
 # One support slot: picking up a different support replaces the equipped one,
 # clearing the old support's unused charges and giving the new one 1 charge.
-# Picking up the same support again adds a charge.
+# The same support you already hold with charges left does not stack (Mark,
+# Dec 30): the duplicate stays on the ground. With 0 charges it refills to 1.
 func collect_support_drop(drop: Sprite2D) -> void:
 	var who = drop.get_meta("support")
+	if who != null and is_instance_valid(who) and who == equipped_support and support_charge_count(who) > 0:
+		return
 	support_drops.erase(drop)
 	drop.queue_free()
 	if who == null or not is_instance_valid(who):
@@ -1819,11 +1827,22 @@ func _process(delta: float) -> void:
 		_step_zone2_props(delta, prop_swing)
 	fight(delta, yo, bonk)
 
+# The zone's back limit: "lane_top" in stage/levelN/zoneM.json, else 373.
+func zone_lane_top(level: int, zone: int) -> float:
+	var path: String = "res://stage/level%d/zone%d.json" % [level, zone]
+	if not FileAccess.file_exists(path):
+		return STREET_TOP_DEFAULT
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) != TYPE_DICTIONARY:
+		return STREET_TOP_DEFAULT
+	return clampf(float(d.get("lane_top", STREET_TOP_DEFAULT)), STREET_TOP_DEFAULT, STREET_BOTTOM_Y - 60.0)
+
+
 # carry_support: moving on to the next zone of the level. The support the player
 # holds keeps its charges, and support drops still on the ground (a mini-boss
 # drop the player walked past) are waiting at the start of the next zone, so the
 # player still chooses whether to swap. A fresh level start (carry false) resets.
-func load_zone(zone_num: int, carry_support: bool = false) -> void:
+func load_zone(zone_num: int, carry_support: bool = false, carry_drops: bool = true) -> void:
 	var carried = null
 	var carried_charges := 0
 	var carried_drops: Array = []
@@ -1832,9 +1851,10 @@ func load_zone(zone_num: int, carry_support: bool = false) -> void:
 			carried = equipped_support
 			carried_charges = support_charge_count(carried)
 		for drop in support_drops:
-			if is_instance_valid(drop) and drop.get_meta("support") != null:
+			if carry_drops and is_instance_valid(drop) and drop.get_meta("support") != null:
 				carried_drops.append(drop.get_meta("support"))
 	current_zone = clampi(zone_num, 1, 3)
+	STREET_TOP_Y = zone_lane_top(current_level, current_zone)
 	if is_instance_valid(bonus_layer):
 		bonus_layer.queue_free()
 	bonus = null
@@ -2252,7 +2272,7 @@ func refresh() -> void:
 	var max_street_x: float = street_max_x()
 	var max_cam_left: float = 1600.0 if (current_zone >= 2 or current_level >= 2) else 1280.0
 	feet.x = clampf(feet.x, 54.0, max_street_x)
-	feet.y = clampf(feet.y, 373.0, 520.0)
+	feet.y = clampf(feet.y, STREET_TOP_Y, STREET_BOTTOM_Y)
 	actor.position = feet.round()
 	apply_depth_scale(actor, feet.y)
 	_apply_player_launch_visual()
@@ -2272,6 +2292,8 @@ func refresh() -> void:
 		zone3_street.set_view(left)
 	else:
 		$Street.set_view(left)
+	if is_instance_valid(dressing):
+		dressing.set_view(left)
 	# Level 2 Zone 3: the last wave is done, the freight lift is the way out.
 	if current_level == 8 and current_zone == 3 and wave_index >= waves.size() and not wave_active and gate_state == "closed" \
 			and is_instance_valid(fox) and not fox.asleep() and not fox.active() and feet.x >= 1900.0:
@@ -3678,7 +3700,10 @@ func _door_entry(spec: Array, entry: String, arch: String, rank: String) -> bool
 	if d.is_empty():
 		return false
 	dressing.open_door(d, wave_id)
-	var e := spawn_thug(d["exit"], int(spec[3]), spec[0], spec[1], entry, arch, rank)
+	# Never spawn behind the zone's back limit (L6Z2: 400, below the lava band).
+	var at: Vector2 = d["exit"]
+	at.y = maxf(at.y, STREET_TOP_Y + 4.0)
+	var e := spawn_thug(at, int(spec[3]), spec[0], spec[1], entry, arch, rank)
 	if is_instance_valid(e):
 		e.flip_h = str(d["face"]) == "right"
 		e.set_meta("door", str(d["id"]))
@@ -6270,26 +6295,26 @@ func approach_spot(e: Thug, side: int) -> Vector2:
 	var y_spread := 0.0 if rank == 0 else (7.0 if rank % 2 == 1 else -7.0)
 	if "archetype_id" in e and e.archetype_id == "heavy":
 		# Heavy Thug marches straight into haymaker range immediately
-		return Vector2(feet.x + side * 54.0, clampf(feet.y + y_spread, 373.0, 520.0))
+		return Vector2(feet.x + side * 54.0, clampf(feet.y + y_spread, STREET_TOP_Y, STREET_BOTTOM_Y))
 	if "archetype_id" in e and e.archetype_id == "speed":
 		# Speed Thug sprints straight into close boxer jab range immediately
-		return Vector2(feet.x + side * 44.0, clampf(feet.y + y_spread, 373.0, 520.0))
+		return Vector2(feet.x + side * 44.0, clampf(feet.y + y_spread, STREET_TOP_Y, STREET_BOTTOM_Y))
 	# If nobody is attacking the player's opposite side, wrap around to sandwich & attack!
 	if rank == 1 and opposite_count == 0 and e.get_meta("entered", false):
 		var bounds := wave_bounds()
 		var wrap_x := clampf(feet.x - side * 48.0, bounds.x, bounds.y)
 		if absf(wrap_x - feet.x) >= 34.0:
 			var pass_dir := 1.0 if (e.position.y >= feet.y) else -1.0
-			var wrap_y := feet.y if absf(e.position.x - wrap_x) < 36.0 else clampf(feet.y + pass_dir * 44.0, 373.0, 520.0)
+			var wrap_y := feet.y if absf(e.position.x - wrap_x) < 36.0 else clampf(feet.y + pass_dir * 44.0, STREET_TOP_Y, STREET_BOTTOM_Y)
 			return Vector2(wrap_x, wrap_y)
 	# In active combat, Standard Thugs ALSO rush straight into punching range together (no waiting!)
 	if player_engaged:
 		var close_x := 46.0 + 5.0 * mini(rank, 2)
-		return Vector2(feet.x + side * close_x, clampf(feet.y + y_spread, 373.0, 520.0))
+		return Vector2(feet.x + side * close_x, clampf(feet.y + y_spread, STREET_TOP_Y, STREET_BOTTOM_Y))
 	var y := feet.y
 	if rank > 0:
 		y += 30.0 if rank % 2 == 1 else -30.0
-	return Vector2(feet.x + side * (54 + 52 * rank), clampf(y, 373, 520))
+	return Vector2(feet.x + side * (54 + 52 * rank), clampf(y, STREET_TOP_Y, STREET_BOTTOM_Y))
 
 
 # ===================================================================

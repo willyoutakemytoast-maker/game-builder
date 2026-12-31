@@ -109,5 +109,78 @@
    "frames": 8,
    "fps": 8
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z1_far_sky.png",
+    "x": -1120,
+    "y": 0,
+    "scroll": 0.35,
+    "z": -4
+   },
+   {
+    "file": "z1_far_sea.png",
+    "x": -640,
+    "y": 255,
+    "scroll": 0.65,
+    "z": -2
+   },
+   {
+    "file": "z1_wave_crests.png",
+    "x": 1415,
+    "y": 264,
+    "scroll": 0.65,
+    "z": -2,
+    "frames": 8,
+    "fps": 8
+   },
+   {
+    "file": "z1_moon_reflection_light.png",
+    "x": 973,
+    "y": 267,
+    "scroll": 0.35,
+    "z": -1,
+    "blend": "add",
+    "alpha": 0.95
+   },
+   {
+    "file": "z1_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   }
+  ],
+  "events": [
+   {
+    "file": "z1_rare_flare.png",
+    "x": 770,
+    "y": 92,
+    "scroll": 0.35,
+    "z": -3,
+    "frames": 1,
+    "every": [
+     60,
+     90
+    ],
+    "time": 2.0,
+    "blend": "add",
+    "alpha": 0.5
+   }
+  ],
+  "ambient_replace": {
+   "z1_flag_ambient.png": "living/z1_flag_shaped.png",
+   "z1_wheel_ambient.png": "living/z1_wheel_shaped.png",
+   "z1_sea_ambient.png": ""
+  }
+ }
 }
