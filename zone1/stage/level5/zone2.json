@@ -109,5 +109,92 @@
    "frames": 8,
    "fps": 8
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z2_rear_brick.png",
+    "x": -240,
+    "y": 0,
+    "scroll": 0.85,
+    "z": -3
+   },
+   {
+    "file": "z2_wrapped_backing.png",
+    "x": 1566,
+    "y": 233,
+    "scroll": 1,
+    "z": -1
+   },
+   {
+    "file": "z2_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z2_churn_left_turn.png",
+    "x": 115,
+    "y": 116,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   },
+   {
+    "file": "z2_churn_right_turn.png",
+    "x": 572,
+    "y": 116,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   },
+   {
+    "file": "z2_wrapped_tread_travel.png",
+    "x": 1560,
+    "y": 267,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   },
+   {
+    "file": "z2_wrapped_parcels_travel.png",
+    "x": 1560,
+    "y": 234,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   }
+  ],
+  "events": [
+   {
+    "file": "z2_rare_steam.png",
+    "x": 1210,
+    "y": 47,
+    "scroll": 1,
+    "z": 0,
+    "frames": 8,
+    "time": 2.0,
+    "every": [
+     50,
+     80
+    ]
+   }
+  ],
+  "ambient_replace": {
+   "z2_churn_cream_ambient.png": ""
+  }
+ }
 }

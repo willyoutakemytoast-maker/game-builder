@@ -116,5 +116,114 @@
    "frames": 8,
    "fps": 5
   }
- ]
+ ],
+ "living": {
+  "dir": "living",
+  "layers": [
+   {
+    "file": "z1_mid_world.png",
+    "x": 0,
+    "y": 0,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_street_floor.png",
+    "x": 0,
+    "y": 329,
+    "scroll": 1,
+    "z": 0
+   },
+   {
+    "file": "z1_cable_packet_1.png",
+    "x": 836,
+    "y": 0,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   },
+   {
+    "file": "z1_cable_packet_2.png",
+    "x": 1234,
+    "y": 0,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   },
+   {
+    "file": "z1_cable_packet_3.png",
+    "x": 1617,
+    "y": 0,
+    "scroll": 1,
+    "z": 0,
+    "frames": 24,
+    "fps": 8
+   },
+   {
+    "file": "z1_shutter_1.png",
+    "x": 2224,
+    "y": 257,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 6
+   },
+   {
+    "file": "z1_shutter_2.png",
+    "x": 2292,
+    "y": 257,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 6
+   },
+   {
+    "file": "z1_shutter_3.png",
+    "x": 2360,
+    "y": 257,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 6
+   },
+   {
+    "file": "z1_shutter_4.png",
+    "x": 2427,
+    "y": 257,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 6
+   },
+   {
+    "file": "z1_shutter_5.png",
+    "x": 2494,
+    "y": 257,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "fps": 6
+   }
+  ],
+  "events": [
+   {
+    "file": "z1_rare_data_burst.png",
+    "x": 1260,
+    "y": 0,
+    "scroll": 1,
+    "z": 0,
+    "frames": 12,
+    "time": 2.0,
+    "every": [
+     45,
+     75
+    ]
+   }
+  ],
+  "ambient_replace": {
+   "z1_vent_ambient.png": ""
+  }
+ }
 }
