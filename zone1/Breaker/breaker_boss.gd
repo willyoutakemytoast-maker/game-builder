@@ -461,7 +461,7 @@ func boss_step(dt: float, player: Vector2, bounds: Vector2) -> void:
 		"headbutt":
 			_step_headbutt(dt, player)
 	position.x = clampf(position.x, bounds.x, bounds.y)
-	position.y = clampf(position.y, 373.0, 520.0)
+	position.y = clampf(position.y, float(host.STREET_TOP_Y) if host != null and "STREET_TOP_Y" in host else 373.0, 520.0)
 	modulate = Color(1.7, 1.7, 1.7) if flash > 0.0 else base_tint
 
 

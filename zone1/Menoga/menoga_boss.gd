@@ -654,7 +654,7 @@ func boss_step(dt: float, player: Vector2, bounds: Vector2) -> void:
 			if st >= float(flags.get("dur", recovery_time())):
 				_enter("idle")
 	position.x = clampf(position.x, bounds.x, bounds.y)
-	position.y = clampf(position.y, 373.0, 520.0)
+	position.y = clampf(position.y, float(host.STREET_TOP_Y) if host != null and "STREET_TOP_Y" in host else 373.0, 520.0)
 	_apply_tint()
 
 
