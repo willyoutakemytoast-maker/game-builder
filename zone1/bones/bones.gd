@@ -68,6 +68,13 @@ func _process(dt):
 		var stop=goal-Vector2(51*m.dir*m.size,-2 if m.slot<2 else 19)
 		var speed=235 if m.size<1 else 205
 		m.p=m.p.move_toward(stop,speed*dt)
+		var top:float=float(host.STREET_TOP_Y) if host!=null and "STREET_TOP_Y" in host else 373.0
+		var tr=get_global_transform_with_canvas()
+		var screen:Vector2=tr*m.p
+		var lane_y=clampf(screen.y,top,520)
+		if lane_y!=screen.y:
+			screen.y=lane_y
+			m.p=Vector2(m.p.x,(tr.affine_inverse()*screen).y)
 		if m.p.distance_to(stop)>3:
 			m.frame=2+int(age*12)%2
 			m.next=t+0.18
