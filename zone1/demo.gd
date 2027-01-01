@@ -60,6 +60,8 @@ var _kyubi_legion_cast_counter := 0
 var kyubi_struck := {}
 var daggers: Array[Dictionary] = []
 const IdleAnimFx := preload("res://idle_anim_fx.gd")
+const HeroDash := preload("res://hero_dash.gd")
+var dash = HeroDash.new()
 var idle_anim = IdleAnimFx.new()
 var actor := Node2D.new()
 var character_id: String = Characters.ENTER2CREDITS_ID
@@ -817,6 +819,7 @@ func select_character(next_id: String) -> bool:
 			finish_soul_return()
 		soul.stop()
 	if is_instance_valid(hero_react):
+		dash.cancel()
 		hero_react.cancel()
 	cancel_support_toss()
 	if is_instance_valid(support) and support.has_method("cancel"):
@@ -1779,14 +1782,25 @@ func _process(delta: float) -> void:
 			support_pressed = false
 			yo_taps = 0
 			bonk_tapped = false
-	if move.length() > 0.001 or yo or bonk or support_pressed or yo_taps > 0 or bonk_tapped:
+	# Dash, dash attack and combo cancel (hero_dash.gd): double-tap a direction.
+	var dash_step := _step_dash_input(delta, move, yo_taps > 0)
+	if dash.active() or dash_step != Vector2.ZERO:
+		move = Vector2.ZERO
+		yo = false
+		bonk = false
+		yo_taps = 0
+		bonk_tapped = false
+	if move.length() > 0.001 or yo or bonk or support_pressed or yo_taps > 0 or bonk_tapped or dash_step != Vector2.ZERO:
 		player_engaged = true
 	support_tapped = false
 	var tossing := is_support_tossing()
 	var swinging := player_attacking()
 	var launching := player_launch_time > 0.0
 	var starting_bonk := (bonk_tapped or (bonk and not bonk_held)) and bonk_ready
-	if launching or tossing or swinging or yo_taps > 0 or yo or starting_bonk:
+	if dash_step != Vector2.ZERO:
+		step = dash_step
+		feet += step
+	elif launching or tossing or swinging or yo_taps > 0 or yo or starting_bonk:
 		step = Vector2.ZERO
 	else:
 		if move.x != 0:
@@ -2372,6 +2386,7 @@ const SPECIAL_HIT_T := 0.48
 const THROW_SHEET := preload("street/panda_throw.png")
 const WALK_SHEET := preload("street/panda_walk.png")
 const BONK_SHEET := preload("street/panda_bonk.png")
+# One walk frame per 22 px traveled (Mark, Jan 1: keep 22, draw the character to fit).
 const WALK_STRIDE := 22.0
 var step := Vector2.ZERO
 var walk_travel := 0.0
@@ -2543,6 +2558,7 @@ func reset_wave() -> void:
 	menoga = null
 	breaker = null
 	if is_instance_valid(hero_react):
+		dash.cancel()
 		hero_react.cancel()
 	boss_holding = false
 	boss_hold_lift = 0.0
@@ -2784,6 +2800,7 @@ func start_life(recovery: float) -> void:
 	if is_instance_valid(soul) and soul.playing():
 		soul.stop()
 	if is_instance_valid(hero_react):
+		dash.cancel()
 		hero_react.cancel()
 	if boss_holding:
 		boss_release_player()
@@ -5422,6 +5439,7 @@ func _step_skid(dt: float, move: Vector2, slip_now: bool) -> void:
 	skid_drift = move_toward(skid_drift, move.x * 192.0, 206.0 * dt)
 	feet.y = clampf(feet.y + move.y * current_move_speed().y * 0.78 * dt, STREET_TOP_Y, STREET_BOTTOM_Y)
 	if skid_t <= 0.0 and is_instance_valid(hero_react):
+		dash.cancel()
 		hero_react.cancel()
 
 
@@ -6238,6 +6256,147 @@ func player_attacking() -> bool:
 		return kyubi_sprite.is_attacking() or is_kyubi_legion_active()
 	return silver.frame >= 0 or special_wind > 0.0
 
+# Mid ordinary combo (not a special): what a reverse double tap may cancel.
+func player_combo_attacking() -> bool:
+	if is_mags():
+		return mags_sprite.is_attacking() and not is_mags_bonk_rain_active()
+	if is_comet():
+		return not is_comet_beast_active() and comet_sprite.is_attacking()
+	if is_bowman():
+		return bowman_sprite.is_attacking() and not is_bowman_holy_light_active()
+	if is_eva():
+		return eva_sprite.is_attacking() and not is_eva_null_rift_active()
+	if is_kyubi():
+		return kyubi_sprite.is_attacking() and not is_kyubi_legion_active()
+	return silver.frame >= 0 and special_wind <= 0.0
+
+
+func _special_in_play() -> bool:
+	if is_mags():
+		return is_mags_bonk_rain_active()
+	if is_comet():
+		return is_comet_beast_active()
+	if is_bowman():
+		return is_bowman_holy_light_active()
+	if is_eva():
+		return is_eva_null_rift_active()
+	if is_kyubi():
+		return is_kyubi_legion_active()
+	return special_wind > 0.0
+
+
+# Free to dash or turn: not hurt, held, launched, stunned, sliding or casting.
+func _dash_allowed() -> bool:
+	if game_over or bonus_active() or soul_returning() or _special_in_play():
+		return false
+	if player_launch_time > 0.0 or is_support_tossing() or hit_flinch > 0.0:
+		return false
+	if stun_t > 0.0 or cable_t > 0.0 or slip_t > 0.0 or skid_t > 0.0 or latch_active():
+		return false
+	if is_instance_valid(hero_react) and hero_react.active() and str(hero_react.mode) != "move":
+		return false
+	return true
+
+
+func _set_player_facing(face: int) -> void:
+	hero.flip_h = face < 0
+	if not is_mags_bonk_rain_active():
+		mags_sprite.flip_h = hero.flip_h
+	comet_sprite.flip_h = hero.flip_h
+	comet_beast.set_facing(hero.flip_h)
+	if not is_bowman_holy_light_active():
+		bowman_sprite.flip_h = hero.flip_h
+	if not is_eva_null_rift_active():
+		eva_sprite.flip_h = hero.flip_h
+	if not is_kyubi_legion_active():
+		kyubi_sprite.flip_h = hero.flip_h
+
+
+# Reverse double tap mid combo: drop the combo, turn round, back to the guard.
+func combo_turn(face: int) -> void:
+	silver.cancel()
+	mags_sprite.cancel_combo()
+	comet_sprite.cancel_combo()
+	bowman_sprite.cancel_combo()
+	eva_sprite.cancel_combo()
+	kyubi_sprite.cancel_combo()
+	if idle_anim != null:
+		idle_anim.cancel()
+	yo_taps = 0
+	_attack_needs_release = true      # a held attack button waits for a fresh press
+	_set_player_facing(face)
+
+
+func stop_dash() -> void:
+	dash.cancel()
+	if is_instance_valid(hero_react):
+		hero_react.end_move()
+
+
+# Reads double taps, runs the dash / dash attack, and returns this frame's dash
+# travel (zero when not dashing). Called with the frame's (possibly locked) input.
+func _step_dash_input(dt: float, move: Vector2, attack_tapped: bool) -> Vector2:
+	if dash.active() and not _dash_allowed():
+		stop_dash()
+	var tap: Vector2i = dash.read_taps(move, dt)
+	if tap != Vector2i.ZERO and _dash_allowed():
+		if player_combo_attacking():
+			if tap.x != 0 and tap.x != player_facing():
+				combo_turn(tap.x)
+		elif not dash.active() and dash.start(tap, current_move_speed()):
+			if tap.x != 0:
+				_set_player_facing(tap.x)
+	if not dash.active():
+		return Vector2.ZERO
+	var has_strip: bool = is_instance_valid(hero_react) and hero_react.has_clip(&"dash")
+	if dash.dashing and attack_tapped:
+		_attack_needs_release = true
+		if is_instance_valid(hero_react) and hero_react.has_clip(&"dash_attack"):
+			dash.start_attack()
+		else:
+			# No dash-attack art yet: the dash stops and the combo starts from here.
+			stop_dash()
+			_attack_needs_release = false
+			return Vector2.ZERO
+	var travel: Vector2 = dash.step(dt)
+	if dash.take_hit():
+		dash_attack_hit()
+	if has_strip:
+		if dash.dashing:
+			hero_react.show_move(&"dash", dash.dash_frame(), hero.flip_h)
+		elif dash.attacking:
+			hero_react.show_move(&"dash_attack", dash.attack_frame(), hero.flip_h)
+		else:
+			hero_react.end_move()
+	if travel == Vector2.ZERO and not dash.active():
+		return Vector2.ZERO
+	return travel if travel != Vector2.ZERO else Vector2(0.0001 * player_facing(), 0.0)
+
+
+# The dash attack's strike: Kane's F2 yo-yo, as far as the disc reaches in the art.
+# Same hit as the combo finisher (damage, push, stagger, breaks armor); no i-frames.
+func dash_attack_hit() -> void:
+	_hero_strike += 1
+	var facing := player_facing()
+	var vs := float(IdleAnimFx.CHARACTER_VISUAL_SCALES.get(str(character_id), 1.0))
+	var reach: float = HeroDash.ATTACK_REACH * vs * depth_scale(feet.y)
+	var wall: float = STREET_MIN_X if facing < 0 else street_max_x()
+	if wave_active:
+		wall = waves[wave_index].min_x if facing < 0 else waves[wave_index].max_x
+	for e in enemies.duplicate():
+		if "reaction" in e and e.reaction != null and not e.reaction.can_accept_standing_hit():
+			continue
+		if not hero_reaches(feet, facing, reach, DEPTH[2], e, enemy_body_half(e)):
+			continue
+		if hit_enemy(e, damage.yoyo):
+			continue
+		var kb_mult: float = float(e.knockback_mult) if "knockback_mult" in e else 1.0
+		var space := maxf(0.0, (wall - e.position.x) * facing)
+		e.position.x += facing * minf(PUSH[2] * kb_mult, space)
+		e.stagger(STAGGER[2], true)
+	_hero_strike -= 1
+
+
 # While the player attacks, ALL thugs aggressively circle behind and pack right into punch range
 # so multiple enemies can attack simultaneously instead of waiting in a back line.
 const FLANK_BACK := 42.0
@@ -6676,6 +6835,7 @@ var _light_hit_flip := false
 
 
 func break_player_combo() -> void:
+	stop_dash()
 	silver.cancel()
 	mags_sprite.cancel_combo()
 	comet_sprite.cancel_combo()
@@ -6689,6 +6849,7 @@ func break_player_combo() -> void:
 
 
 func _cancel_player_actions() -> void:
+	stop_dash()
 	if is_support_tossing():
 		cancel_support_toss()
 		refresh_support_hud()

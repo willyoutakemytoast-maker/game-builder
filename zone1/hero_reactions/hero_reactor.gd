@@ -79,9 +79,35 @@ func active() -> bool:
 	return mode != ""
 
 
-# True while the hero must not move or attack.
+# True while the hero must not move or attack. "move" (dash / dash attack) is
+# driven by the game's own dash code, which handles its input itself.
 func locks_input() -> bool:
 	return mode in ["hit", "down", "get_up", "held", "flight"]
+
+
+# Dash and dash attack: Kane's hero_reactions/moves/<hero>_dash.png and
+# _dash_attack.png (4 x 1, 192 x 160, feet 96,144, facing right). The game picks
+# the frame; this only shows it in place of the hero sprite.
+func show_move(c: StringName, f: int, face_left: bool) -> bool:
+	if mode != "" and mode != "move":
+		return false
+	if not has_clip(c):
+		return false
+	mode = "move"
+	clip = str(c)
+	flip_h = face_left
+	_hide_hero()
+	visible = true
+	position = Vector2(0, -64)
+	rotation = 0.0
+	animation = c
+	frame = clampi(f, 0, 3)
+	return true
+
+
+func end_move() -> void:
+	if mode == "move":
+		_finish()
 
 
 func carried_or_flying() -> bool:
@@ -104,6 +130,8 @@ func _ensure_frames() -> bool:
 		_add_move(_frames_cache[k], k, &"dazed")
 		_add_move(_frames_cache[k], k, &"pulled")
 		_add_move(_frames_cache[k], k, &"getup")
+		_add_move(_frames_cache[k], k, &"dash")
+		_add_move(_frames_cache[k], k, &"dash_attack")
 	if hero_key != k:
 		hero_key = k
 		sprite_frames = _frames_cache[k]
