@@ -142,7 +142,9 @@ func _ensure_frames() -> bool:
 
 
 func has_toss() -> bool:
-	return sprite_frames != null and sprite_frames.has_animation(&"toss")
+	# Load the hero's frames first (like has_clip): the very first toss in a fresh
+	# game used to find no frames yet and silently not play.
+	return _ensure_frames() and sprite_frames.has_animation(&"toss")
 
 
 # Each hero's muffin-throw sheet, and the hand at release (from the feet, facing

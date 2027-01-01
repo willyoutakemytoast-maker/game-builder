@@ -110,5 +110,10 @@ func _draw():
   return
  var k=mini(23,floori(age*FPS))
  var layers=[GREEN_FIRE[kind],SETS[kind][1]] if green else SETS[kind]
- for layer in layers:
-  draw_texture_rect_region(layer,Rect2(-96,-206,192,224),Rect2(k%6*192,floori(k/6)*224,192,224))
+ for i in layers.size():
+  # House Staff (Level 2): the last burn frame (F24) is the enemy's own body, its
+  # own get-up F1, not the Level 1 role's body (Kane / Game Builder alias fix).
+  if i==1 and k==23 and getup_tex!=null:
+   draw_texture_rect_region(getup_tex,Rect2(-96,-206,192,224),Rect2(0,0,192,224))
+   continue
+  draw_texture_rect_region(layers[i],Rect2(-96,-206,192,224),Rect2(k%6*192,floori(k/6)*224,192,224))
