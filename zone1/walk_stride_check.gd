@@ -1,8 +1,7 @@
 extends SceneTree
 # Verifies Mags Noctis, Comet Eclipse and Bowman walk at Enter2Credits' speed with
 # a shared distance-based walk cadence (one frame per 22 px traveled), and that
-# Enter2Credits advances one frame per his own WALK_STRIDE (11.6 px, Mark Dec 31:
-# matched to the real foot travel of his walk at mid-lane scale),
+# Enter2Credits advances one frame per WALK_STRIDE (22 px, Mark Jan 1),
 # while E-Va keeps her 7 FPS time-based walk and (140, 90) movement.
 # Run: godot --headless --path zone1 --script res://walk_stride_check.gd
 
@@ -91,8 +90,8 @@ func run() -> void:
 		expect(eva.distance_to(Vector2(140.0, 90.0)) < 0.05, "E-Va keeps (140, 90), got %s" % eva)
 		print("fps=", fps, " e_va px/s (x, depth)=", eva)
 
-	# Enter2Credits: one walk frame per WALK_STRIDE px (11.6).
-	expect(is_equal_approx(game.WALK_STRIDE, 11.6), "Enter2Credits WALK_STRIDE is 11.6 (got %s)" % game.WALK_STRIDE)
+	# Enter2Credits: one walk frame per WALK_STRIDE px (22).
+	expect(is_equal_approx(game.WALK_STRIDE, 22.0), "Enter2Credits WALK_STRIDE is 22 (got %s)" % game.WALK_STRIDE)
 	for fps in [30, 60, 120]:
 		var dt: float = 1.0 / fps
 		setup("enter2credits")
@@ -104,7 +103,7 @@ func run() -> void:
 			if i > 0 and c[1][i] != c[1][i - 1]:
 				changes += 1
 				expect(c[1][i] == int(traveled / game.WALK_STRIDE) % 8, "enter2credits frame %d after %.2f px" % [c[1][i], traveled])
-		expect(changes >= 16, "enter2credits walk advances about twice per 22 px (%d changes)" % changes)
+		expect(changes >= 8, "enter2credits walk advances every 22 px (%d changes)" % changes)
 	# Frame-by-frame: Mags, Comet and Bowman share one cadence, changing every 22 px.
 	for fps in [30, 60, 120]:
 		var dt: float = 1.0 / fps

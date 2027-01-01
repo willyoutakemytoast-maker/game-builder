@@ -2386,9 +2386,8 @@ const SPECIAL_HIT_T := 0.48
 const THROW_SHEET := preload("street/panda_throw.png")
 const WALK_SHEET := preload("street/panda_walk.png")
 const BONK_SHEET := preload("street/panda_bonk.png")
-# Mark, Dec 31: 11.6 px per frame matches the real planted-foot travel of the
-# Credits walk at mid-lane scale (0.81), so his feet stop skating. Speed unchanged.
-const WALK_STRIDE := 11.6
+# One walk frame per 22 px traveled (Mark, Jan 1: keep 22, draw the character to fit).
+const WALK_STRIDE := 22.0
 var step := Vector2.ZERO
 var walk_travel := 0.0
 

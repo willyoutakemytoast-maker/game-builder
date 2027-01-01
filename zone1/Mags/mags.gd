@@ -3,7 +3,7 @@ extends AnimatedSprite2D
 signal sword_hit(number: int)
 signal summon_apex
 
-# Walk: one frame per 22 px traveled (the pre-Dec 31 Credits cadence; Credits now uses 11.6).
+# Walk follows Enter2Credits: one walk frame per 22 px traveled (demo.gd WALK_STRIDE).
 const WALK_STRIDE := 22.0
 const COMBO_FPS := 12.0
 const SUMMON_FPS := 15.0
