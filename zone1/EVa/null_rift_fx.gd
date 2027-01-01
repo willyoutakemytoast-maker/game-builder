@@ -283,17 +283,23 @@ func _update_sinks() -> void:
 			continue
 		var u: float = skill.fall_progress(s)
 		var frame := reach_frame(u)
-		var drop := sink_drop(u)
-		var visible_h := maxi(0, REACH_CELL.y - drop)
+		# Each rift-reach sheet is a 3x2 grid in its own native cell (128x144 classic,
+		# up to 224x176 for Levels 3-8): take the cell from the texture, and scale
+		# the sink depth with the cell height so the clip timing is the same.
+		var cell := REACH_CELL
+		if spr.texture != null:
+			cell = Vector2i(spr.texture.get_width() / 3, spr.texture.get_height() / 2)
+		var drop := int(round(float(sink_drop(u)) * float(cell.y) / float(REACH_CELL.y)))
+		var visible_h := maxi(0, cell.y - drop)
 		var col := frame % 3
 		var row := frame / 3
 		# Clip at the portal centerline (the anchor): only the top visible_h rows
 		# of the full-body frame are drawn, bottom edge sitting on the anchor.
 		# With flip_h and centered=false the drawn rect spans [-w, 0]; shift by +w.
-		spr.region_rect = Rect2(col * REACH_CELL.x, row * REACH_CELL.y, REACH_CELL.x, maxi(1, visible_h))
+		spr.region_rect = Rect2(col * cell.x, row * cell.y, cell.x, maxi(1, visible_h))
 		# flip_h mirrors the drawn rect about the node origin, so the same offset
 		# keeps the cell centered on the portal anchor in both directions.
-		spr.offset = Vector2(-float(REACH_CELL.x) * 0.5, -float(visible_h))
+		spr.offset = Vector2(-float(cell.x) * 0.5, -float(visible_h))
 		spr.visible = visible_h > 0 and not bool(s.removed)
 		spr.set_meta("reach_frame", frame)
 		spr.set_meta("visible_h", visible_h)

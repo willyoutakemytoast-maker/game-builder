@@ -10,7 +10,7 @@ const STEP=0.1666666667
 signal fired(index:int)
 signal landed(index:int)
 const LAND=2.82
-const SIZES=[Vector2(224,80),Vector2(160,160),Vector2(66,20),Vector2(256,192),Vector2(48,48),Vector2(64,64),Vector2(48,48),Vector2(96,24),Vector2(256,192)]
+const SIZES=[Vector2(224,80),Vector2(160,160),Vector2(66,20),Vector2(256,192),Vector2(48,48),Vector2(64,64),Vector2(48,48),Vector2(96,24),Vector2(256,192),Vector2(160,160),Vector2(160,160),Vector2(160,160)]
 var art=[]
 var t=-1.0
 var aims=[]
@@ -58,7 +58,7 @@ func _draw_wood():
 		wood_node.draw_texture_rect_region(LEAVES,Rect2(Vector2(x,y).round()-Vector2(8,8),Vector2(16,16)),Rect2((int(t*8)+i)%6*16,0,16,16),Color(1,1,1,al))
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	for file in ["Circle","Tulcavaryar","Mug-Arrow","Splash","Fire","wv_leaf_charge","wv_shot_accent","wv_leaf_trail","wv_root_burst"]:
+	for file in ["Circle","Tulcavaryar","Mug-Arrow","Splash","Fire","wv_leaf_charge","wv_shot_accent","wv_leaf_trail","wv_root_burst","aim_rough_1","aim_rough_2","aim_rough_3"]:
 		art.append(load(get_script().resource_path.get_base_dir().path_join(file+".png")))
 func foes():
 	var found=[]
@@ -121,9 +121,9 @@ func tiles():
 	var fade=smoothstep(0.18,0.54,t)*(1-smoothstep(3.53,4.19,t))
 	var out=[[0,0,0,0,1,1,smoothstep(0,0.22,t)*(1-smoothstep(3.9,4.35,t)),0]]
 	var frame=0
-	if t>=0.54 and t<0.74:
+	if t>=0.54 and t<0.85:
 		frame=1
-	elif t>=0.74 and t<1.98:
+	elif t>=0.85 and t<1.98:
 		frame=2
 		for k in 4:
 			var elapsed=t-RELEASE-k*GAP
@@ -132,7 +132,11 @@ func tiles():
 	elif t>=1.98:
 		frame=5
 	if t>=0.74 and t<1.98:out.append([5,int(t*12)%6,19*facing,-116,1,1,1,0])   # leaf charge behind her
-	out.append([1,frame,0,-71,facing,1,fade,0])
+	# V2 aim in-betweens (Kane's roughs, pilot): ready -> raised over 0.64-0.85 in 0.07 s steps.
+	var rough=-1
+	if t>=0.64 and t<0.85:rough=clampi(int((t-0.64)/0.07),0,2)
+	if rough>=0:out.append([9+rough,0,0,-71,facing,1,fade,0])
+	else:out.append([1,frame,0,-71,facing,1,fade,0])
 	for k in 4:
 		var se=t-RELEASE-k*GAP
 		if se>=0 and se<0.2:out.append([6,int(se*20),19*facing,-116,1,1,1,0])   # shot accent

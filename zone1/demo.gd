@@ -84,6 +84,7 @@ var tulcavaryar := preload("res://tulcavaryar/support.gd").new()
 var sylas := preload("res://sylas/support.gd").new()
 var ember_shade := preload("res://embershade/support.gd").new()
 var nodoka := preload("res://nodoka/support.gd").new()
+var tyrak := preload("res://tyrak/support.gd").new()
 var equipped_support: Node = null
 var _pending_support_action: Callable = Callable()
 var _pending_support_consume := false
@@ -671,6 +672,7 @@ func _ready() -> void:
 	add_child(sylas)
 	add_child(ember_shade)
 	add_child(nodoka)
+	add_child(tyrak)
 	actor.add_to_group(&"players")
 	$Actors.add_child(actor)
 	var shadow := Polygon2D.new()
@@ -757,6 +759,9 @@ func _ready() -> void:
 	idle_anim.setup(actor, hero, mags_sprite, comet_sprite, bowman_sprite, eva_sprite, kyubi_sprite)
 	equip_support(support)
 	support_drop_pool = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
+	# Tyrak drops only once Kane's pickup and HUD icon are in (the rest of his kit is).
+	if preload("res://tyrak/support.gd").art_complete():
+		support_drop_pool.append(tyrak)
 	_put_summons_on_street()
 	support_rng.randomize()
 	bonk_rain_rng.randomize()
@@ -856,6 +861,8 @@ func select_character(next_id: String) -> bool:
 		ember_shade.cancel()
 	if is_instance_valid(nodoka):
 		nodoka.cancel()
+	if is_instance_valid(tyrak):
+		tyrak.cancel()
 	silver.cancel()
 	clear_daggers()
 	mags_bonk_rain.cancel(false)
@@ -949,6 +956,8 @@ func _exit_tree() -> void:
 		ember_shade.cancel()
 	if is_instance_valid(nodoka):
 		nodoka.cancel()
+	if is_instance_valid(tyrak):
+		tyrak.cancel()
 
 func is_reaper_combat_locked() -> bool:
 	return is_instance_valid(lilreaper) and lilreaper.is_combat_locked()
@@ -990,6 +999,8 @@ func is_support_summon_protected() -> bool:
 	if is_instance_valid(ember_shade) and ember_shade.is_active():
 		return true
 	if is_instance_valid(nodoka) and nodoka.is_active():
+		return true
+	if is_instance_valid(tyrak) and tyrak.is_active():
 		return true
 	if is_instance_valid(support) and float(support.cast) >= 0.0:
 		return true
@@ -1068,6 +1079,8 @@ func activate_support(trigger_callback: Callable = Callable()) -> bool:
 	if is_instance_valid(ember_shade) and ember_shade.is_active():
 		return false
 	if is_instance_valid(nodoka) and nodoka.is_active():
+		return false
+	if is_instance_valid(tyrak) and tyrak.is_active():
 		return false
 	var callback := trigger_callback
 	var consume_from_equipped := false
@@ -1210,7 +1223,7 @@ func roll_support_drop(at: Vector2, min_rarity: int = 0) -> Sprite2D:
 func support_key(who) -> String:
 	if who == null or not is_instance_valid(who):
 		return ""
-	for k in ["support:rosa", "lilreaper", "raelin", "rayn", "exa", "shyver", "cora", "saber", "jc", "jes", "nachtnova", "mango", "bones", "tulcavaryar", "sylas", "ember_shade", "nodoka"]:
+	for k in ["support:rosa", "lilreaper", "raelin", "rayn", "exa", "shyver", "cora", "saber", "jc", "jes", "nachtnova", "mango", "bones", "tulcavaryar", "sylas", "ember_shade", "nodoka", "tyrak"]:
 		var var_name: String = k.get_slice(":", 0)
 		if get(var_name) == who:
 			return k.get_slice(":", 1) if ":" in k else k
@@ -1391,12 +1404,16 @@ func refresh_support_hud() -> void:
 # The HUD support slot (where the zone readout used to be) shows the held
 # support: its icon, name and charges. Rosa is "support" (the built-in one).
 func support_color(who) -> Color:
+	if who == tyrak:
+		return Color("b89cff")
 	return Color("c4d8ff") if who == lilreaper else (Color("ff8a7a") if who == raelin else (Color("8fd8ff") if who == rayn else (Color("ff9ac2") if who == exa else (Color("8ce8ff") if who == shyver else (Color("e476ff") if who == cora else (Color("ffa84e") if who == saber else (Color("ff665e") if who == jc else (Color("66f0e0") if who == jes else (Color("c284ff") if who == nachtnova else (Color("f4c45c") if who == mango else (Color("7eff8e") if who == bones else (Color("b0e46e") if who == tulcavaryar else (Color("88ffcf") if who == sylas else (Color("ff9a4a") if who == ember_shade else (Color("e0aaff") if who == nodoka else Color("acff68"))))))))))))))))
 
 
 func support_name(who) -> String:
 	if who == support:
 		return "ROSA"
+	if who == tyrak:
+		return "TYRAK"
 	return "LILREAPERJR" if who == lilreaper else ("RAELIN" if who == raelin else ("RAYN" if who == rayn else ("EXA" if who == exa else ("SHYVER" if who == shyver else ("CORA" if who == cora else ("SABER" if who == saber else ("J.C." if who == jc else ("JES" if who == jes else ("NACHTNOVA" if who == nachtnova else ("MANGO" if who == mango else ("BONES" if who == bones else ("TULCAVARYAR" if who == tulcavaryar else ("SYLAS" if who == sylas else ("EMBER SHADE" if who == ember_shade else ("NODOKA & SAYOKO" if who == nodoka else "SUPPORT")))))))))))))))
 
 
@@ -1424,8 +1441,10 @@ func clear_support_drops() -> void:
 			drop.queue_free()
 	support_drops.clear()
 
-# F2 Balance menu helper: 0 = NONE, 1..17 = ROSA..NODOKA & SAYOKO
+# F2 Balance menu helper: 0 = NONE, 1..18 = ROSA..TYRAK
 func get_tuner_support_index() -> int:
+	if equipped_support == tyrak and support_has_charge(tyrak):
+		return 18
 	if equipped_support == nodoka and support_has_charge(nodoka):
 		return 17
 	if equipped_support == ember_shade and support_has_charge(ember_shade):
@@ -1463,7 +1482,7 @@ func get_tuner_support_index() -> int:
 	return 0
 
 func set_tuner_support(index: int) -> void:
-	var roster: Array = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
+	var roster: Array = [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka, tyrak]
 	var idx := wrapi(index, 0, roster.size() + 1)
 	if idx == 0:
 		for s in roster:
@@ -1494,6 +1513,7 @@ const SUMMON_LOOK := {
 	"sylas": ["smoke", false, 0.4, 2.5],
 	"ember_shade": ["fire", true, 0.5, -1.0],
 	"nodoka": ["fire", false, 0.5, 3.5],
+	"tyrak": ["smoke", false, 0.5, 3.85],
 	"raelin": ["fire", true, 0.45, 3.95],
 	"rayn": ["lightning", false, 0.45, -1.0],
 	"exa": ["water", false, 0.4, -1.0],
@@ -1587,7 +1607,7 @@ func step_support(dt: float, pressed: bool) -> void:
 			activate_support()
 		step_support_toss(dt)
 	# A support replaced mid-summon keeps playing its cast and burns off screen-side.
-	for who in support_drop_pool:
+	for who in support_roster():
 		if who != equipped_support and is_instance_valid(who) and who.has_method("advance_background"):
 			who.advance_background(dt)
 
@@ -2538,6 +2558,8 @@ func reset_wave() -> void:
 		ember_shade.reset()
 	if is_instance_valid(nodoka):
 		nodoka.reset()
+	if is_instance_valid(tyrak):
+		tyrak.reset()
 	if equipped_support != null and not support_drop_pool.has(equipped_support) and is_instance_valid(equipped_support) and equipped_support.has_method("reset"):
 		equipped_support.reset()
 	for e in enemies:
@@ -2849,6 +2871,8 @@ func start_life(recovery: float) -> void:
 		ember_shade.cancel()
 	if is_instance_valid(nodoka):
 		nodoka.cancel()
+	if is_instance_valid(tyrak):
+		tyrak.cancel()
 	silver.cancel()
 	yo_taps = 0
 	bonk_tapped = false
@@ -3011,7 +3035,7 @@ func hero_special_name() -> String:
 
 
 func support_roster() -> Array:
-	return [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka]
+	return [support, lilreaper, raelin, rayn, exa, shyver, cora, saber, jc, jes, nachtnova, mango, bones, tulcavaryar, sylas, ember_shade, nodoka, tyrak]
 
 
 # Give the player one more charge of a support (equipping it if needed).
@@ -6007,6 +6031,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		# knockdown to the proper lying defeat so it fades instead of rising.
 		if is_burning(e) and "reaction" in e and e.reaction != null and e.reaction.state != e.reaction.State.DEFEATED and e.has_method("begin_knockdown"):
 			e.begin_knockdown(true)
+		if e.has_meta("time_lock"):
+			apply_depth_scale(e, e.position.y)
+			continue
 		if e.advance_knockdown(dt, active_bounds, clamp_corpse):
 			corpses.erase(e)
 			e.queue_free()
@@ -6016,6 +6043,9 @@ func fight(dt: float, attack: bool, special_press: bool = false) -> void:
 		if not is_instance_valid(e) or not enemies.has(e):
 			continue
 		if e.get_meta("smashing", false):
+			continue
+		if e.has_meta("time_lock"):      # Tyrak: frozen in time, exact pose, no moves or attacks
+			apply_depth_scale(e, e.position.y)
 			continue
 		if step_caught(e, dt):
 			apply_depth_scale(e, e.position.y)

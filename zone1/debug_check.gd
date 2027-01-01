@@ -132,7 +132,7 @@ func _run() -> void:
 		var who = game.support_roster()[i]
 		expect(game.equipped_support == who and game.support_charge_count(who) >= 1, "GIVE SUPPORT: %s" % game.support_name(who))
 	_key(hud, KEY_ENTER)
-	expect(game.support_charge_count(game.nodoka) == 2, "GIVE SUPPORT again adds a charge")
+	expect(game.support_charge_count(game.support_roster()[-1]) == 2, "GIVE SUPPORT again adds a charge")   # last on the list (Tyrak since 0.53)
 	_clear()
 	for i in 3:
 		_foe(Vector2(700.0 + i * 60.0, 447.0))

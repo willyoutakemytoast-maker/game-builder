@@ -27,6 +27,10 @@ const LOCK := 0.72
 const FLIGHT := 0.83
 const MOUTH := [Vector2(-16, -208), Vector2(-13, -155), Vector2(-10, -104)]
 const PAW_Y := [225.0, 164.0, 116.0]
+# Summon star and sparks start on the pad of the raised paw in each form's summon
+# pose (Game Builder measured the opaque pad pixels): HANGRY cell (96,95),
+# HUNGRY (117,176), SNACKISH (152,230) from pivot (192,320).
+const PAW := [Vector2(-96, -225), Vector2(-75, -144), Vector2(-40, -90)]
 const JUMP_H := [63.0, 100.0, 110.0]
 const SHADOW := [116.0, 87.0, 58.0, 34.0]
 
@@ -367,7 +371,7 @@ func _draw_top() -> void:
 	if not visible:
 		return
 	var c := top_fx
-	var paw := Vector2(-96.0, -PAW_Y[mini(phase, 2)])
+	var paw: Vector2 = PAW[mini(phase, 2)]   # on each form's real paw pad (was a fixed x = -96)
 	if state == "summon":
 		_star(c, paw, 11.0 + 5.0 * sin(clock * 19.0), Color("ffc563"))
 	# Summon sparks flying from his paw to each new Overbaked.

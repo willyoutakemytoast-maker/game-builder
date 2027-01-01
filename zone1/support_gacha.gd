@@ -30,7 +30,7 @@ const LEGEND_PITY := 40        # 40th drop without a Legendary is Legendary
 # picks the ranking can't score on damage, so they sit in Common for now.
 const TIERS := {
 	"mango": LEGENDARY, "cora": LEGENDARY,
-	"rosa": EPIC, "jc": EPIC, "rayn": EPIC, "bones": EPIC,
+	"rosa": EPIC, "jc": EPIC, "rayn": EPIC, "bones": EPIC, "tyrak": EPIC,
 	"tulcavaryar": RARE, "saber": RARE, "exa": RARE, "lilreaper": RARE, "raelin": RARE, "nachtnova": RARE,
 	"sylas": COMMON, "ember_shade": COMMON, "jes": COMMON, "shyver": COMMON,
 	"nodoka": COMMON,
