@@ -161,6 +161,7 @@ func begin_cast(_caster_origin: Variant = null, _caster_facing: int = 0) -> bool
 		# Rosa-style: Ember steps out of her circle beside the player, on the player's lane.
 		var spot: Vector2 = host.summon_point()
 		skill.figure_scale = host.depth_scale(spot.y)
+		skill.reduced_flash = host.has_method("flash_reduced") and host.flash_reduced()
 		skill.base = spot - skill.position - Vector2(CIRCLE_SHIFT * skill.figure_scale, 0.0)
 	skill.throws = throws
 	skill.radius = blast_radius

@@ -4,6 +4,10 @@ signal finished
 const ART = preload("res://nodoka/Dragons.png")
 const RING = preload("res://nodoka/Circle.png")
 const FX = [preload("res://nodoka/NodokaFire.png"),preload("res://nodoka/SayokoFire.png")]
+# Twin Dragon Fire V2 native FX (Kane, test only), 1:1.
+const RIBBON = [preload("res://nodoka/td_violet_ribbon.png"),preload("res://nodoka/td_gold_ribbon.png")]   # 4x4 of 844x104
+const HEAD = [preload("res://nodoka/td_violet_head.png"),preload("res://nodoka/td_gold_head.png")]         # 4x2 of 320x104, nose 316,52
+const WINDUP = preload("res://nodoka/td_windup_glow.png")   # 6 x 64x64, row 0 violet / row 1 gold
 @export var lanes := Vector2(400,512)
 @export var tolerance := 18.0
 @export var enemy_group := &"enemies"
@@ -58,6 +62,10 @@ func _draw():
   if h>0: draw_texture_rect(RING,Rect2(80-72*h,y-24*h,144*h,48*h),false,ring_col)
   var a=roundi(132*v)
   if a>0: draw_texture_rect_region(ART,Rect2(-16,y-a,192,a),Rect2(j*192,p*160+145-a,192,a))
+  if j==1:
+   # Faint windup glow at the real mouth (Kane), 0.80-1.25.
+   var wc=Vector2(122,y-(77 if p==0 else 74))
+   draw_texture_rect_region(WINDUP,Rect2(wc-Vector2(32,32),Vector2(64,64)),Rect2(mini(5,int((time-0.8)*12))*64,p*64,64,64))
   for m in 17:
    var b=fmod(time*1.45+m*0.215,1)
    var col=Color("ffd45b" if p else "e0aaff")
@@ -80,3 +88,17 @@ func _draw():
     if part<=0: break
     if r==0: draw_texture_rect_region(FX[p],Rect2(from,top,-part,104),Rect2(cell+Vector2(864-part,0),Vector2(part,104)))
     else: draw_texture_rect_region(FX[p],Rect2(from,top,part,104),Rect2(cell+Vector2(864-REPEAT,0),Vector2(part,104)))
+   if j>=2:
+    # Ribbon over the core, exact 844 width from the mouth; its last 600 px repeat like the core.
+    var rc=Vector2(k%4*844,(k>>2)*104)
+    var rw=minf(844,end-116)
+    if rw>0: draw_texture_rect_region(RIBBON[p],Rect2(116,top,rw,104),Rect2(rc,Vector2(rw,104)))
+    for r in 2:
+     var from=960+REPEAT*r
+     var part=clampf(end-from,0,REPEAT)
+     if part<=0: break
+     if r==0: draw_texture_rect_region(RIBBON[p],Rect2(from,top,-part,104),Rect2(rc+Vector2(844-part,0),Vector2(part,104)))
+     else: draw_texture_rect_region(RIBBON[p],Rect2(from,top,part,104),Rect2(rc+Vector2(844-REPEAT,0),Vector2(part,104)))
+    # Dragon head: nose on the real tip of the fire, never past it.
+    var hk=int(time*16)%8
+    draw_texture_rect_region(HEAD[p],Rect2(end-316,top,320,104),Rect2(hk%4*320,(hk>>2)*104,320,104))

@@ -22,6 +22,16 @@ var stored := false
 var charges := 0
 
 var _facing := 1
+const LIGHT_STRIPS := [preload("res://cora/security_red_light_strip.png"), preload("res://cora/security_blue_light_strip.png")]
+const LIGHT_STEADY := [preload("res://cora/security_red_light_steady.png"), preload("res://cora/security_blue_light_steady.png")]
+const LIGHT_FPS := 8.4          # 12 cells, 0.70 cycles/s; red and blue phases are baked in
+const LIGHT_X := 151.0          # caster local, red behind Cora, blue in front of her
+const LIGHT_Y := 5.0
+var lights: Array = []
+const PERIMETER_TEX := preload("res://cora/sec_perimeter.png")   # 8 x 336x72, pivot 168,36
+const BEACON_TEX := [preload("res://cora/sec_red_beacon.png"), preload("res://cora/sec_blue_beacon.png")]   # 12 x 56x56, pivot 28,54
+var perimeter := Sprite2D.new()
+var beacons: Array = []
 var _pulses_hit := 0
 var _finishers_hit := 0
 var _boss_damage_dealt: Dictionary = {}
@@ -52,10 +62,49 @@ func _ready() -> void:
 		add_child(skill)
 	# Must be called AFTER add_child() because NOTIFICATION_READY re-enables _process.
 	skill.set_process(false)
+	# Security lights (Kane, pure light, Mark requires red AND blue in game): two
+	# floor pools under the beacons, under every fighter, additive, kit scale once.
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for i in 2:
+		var l := Sprite2D.new()
+		l.material = add
+		l.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		l.z_as_relative = false
+		l.z_index = -2
+		l.hide()
+		skill.add_child(l)
+		lights.append(l)
+	# Perimeter: floor caution ring under the lights and every fighter.
+	perimeter.texture = PERIMETER_TEX
+	perimeter.hframes = 8
+	perimeter.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	perimeter.z_as_relative = false
+	perimeter.z_index = -3
+	perimeter.hide()
+	skill.add_child(perimeter)
+	# Beacons: standalone on the floor, sorted with the fighters by their ground y.
+	for i in 2:
+		var b := Sprite2D.new()
+		b.texture = BEACON_TEX[i]
+		b.hframes = 12
+		b.centered = false
+		b.offset = -Vector2(28, 54)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.hide()
+		if host != null and host.has_node("Actors"):
+			host.get_node("Actors").add_child(b)
+		else:
+			add_child(b)
+		beacons.append(b)
 	reset()
 
 
 func _exit_tree() -> void:
+	for b in beacons:
+		if is_instance_valid(b):
+			b.queue_free()
+	beacons.clear()
 	if is_instance_valid(skill):
 		skill.cancel()
 		skill.queue_free()
@@ -254,6 +303,52 @@ func _on_finished() -> void:
 func _step_skill(dt: float) -> void:
 	if is_instance_valid(skill) and float(skill.t) >= 0.0:
 		skill._process(dt)
+	_step_lights()
+
+func _step_lights() -> void:
+	var t: float = float(skill.t) if is_instance_valid(skill) else -1.0
+	var reduced: bool = host != null and host.has_method("flash_reduced") and host.flash_reduced()
+	for i in lights.size():
+		var l: Sprite2D = lights[i]
+		if t < 0.0:
+			l.hide()
+			continue
+		var a := smoothstep(0.71, 1.11, t) * (1.0 - smoothstep(4.65, 5.20, t))
+		l.visible = a > 0.0
+		if reduced:
+			l.texture = LIGHT_STEADY[i]
+			l.hframes = 1
+			l.vframes = 1
+			l.frame = 0
+		else:
+			l.texture = LIGHT_STRIPS[i]
+			l.hframes = 6
+			l.vframes = 2
+			l.frame = int(t * LIGHT_FPS) % 12
+		l.position = Vector2((-1.0 if i == 0 else 1.0) * LIGHT_X * _facing, LIGHT_Y)
+		l.modulate.a = a
+		# Beacon over each light pool; same frame clock so dome spin and pavement light match.
+		if i < beacons.size() and is_instance_valid(beacons[i]):
+			var b: Sprite2D = beacons[i]
+			b.visible = a > 0.0
+			b.frame = 0 if reduced else int(t * LIGHT_FPS) % 12
+			b.global_position = skill.to_global(Vector2((-1.0 if i == 0 else 1.0) * LIGHT_X * _facing, 2.0))
+			b.scale = skill.scale
+			b.modulate.a = a
+	if t < 0.0:
+		perimeter.hide()
+		for b in beacons:
+			if is_instance_valid(b):
+				b.hide()
+		return
+	# Doors phase: the kit sorts with the fighters by its feet; then back over them (z 20).
+	skill.z_index = 0 if t < 1.36 else 20
+	skill.facing = _facing
+	var pf := -1
+	if t >= 0.04 and t < 5.40:
+		pf = clampi(int((t - 0.04) * 8.0), 0, 3) if t < 0.54 else (4 + int((t - 0.54) * 6.0) % 2 if t < 4.78 else clampi(6 + int((t - 4.78) * 3.2), 6, 7))
+	perimeter.visible = pf >= 0
+	perimeter.frame = maxi(pf, 0)
 
 
 func advance(dt: float, pressed: bool) -> void:

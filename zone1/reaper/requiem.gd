@@ -45,6 +45,9 @@ func _ready() -> void:
 	cloud.material = ShaderMaterial.new()
 	cloud.material.shader = CLOUD_SHADER
 	add_child(cloud)
+	fx_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fx_layer.draw.connect(_draw_v2)
+	add_child(fx_layer)   # above the cloud, below the strike marks
 	add_child(strikes)
 	strikes.draw.connect(draw_marks)
 	hide()
@@ -79,6 +82,7 @@ func start(area: Vector2, feet: Vector2, behind: Vector2, targets: Array, direct
 	if sound:
 		audio.play(clock)
 	strikes.queue_redraw()
+	fx_layer.queue_redraw()
 	queue_redraw()
 	return true
 
@@ -152,12 +156,48 @@ func step(dt: float) -> void:
 		cancel()
 		return
 	strikes.queue_redraw()
+	fx_layer.queue_redraw()
 	queue_redraw()
 
 
 # Kane's glint (reaper/fx/requiem_glint.png, 6 x 48x48 at 12 fps, anchor
 # 24,24; drawn cross ~35 px), sized to the old cross and faded the same way.
 const REQUIEM_GLINT := preload("res://reaper/fx/requiem_glint.png")
+# Midnight Requiem V2 native FX (Kane, test only), at the knight's ratio, mirrored with facing.
+const TIP_SMOKE := preload("res://reaper/fx/mr_tip_smoke.png")        # 8 x 96x128, pivot 48,124
+const PHANTOM := preload("res://reaper/fx/mr_phantom_skull.png")      # 4x4 of 256x192, pivot 24,168
+const SURGE := preload("res://reaper/fx/mr_surge_waves.png")          # 8 x 480x280, pivot 40,140
+const CRESCENT := preload("res://reaper/fx/mr_silver_crescent.png")   # 7 x 120x80, centre
+const CHIPS := preload("res://reaper/fx/mr_sheath_chips.png")         # 6 x 48x48, centre
+const PLUME := preload("res://reaper/fx/mr_exit_plume.png")           # 11 x 192x128, pivot 96,124
+var fx_layer := Node2D.new()
+
+func _cell(canvas: CanvasItem, tex: Texture2D, at: Vector2, pivot: Vector2, size: Vector2, col: int, row: int, sx: float, sy: float, alpha := 1.0) -> void:
+	canvas.draw_set_transform(at.round(), 0.0, Vector2(sx, sy))
+	canvas.draw_texture_rect_region(tex, Rect2(-pivot, size), Rect2(col * size.x, row * size.y, size.x, size.y), Color(1, 1, 1, alpha))
+	canvas.draw_set_transform(Vector2.ZERO)
+
+func _draw_v2() -> void:
+	var t := clock
+	if t < 0.0:
+		return
+	var ratio := sprite_scale / 0.15
+	var sx := float(side) * ratio
+	# Surge waves: three roll outward from the tip at 180 px/s, fade with the clear.
+	for st in [2.06, 2.50, 2.94]:
+		if t >= st and t < SMOKE_END:
+			var at := tip + Vector2(float(side) * 180.0 * (t - st), 0.0)
+			_cell(fx_layer, SURGE, at, Vector2(40, 140), Vector2(480, 280), int(t * 10.0) % 8, 0, sx, ratio, 1.0 - smoothstep(SMOKE_CLEAR_START, SMOKE_END, t))
+	# Phantom skull coalescing from the blade.
+	if t >= 1.63 and t < 3.47:
+		var pf := clampi(int((t - 1.63) / 1.84 * 16.0), 0, 15)
+		_cell(fx_layer, PHANTOM, tip, Vector2(24, 168), Vector2(256, 192), pf % 4, pf / 4, sx, ratio)
+	# Tip smoke.
+	if t > SMOKE_START and t < 2.85:
+		_cell(fx_layer, TIP_SMOKE, tip, Vector2(48, 124), Vector2(96, 128), int(t * 12.0) % 8, 0, sx, ratio)
+	# Exit plume at the real exit point.
+	if t > 6.35 and t < 7.45:
+		_cell(fx_layer, PLUME, exit_point, Vector2(96, 124), Vector2(192, 128), clampi(int((t - 6.35) * 10.0), 0, 10), 0, sx, ratio)
 
 
 func _draw_star(canvas: CanvasItem, p: Vector2, r: float, core: Color, _glow: Color) -> void:
@@ -174,10 +214,9 @@ func flash(p: Vector2, angle: float, age: float) -> void:
 	var v := Vector2.from_angle(angle) * minf(64.0, 32.0 + age * 440.0)
 	var widths := [8.5, 4.2, 1.8]
 	var cols := ["304679", "88ceff", "ffffff"]
-	for i in 3:
-		var h := v.normalized().orthogonal() * float(widths[i]) * fade
-		var col := Color(cols[i], fade)
-		strikes.draw_colored_polygon(PackedVector2Array([p - v, p + h, p + v, p - h]), col)
+	strikes.draw_set_transform(p.round(), angle)
+	strikes.draw_texture_rect_region(CRESCENT, Rect2(-60, -40, 120, 80), Rect2(mini(6, int(age * 25.0)) * 120, 0, 120, 80))
+	strikes.draw_set_transform(Vector2.ZERO)
 	if age < 0.14:
 		_draw_star(strikes, p, 12.0 * fade, Color(1.0, 1.0, 1.0, fade), Color(0.55, 0.78, 1.0, fade * 0.8))
 	for k in 12:
@@ -263,7 +302,7 @@ func _draw() -> void:
 		_draw_star(self, tip, (5.0 + 13.0 * gp) * ratio, Color.WHITE, Color(0.55, 0.80, 1.0, 0.9 * gp))
 
 	# 4. Blended weapon-originating black & smoke-blue wisps (1.48..2.85 s)
-	if t > SMOKE_START and t < 2.85:
+	if false and t > SMOKE_START and t < 2.85:   # replaced by Kane's tip smoke (fx_layer)
 		var wisp_fade := clampf((2.85 - t) * 3.0, 0.0, 1.0)
 		for j in 4:
 			for i in 48:
@@ -279,7 +318,7 @@ func _draw() -> void:
 				draw_circle(tip + p, (1.7 + v * 9.5) * ratio, col)
 
 	# 5. Blended shadow-smoke dissolve wisps when LilReaperJR vanishes behind the enemies (6.35..7.45 s)
-	if t > 6.35 and t < 7.45:
+	if false and t > 6.35 and t < 7.45:   # replaced by Kane's exit plume (fx_layer)
 		var du := clampf((t - 6.35) / 1.10, 0.0, 1.0)
 		var d_alpha := sin(du * PI)
 		for j in 24:
@@ -304,6 +343,11 @@ func draw_marks() -> void:
 		for a in [-0.74, 0.74]:
 			flash(marks[i], a, clock - 4.73)
 
+	# Sheath chips on each enemy the 5.68 impact really struck.
+	var ca := clock - IMPACT_AT
+	if ca >= 0.0 and ca < 0.3 and _impact_emitted:
+		for m in marks:
+			strikes.draw_texture_rect_region(CHIPS, Rect2(Vector2(m).round() - Vector2(24, 24), Vector2(48, 48)), Rect2(mini(5, int(ca * 20.0)) * 48, 0, 48, 48))
 	# Crisp silver hilt glint star on the 5.68 s sheath click!
 	if absf(clock - IMPACT_AT) < 0.15:
 		var pulse := 1.0 - absf(clock - IMPACT_AT) / 0.15

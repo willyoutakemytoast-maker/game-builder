@@ -204,6 +204,8 @@ func _on_sweep_step(exa_pos: Vector2, sweep_dir: int) -> void:
 			continue
 
 		_hit_enemy_ids[eid] = true
+		if mop_fx != null and mop_fx.has_method("add_splash"):
+			mop_fx.add_splash(e.global_position)
 		_enemies_hit_count += 1
 
 		var rank: String = str(e.get_meta("rank", "normal"))

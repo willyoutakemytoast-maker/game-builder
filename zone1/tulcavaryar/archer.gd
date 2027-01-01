@@ -10,15 +10,55 @@ const STEP=0.1666666667
 signal fired(index:int)
 signal landed(index:int)
 const LAND=2.82
-const SIZES=[Vector2(224,80),Vector2(160,160),Vector2(66,20),Vector2(256,192),Vector2(48,48)]
+const SIZES=[Vector2(224,80),Vector2(160,160),Vector2(66,20),Vector2(256,192),Vector2(48,48),Vector2(64,64),Vector2(48,48),Vector2(96,24),Vector2(256,192)]
 var art=[]
 var t=-1.0
 var aims=[]
 var sparks=[[],[],[],[]]
 var facing=1
+var street_top=373.0   # the zone's top walkable line (support.gd sets it)
+const RIPPLE=preload("res://tulcavaryar/wv_root_ripple.png")   # 8 x 256x48, pivot 128,24
+const TREES=preload("res://tulcavaryar/wv_woodland_trees.png")  # 992x336
+const MATTE=preload("res://tulcavaryar/wv_woodland_matte.png")  # 992x336
+const LEAVES=preload("res://tulcavaryar/wv_woodland_leaves.png") # 6 x 16x16
+var floor_node:Node2D
+var wood_node:Node2D
+func _ensure_layers():
+	if floor_node!=null:return
+	floor_node=Node2D.new()
+	floor_node.z_as_relative=false
+	floor_node.z_index=-2
+	floor_node.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(floor_node)
+	floor_node.draw.connect(_draw_floor)
+	wood_node=Node2D.new()
+	wood_node.top_level=true
+	wood_node.z_as_relative=false
+	wood_node.z_index=-6
+	wood_node.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(wood_node)
+	wood_node.draw.connect(_draw_wood)
+func _draw_floor():
+	if t<0:return
+	for i in aims.size():
+		var impact=t-LAND-i*STEP
+		if impact>=0 and impact<0.66:
+			var a=Vector2(aims[i]).round()
+			floor_node.draw_texture_rect_region(RIPPLE,Rect2(a-Vector2(128,24),Vector2(256,48)),Rect2(mini(7,int(impact*12))*256,0,256,48))
+func _draw_wood():
+	if t<0.08 or t>=4.26:return
+	var al=smoothstep(0.08,0.74,t)*(1-smoothstep(3.58,4.26,t))
+	var line=(get_viewport().get_canvas_transform()*Vector2(0,street_top)).y
+	var r=Rect2(480-496,line-336,992,336)
+	wood_node.draw_texture_rect_region(MATTE,r,Rect2(0,0,992,336),Color(1,1,1,al))
+	wood_node.draw_texture_rect_region(TREES,r,Rect2(0,0,992,336),Color(1,1,1,al))
+	for i in 12:
+		var x=fposmod(40+i*79+t*14+sin(t*1.3+i)*10,992)-16
+		var y=line-320+fposmod(i*53+t*34,300)
+		wood_node.draw_texture_rect_region(LEAVES,Rect2(Vector2(x,y).round()-Vector2(8,8),Vector2(16,16)),Rect2((int(t*8)+i)%6*16,0,16,16),Color(1,1,1,al))
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	for file in ["Circle","Tulcavaryar","Mug-Arrow","Splash","Fire"]:
+	for file in ["Circle","Tulcavaryar","Mug-Arrow","Splash","Fire","wv_leaf_charge","wv_shot_accent","wv_leaf_trail","wv_root_burst"]:
 		art.append(load(get_script().resource_path.get_base_dir().path_join(file+".png")))
 func foes():
 	var found=[]
@@ -91,7 +131,11 @@ func tiles():
 				frame=3 if elapsed<0.076 else (4 if elapsed<0.119 or k==3 else 2)
 	elif t>=1.98:
 		frame=5
+	if t>=0.74 and t<1.98:out.append([5,int(t*12)%6,19*facing,-116,1,1,1,0])   # leaf charge behind her
 	out.append([1,frame,0,-71,facing,1,fade,0])
+	for k in 4:
+		var se=t-RELEASE-k*GAP
+		if se>=0 and se<0.2:out.append([6,int(se*20),19*facing,-116,1,1,1,0])   # shot accent
 	var angle=-0.51
 	var start=Vector2(19,-116)
 	if frame==2:
@@ -104,25 +148,34 @@ func tiles():
 			var direction=Vector2.from_angle(angle)
 			var speed=maxf(1320.0,(start.y-top.y+40.0)/(-direction.y*0.54))
 			var p=start+direction*speed*u
+			out.append([7,int(t*20)%6,p.x*facing,p.y,facing,1,1,angle*facing])   # leaf trail behind the mug
 			out.append([2,0,p.x*facing,p.y,facing,1,1,angle*facing])
 		var aim=aims[i]
 		var u=(t-FALL-i*STEP)/(LAND-FALL)
 		if u>=0 and u<1:
 			var y=lerpf(top.y-36,aim.y-83,u*(0.55+0.45*u))
+			out.append([7,int(t*20)%6,aim.x,y,1,1,1,PI/2])
 			out.append([2,0,aim.x,y,1,1,1,PI/2])
 		var impact=t-LAND-i*STEP
 		if impact>=0 and impact<0.75:
-			out.append([3,int(impact*16),aim.x,aim.y-60,1,1,1,0])
+			out.append([8,int(impact*16),aim.x,aim.y,1,1,1,0])   # root burst, pivot 128,186 on the feet
 			if impact<0.15:
 				for p in sparks[i]:out.append([4,3+int(impact*20),p.x,p.y,1,1,1,0])
 	return out
 
 func _draw():
+	_ensure_layers()
+	floor_node.queue_redraw()
+	wood_node.global_transform=get_viewport().get_canvas_transform().affine_inverse()
+	wood_node.queue_redraw()
 	if t<0:return
 	for b in tiles():
 		var s=SIZES[b[0]]
 		var cols=int(art[b[0]].get_width()/s.x)
 		var origin=Vector2(b[1]%cols,floori(float(b[1])/cols))*s
 		draw_set_transform(Vector2(b[2],b[3]),b[7],Vector2(b[4],b[5]))
-		draw_texture_rect_region(art[b[0]],Rect2(-s/2,s),Rect2(origin,s),Color(1,1,1,b[6]),false,true)
+		var r=Rect2(-s/2,s)
+		if b[0]==7:r=Rect2(Vector2(-33-90,-12),s)   # trail pivot 90,12 touches the back of the 66-wide mug
+		elif b[0]==8:r=Rect2(-Vector2(128,186),s)
+		draw_texture_rect_region(art[b[0]],r,Rect2(origin,s),Color(1,1,1,b[6]),false,true)
 	draw_set_transform(Vector2.ZERO)

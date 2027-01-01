@@ -7,12 +7,46 @@ var t=-1.0
 var cast_origin=Vector2.ZERO
 var art=[]
 var sparks=[]
+const MOON=preload("res://mango/ll_wicked_moon.png")        # 5x4 of 240x240, centre
+const SPARK=preload("res://mango/ll_arcade_spark.png")      # 3 x 64x64, centre
+const ACCENT=preload("res://mango/ll_final_blast_accent.png") # 12 x 192x192, centre
+const SHOCK=preload("res://mango/ll_ground_shock.png")      # 8 x 320x64, pivot 160,32
+const DUST=preload("res://mango/ll_tread_dust.png")         # 6 x 96x40, pivot 48,36
+var layers=[]
+func _tank_at(time:float)->Vector2:
+	var roll=smoothstep(1.06,2.33,time)-smoothstep(5.31,6.72,time)
+	return Vector2(lerpf(-155,282,roll),483)-cast_origin
+func _draw_moon(n:Node2D):
+	if t<0.35 or t>=6.48:return
+	var f=0
+	if t<1.0:f=clampi(int((t-0.35)*8),0,4)
+	elif t<4.65 or (t>=5.15 and t<5.8):f=5+int(t*6)%4
+	elif t<5.15:f=10+clampi(int((t-4.65)*10),0,4)
+	else:f=15+clampi(int((t-5.8)*7.5),0,4)
+	n.draw_texture_rect_region(MOON,Rect2(Vector2(500,166)-cast_origin-Vector2(120,120),Vector2(240,240)),Rect2((f%5)*240,floori(f/5.0)*240,240,240))
+func _draw_floor(n:Node2D):
+	if t<0:return
+	# Tread dust: a puff every 0.1 s at the rear tread while the tank rolls.
+	for w in [[1.06,2.33],[5.31,6.72]]:
+		var k=0
+		while w[0]+k*0.1<w[1]:
+			var tk=w[0]+k*0.1
+			var age=t-tk
+			if age>=0 and age<0.4:
+				var p=_tank_at(tk)+Vector2(-110,48)
+				n.draw_texture_rect_region(DUST,Rect2(p.round()-Vector2(48,36),Vector2(96,40)),Rect2(mini(5,int(age*15))*96,0,96,40))
+			k+=1
+	for spark in sparks:
+		var age=t-spark[1]
+		if spark[2] and age>=0 and age<0.57:
+			var feet=Vector2(spark[0])+Vector2(0,46)
+			n.draw_texture_rect_region(SHOCK,Rect2(feet.round()-Vector2(160,32),Vector2(320,64)),Rect2(mini(7,int(age*14))*320,0,320,64))
 var sounds=[]
-const SIZES=[Vector2(224,80),Vector2(128,128),Vector2(96,80),Vector2(288,104),Vector2(48,48),Vector2(160,160)]
+const SIZES=[Vector2(224,80),Vector2(128,128),Vector2(96,80),Vector2(288,104),Vector2(48,48),Vector2(160,160),Vector2(64,64),Vector2(192,192)]
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	var dir=get_script().resource_path.get_base_dir()
-	for file in ["Circle","Commander","Infantry","Tank","Fire","Burst"]:
+	for file in ["Circle","Commander","Infantry","Tank","Fire","Burst","ll_arcade_spark","ll_final_blast_accent"]:
 		art.append(load(dir.path_join(file+".png")))
 	for file in ["Volley","Cannon"]:
 		var audio=AudioStreamPlayer.new()
@@ -20,6 +54,16 @@ func _ready():
 		add_child(audio)
 		audio.stream=load(dir.path_join(file+".wav"))
 		sounds.append(audio)
+	# Lunar Legion native FX (Kane, test only): moon behind the fighters (z -4), dust and
+	# shock on the floor (z -2); both draw in this kit's space.
+	for z in [-4, -2]:
+		var n=Node2D.new()
+		n.z_as_relative=false
+		n.z_index=z
+		n.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(n)
+		n.draw.connect(_draw_moon.bind(n) if z==-4 else _draw_floor.bind(n))
+		layers.append(n)
 func cast(center:Vector2)->bool:
 	if t>=0:return false
 	global_position=center
@@ -86,10 +130,13 @@ func tiles():
 	for spark in sparks:
 		var age=t-spark[1]
 		var p=spark[0]
-		if spark[2] and age<0.6:out.append([5,int(age*20),p.x,p.y,1,1,1])
-		elif not spark[2] and age<0.125:out.append([4,3+int(age*24),p.x,p.y,1,1,1])
+		if spark[2] and age<0.6:
+			out.append([5,int(age*20),p.x,p.y,1,1,1])
+			out.append([7,int(age*20),p.x,p.y,1,1,1])   # Kane's violet/amber accent over Burst
+		elif not spark[2] and age<0.125:out.append([6,mini(2,int(age*24)),p.x,p.y,1,1,1])   # arcade spark
 	return out
 func _draw():
+	for n in layers:n.queue_redraw()
 	if t<0:return
 	for b in tiles():
 		var s=SIZES[b[0]]

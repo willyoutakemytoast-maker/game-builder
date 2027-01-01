@@ -59,6 +59,21 @@ var ground_node: Node2D = null
 var body_node: Node2D = null
 var bucket_sprite: Sprite2D = null
 var exa_sprite: Sprite2D = null
+# Crimson Cleanup native FX (Kane, test only), 1:1 at Exa's own scale or the floor.
+const RUBY_BURST_TEX := preload("res://exa/fx/cc_ruby_burst.png")     # 8 x 96x96, centre
+const RUBY_RETURN_TEX := preload("res://exa/fx/cc_ruby_return.png")   # 6 x 96x96, centre
+const WAVE_CURL_TEX := preload("res://exa/fx/cc_wave_curl.png")       # 6 x 112x56, pivot 68,52
+const WAVE_BREAK_TEX := preload("res://exa/fx/cc_wave_break.png")     # 4 x 112x56, pivot 68,52
+const WAKE_TEX := preload("res://exa/fx/cc_wet_wake.png")             # 4 ages x 6 patches of 64x24
+const WAKE_LIGHT_TEX := preload("res://exa/fx/cc_wet_wake_light.png") # same layout, pure light
+const SPLASH_TEX := preload("res://exa/fx/cc_contact_splash.png")     # 5 x 96x64, pivot 48,60
+var wave_sprite: Sprite2D = null
+var wake_light: Node2D = null
+var _wakes: Array = []        # {pos, row, age}
+var _wake_dist := 0.0
+var _wake_count := 0
+var _splashes: Array = []     # {pos, age}
+var _break_at := -10.0
 
 
 class GroundDraw extends Node2D:
@@ -110,6 +125,18 @@ func setup(actors_parent: Node2D, depth_fn: Callable = Callable()) -> void:
 	exa_sprite.offset = Vector2(0.0, -79.0)
 	exa_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body_node.add_child(exa_sprite)
+	wave_sprite = Sprite2D.new()
+	wave_sprite.centered = false
+	wave_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wave_sprite.visible = false
+	body_node.add_child(wave_sprite)   # in front of Exa
+	wake_light = Node2D.new()
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	wake_light.material = add
+	wake_light.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wake_light.draw.connect(_draw_wake_light)
+	ground_node.add_child(wake_light)
 
 
 func cleanup() -> void:
@@ -118,6 +145,10 @@ func cleanup() -> void:
 	afterimages.clear()
 	_trail_points.clear()
 	_soap_strips.clear()
+	_wakes.clear()
+	_splashes.clear()
+	_wake_dist = 0.0
+	_break_at = -10.0
 	_bubbles.clear()
 	if is_instance_valid(ground_node):
 		ground_node.queue_free()
@@ -178,6 +209,10 @@ func start(cam_left: float, dir: int) -> bool:
 	afterimages.clear()
 	_trail_points = [bucket_pos, current_pos]
 	_soap_strips.clear()
+	_wakes.clear()
+	_splashes.clear()
+	_wake_dist = 0.0
+	_break_at = -10.0
 	_bubbles.clear()
 	_afterimage_accum = 0.0
 	_bubble_accum = 0.0
@@ -198,6 +233,10 @@ func cancel() -> void:
 	afterimages.clear()
 	_trail_points.clear()
 	_soap_strips.clear()
+	_wakes.clear()
+	_splashes.clear()
+	_wake_dist = 0.0
+	_break_at = -10.0
 	_bubbles.clear()
 	if is_instance_valid(ground_node):
 		ground_node.visible = false
@@ -271,6 +310,18 @@ func step(dt: float) -> void:
 			live_bubbles.append(b)
 	_bubbles = live_bubbles
 
+	var live_w: Array = []
+	for w in _wakes:
+		w["age"] = float(w["age"]) + step_dt
+		if float(w["age"]) < 0.85:
+			live_w.append(w)
+	_wakes = live_w
+	var live_s: Array = []
+	for sp in _splashes:
+		sp["age"] = float(sp["age"]) + step_dt
+		if float(sp["age"]) < 0.25:
+			live_s.append(sp)
+	_splashes = live_s
 	var live_strips: Array = []
 	for st in _soap_strips:
 		var age: float = float(st["age"]) + step_dt
@@ -382,6 +433,7 @@ func _sync_visuals(dt: float) -> void:
 
 		# Burst of fading afterimages whenever she changes direction (purely visual!)
 		if current_dir != _last_dir:
+			_break_at = clock
 			_spawn_afterimage(prev_pos, _last_dir, current_frame, 0.78, true)
 			_spawn_afterimage(prev_pos.lerp(current_pos, 0.5), _last_dir, 2, 0.58, true)
 			_last_dir = current_dir
@@ -397,6 +449,12 @@ func _sync_visuals(dt: float) -> void:
 		# Wet soapy mop floor strip + floating turquoise bubbles
 		if prev_pos.distance_to(current_pos) > 2.0:
 			_soap_strips.append({"a": prev_pos, "b": current_pos, "age": 0.0})
+			# Wet wake stamps every 24 px along her real path (turns included).
+			_wake_dist += prev_pos.distance_to(current_pos)
+			while _wake_dist >= 24.0:
+				_wake_dist -= 24.0
+				_wake_count += 1
+				_wakes.append({"pos": current_pos, "row": (_wake_count * 5) % 6, "age": 0.0})
 		_bubble_accum += dt
 		if _bubble_accum >= 0.045:
 			_bubble_accum = 0.0
@@ -433,6 +491,21 @@ func _sync_visuals(dt: float) -> void:
 	exa_sprite.position = current_pos
 	exa_sprite.scale = Vector2(exa_sc, exa_sc)
 	exa_sprite.modulate = Color(tint.r, tint.g, tint.b, alpha)
+	if is_instance_valid(wave_sprite):
+		var sweeping := show_exa and clock >= MATERIALIZE_END and clock < SWEEP_END
+		wave_sprite.visible = sweeping
+		if sweeping:
+			var bt := clock - _break_at
+			var breaking := bt >= 0.0 and bt < 4.0 / 24.0
+			wave_sprite.texture = WAVE_BREAK_TEX if breaking else WAVE_CURL_TEX
+			wave_sprite.hframes = 4 if breaking else 6
+			wave_sprite.frame = mini(3, int(bt * 24.0)) if breaking else int(clock * 15.0) % 6
+			wave_sprite.flip_h = current_dir < 0
+			wave_sprite.offset = -Vector2(44.0 if current_dir < 0 else 68.0, 52.0)
+			wave_sprite.position = current_pos + Vector2(39.0 * float(current_dir) * exa_sc, 0.0)
+			wave_sprite.scale = Vector2(exa_sc, exa_sc)
+	if is_instance_valid(wake_light):
+		wake_light.queue_redraw()
 
 	var b_sc := _depth_scale(bucket_pos.y) * 0.96 * scale_mult
 	var wobble := sin(clock * 22.0) * 1.5 if is_sweeping() else 0.0
@@ -481,8 +554,12 @@ func _draw_ground(canvas: CanvasItem) -> void:
 		var fade := clampf(1.0 - float(st["age"]) / 0.85, 0.0, 1.0)
 		var a: Vector2 = st["a"]
 		var b: Vector2 = st["b"]
-		canvas.draw_line(a, b, Color(0.55, 0.94, 0.98, 0.34 * fade), 24.0, true)
-		canvas.draw_line(a, b, Color(0.88, 0.99, 1.0, 0.42 * fade), 8.0, true)
+		pass   # the drawn lines are replaced by Kane's wet wake stamps below
+	for w in _wakes:
+		var col := mini(3, int(float(w["age"]) / 0.85 * 4.0))
+		canvas.draw_texture_rect_region(WAKE_TEX, Rect2(Vector2(w["pos"]).round() - Vector2(32, 12), Vector2(64, 24)), Rect2(col * 64, int(w["row"]) * 24, 64, 24))
+	for sp in _splashes:
+		canvas.draw_texture_rect_region(SPLASH_TEX, Rect2(Vector2(sp["pos"]).round() - Vector2(48, 60), Vector2(96, 64)), Rect2(mini(4, int(float(sp["age"]) * 20.0)) * 96, 0, 96, 64))
 
 	# Crimson gemstone summon ring during gem appear / materialize / exit
 	if clock < MATERIALIZE_END:
@@ -502,6 +579,7 @@ func _draw_ground(canvas: CanvasItem) -> void:
 func _draw_body_fx(canvas: CanvasItem) -> void:
 	if not active:
 		return
+	_draw_ruby_accents(canvas)
 
 	# 1. Purely visual fading afterimages (drawn strictly behind live Exa & bucket, zero hitboxes!)
 	for g in afterimages:
@@ -554,3 +632,32 @@ func _draw_body_fx(canvas: CanvasItem) -> void:
 			var gem_center := current_pos + Vector2(0.0, lerpf(-56.0, -88.0, u))
 			var alpha := sin(u * PI)
 			_draw_ruby_gemstone(canvas, gem_center, lerpf(16.0, 4.0, u), alpha, clock * 8.5)
+
+
+func _draw_wake_light() -> void:
+	if not active:
+		return
+	for w in _wakes:
+		var col := mini(3, int(float(w["age"]) / 0.85 * 4.0))
+		wake_light.draw_texture_rect_region(WAKE_LIGHT_TEX, Rect2(Vector2(w["pos"]).round() - Vector2(32, 12), Vector2(64, 24)), Rect2(col * 64, int(w["row"]) * 24, 64, 24))
+
+
+# Contact splash at the enemy's feet, on each real applied hit (support.gd calls this).
+func add_splash(global_feet: Vector2) -> void:
+	if is_instance_valid(ground_node):
+		_splashes.append({"pos": ground_node.to_local(global_feet), "age": 0.0})
+
+
+func _draw_ruby_accents(canvas: CanvasItem) -> void:
+	# Rose shards around the rising gem, 0.28-0.64.
+	if clock >= 0.28 and clock < 0.64:
+		var gt := clampf(clock / GEM_END, 0.0, 1.0)
+		var gc := current_pos + (Vector2(0.0, lerpf(-96.0, -56.0, minf(1.0, gt * 1.4))) if clock < GEM_END else Vector2(0.0, -56.0))
+		var f := clampi(int((clock - 0.28) * 22.0), 0, 7)
+		canvas.draw_texture_rect_region(RUBY_BURST_TEX, Rect2(gc.round() - Vector2(48, 48), Vector2(96, 96)), Rect2(f * 96, 0, 96, 96))
+	# Return flourish from the real sweep end + 0.17 to + 0.50.
+	if SWEEP_END < INF:
+		var rt := clock - SWEEP_END - 0.17
+		if rt >= 0.0 and rt < 0.33:
+			var rc := current_pos + Vector2(0.0, -56.0)
+			canvas.draw_texture_rect_region(RUBY_RETURN_TEX, Rect2(rc.round() - Vector2(48, 48), Vector2(96, 96)), Rect2(mini(5, int(rt * 18.0)) * 96, 0, 96, 96))

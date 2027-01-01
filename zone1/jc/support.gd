@@ -140,6 +140,9 @@ func begin_cast(caster_origin: Variant = null, caster_facing: int = 0) -> bool:
 	if is_active() or not is_instance_valid(skill) or host == null:
 		return false
 	_facing = (-1 if caster_facing < 0 else 1) if caster_facing != 0 else (host.player_facing() if host.has_method("player_facing") else 1)
+	if is_instance_valid(skill):
+		skill.facing = _facing
+		skill.reduced_flash = host.has_method("flash_reduced") and host.flash_reduced()
 	_strikes_hit = 0
 	skill.damage = strike_damage
 	var center := _compute_cast_point()

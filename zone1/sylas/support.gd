@@ -51,6 +51,21 @@ func _ready() -> void:
 		host.get_node("Actors").add_child(fx)
 	else:
 		add_child(fx)
+	# Charm companions (Kane's exact atlas, 2 poses x 3 of 48x120, sole 24,118): decoration
+	# only, sorted with the fighters by their feet.
+	for i in 3:
+		var c := Sprite2D.new()
+		c.texture = COMPANIONS_TEX
+		c.region_enabled = true
+		c.centered = false
+		c.offset = -Vector2(24, 118)
+		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		c.visible = false
+		if host != null and host.has_node("Actors"):
+			host.get_node("Actors").add_child(c)
+		else:
+			add_child(c)
+		companions.append(c)
 	reset()
 
 
@@ -59,6 +74,10 @@ func _exit_tree() -> void:
 	if is_instance_valid(fx):
 		fx.queue_free()
 	fx = null
+	for c in companions:
+		if is_instance_valid(c):
+			c.queue_free()
+	companions.clear()
 
 
 func is_equipped() -> bool:
@@ -223,8 +242,32 @@ func on_charmed_hit(attacker: Node2D, victim: Node2D) -> void:
 		host.hit_enemy(victim, dmg, false)
 
 
+const COMPANIONS_TEX := preload("res://sylas/Companions.png")
+const COMPANION_SPOTS := [Vector2(-136, -6), Vector2(-76, -39), Vector2(89, -8)]   # Emerald, Ruby, Amethyst
+var companions: Array = []
+
+func _step_companions() -> void:
+	var t: float = float(fx.elapsed) if is_instance_valid(fx) else -1.0
+	for i in companions.size():
+		var c: Sprite2D = companions[i]
+		if not is_instance_valid(c):
+			continue
+		var a := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(2.55, 3.08, t)) * smoothstep(0.14, 0.47, t) if t >= 0.0 else 0.0
+		c.visible = a > 0.005
+		if not c.visible:
+			continue
+		var kiss := t >= 1.28 and t < 1.82
+		c.region_rect = Rect2(48 if kiss else 0, i * 120, 48, 120)
+		var spot: Vector2 = COMPANION_SPOTS[i]
+		var k: float = fx.scale.x
+		c.global_position = fx.global_position + Vector2(spot.x * float(fx.facing), spot.y) * k
+		c.flip_h = fx.facing < 0
+		c.scale = Vector2.ONE * (host.summon_kit_scale(c.global_position.y) if host != null and host.has_method("summon_kit_scale") else k)
+		c.modulate.a = a
+
 func _step_skill(dt: float) -> void:
 	if _clock < 0.0:
+		_step_companions()
 		return
 	var old := _clock
 	_clock += dt
@@ -240,6 +283,7 @@ func _step_skill(dt: float) -> void:
 			charm.clear()
 	if is_instance_valid(fx):
 		fx.step(dt)
+	_step_companions()
 	if _clock >= CAST_DURATION or (_charm_triggered and float(charm.remaining) <= 0.0 and _clock >= 3.15):
 		cancel()
 		_sync_hud_text(("SYLAS   •   " + load("res://controls.gd").hint("support", true) + "") if stored else "SUPPORT   •   EMPTY")

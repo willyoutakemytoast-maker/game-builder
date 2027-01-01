@@ -8,11 +8,15 @@ var queue=[]
 var target
 var aim=Vector2.ZERO
 var art=[]
+var reduced_flash=false   # host Reduced Flash setting (support.gd sets it)
+const METAL=[0,2,3,5,7,16]
+const ELECTRIC=[1,8,10,11,13,17]
+var floor_circle=false   # support.gd draws the (green) circle on the floor layer instead
 var strikes=0
 var landed=false
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	for file in ["Circle","Portal","Saber","Items","Impact"]:
+	for file in ["Circle","Portal","Saber","Items","Impact","Items_silhouette","Rift","Item-Impacts","Finale"]:
 		art.append(load(get_script().resource_path.get_base_dir().path_join(file+".png")))
 func cast(center:Vector2)->bool:
 	if t>=0:return false
@@ -64,8 +68,18 @@ func tiles():
 	var out=[]
 	var fade=smoothstep(0.0,0.38,t)*(1-smoothstep(6.55,7.08,t))
 	var open=smoothstep(0.32,0.8,t)*(1-smoothstep(6.05,6.55,t))
-	out.append([0,0,0,0,1,0,fade])
+	if not floor_circle:out.append([0,0,0,0,1,0,fade])
+	# Pocket Chaos V2 rift (Kane): 7x2 of 128x176 behind the original portal, no scaling.
+	if t>=0.32 and t<6.55:
+		var rf=clampi(int((t-0.32)*8),0,3) if t<0.8 else (4+int((t-0.8)*12)%6 if t<6.05 else clampi(10+int((t-6.05)*8),10,13))
+		out.append([6,rf,-46,-79,1,0,1])
 	if open>0:out.append([1,int(t*16)%8,-46,-79,open,0,1])
+	# Item preview (Kane): the next item's silhouette in the portal centre from 0.19 s
+	# before its throw cycle to 0.08 into it; then the real item takes over.
+	if open>0 and art.size()>5:
+		for n in mini(6,bag.size()):
+			var an=t-0.8-n*0.94
+			if an>=-0.19 and an<0.08:out.append([5,bag[n],-46,-79,1,0,1])
 	var i=floori((t-0.8)/0.94)
 	var a=t-0.8-i*0.94
 	var pose=0
@@ -84,13 +98,23 @@ func tiles():
 				angle=u*TAU
 			out.append([3,bag[i],pos.x,pos.y,smoothstep(0.08,0.2,a),angle,1])
 		elif a>=0.79 and landed:
-			out.append([4,3+mini(2,int((a-0.79)*20)),aim.x,aim.y,1.4,0,1])
+			# Item-Impacts (Kane): row by item group, 4 frames at 24 fps, 1:1.
+			var item=int(bag[i])
+			var row=0 if item in METAL else (1 if item in ELECTRIC else (3 if item==9 else 2))
+			var fr=mini(3,int((a-0.79)*24))
+			if reduced_flash and row<2:fr=mini(fr,1)
+			out.append([7,row*4+fr,aim.x,aim.y,1,0,1])
+	# Finale (Kane): only when the 6th throw really hit, 8 frames at 20 fps over its impact.
+	var fa=t-(0.8+5*0.94+0.79)
+	if landed and strikes>0 and fa>=0 and fa<0.4:
+		var ff=int(fa*20) if not reduced_flash else mini(3,int(fa*10))
+		out.append([8,ff,aim.x,aim.y,1,0,1])
 	return out
 func _draw():
 	if t<0:return
 	for b in tiles():
-		var size=[Vector2(224,80),Vector2(80,128),Vector2(128,128),Vector2(40,40),Vector2(48,48)][b[0]]
-		var cols=[1,8,3,3,3][b[0]]
+		var size=[Vector2(224,80),Vector2(80,128),Vector2(128,128),Vector2(40,40),Vector2(48,48),Vector2(40,40),Vector2(128,176),Vector2(72,72),Vector2(160,160)][b[0]]
+		var cols=[1,8,3,3,3,3,7,4,8][b[0]]
 		draw_set_transform(Vector2(b[2],b[3]).round(),b[5],Vector2.ONE*b[4])
 		draw_texture_rect_region(art[b[0]],Rect2(-size/2,size),Rect2(Vector2(b[1]%cols,floori(float(b[1])/cols))*size,size),Color(1,1,1,b[6]))
 	draw_set_transform(Vector2.ZERO)
