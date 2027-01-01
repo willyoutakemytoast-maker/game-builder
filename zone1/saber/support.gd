@@ -52,6 +52,25 @@ func _ready() -> void:
 		add_child(skill)
 	# Must be called AFTER add_child() because NOTIFICATION_READY re-enables _process.
 	skill.set_process(false)
+	# Pocket Chaos V2 (Kane, Mark's YES Jan 1): neon green circle (original geometry)
+	# and its green floor light, both under every fighter; light additive, kit scale once.
+	skill.floor_circle = true
+	glow.texture = GREEN_LIGHT
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	circle.texture = GREEN_CIRCLE
+	ring.texture = GREEN_RING
+	ring.hframes = 4
+	ring.offset = Vector2(0, -2)   # cell centre is 120,32; Kane's pivot 120,34 sits on the circle centre
+	for s in [glow, circle, ring]:
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.z_as_relative = false
+		s.hide()
+		skill.add_child(s)
+	glow.z_index = -3
+	circle.z_index = -2
+	ring.z_index = -1   # in front of the circle, behind every fighter
 	reset()
 
 
@@ -252,9 +271,24 @@ func _on_finished() -> void:
 		host.refresh_support_hud()
 
 
+const GREEN_CIRCLE := preload("res://saber/circle_neon_green.png")   # 224x80, same geometry as Circle.png
+const GREEN_LIGHT := preload("res://saber/neon_green_light.png")      # 160x64 pure light, pivot 80,32
+const GREEN_RING := preload("res://saber/green_flame_ring.png")   # 4 x 240x64, pivot 120,34, 9 fps
+var circle := Sprite2D.new()
+var ring := Sprite2D.new()
+var glow := Sprite2D.new()
+
 func _step_skill(dt: float) -> void:
 	if is_instance_valid(skill) and float(skill.t) >= 0.0:
 		skill._process(dt)
+	if is_instance_valid(skill):
+		skill.reduced_flash = host != null and host.has_method("flash_reduced") and host.flash_reduced()
+	var t: float = float(skill.t) if is_instance_valid(skill) else -1.0
+	var fade := smoothstep(0.0, 0.38, t) * (1.0 - smoothstep(6.55, 7.08, t)) if t >= 0.0 else 0.0
+	for s in [glow, circle, ring]:
+		s.visible = fade > 0.0
+		s.modulate.a = fade
+	ring.frame = int(maxf(t, 0.0) * 9.0) % 4
 
 
 func advance(dt: float, pressed: bool) -> void:

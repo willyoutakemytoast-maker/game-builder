@@ -24,6 +24,23 @@ const FULL_SCALE := 1.00
 var active := false
 var clock := 0.0
 var center := Vector2.ZERO
+const FIRELIGHT_TEX := preload("res://raelin/fx/firelight.png")
+const GameStateRef := preload("res://game_state.gd")
+var summon_glow := Sprite2D.new()
+# Nine-Tail Inferno V2 native FX (Kane, test only), drawn 1:1 at her full scale.
+const FAN_TEX := preload("res://raelin/fx/inferno_fan.png")            # 4x3 of 448x320, pivot 224,312
+const FUNNEL_TEX := preload("res://raelin/fx/inferno_funnel.png")      # 8 x 192x256, pivot 96,250
+const STREAK_TEX := preload("res://raelin/fx/inferno_streaks.png")     # 4 x 24x8, pivot 22,4
+const CHARGE_TEX := preload("res://raelin/fx/inferno_charge.png")      # 8 x 96x64, pivot 48,40
+const CHARGE_LIGHT_TEX := preload("res://raelin/fx/inferno_charge_light.png")  # 96x64 pure light
+const HEEL_TEX := preload("res://raelin/fx/inferno_heel_ignition.png") # 8 x 128x192, pivot 64,186
+var fan: Sprite2D
+var funnel: Sprite2D
+var charge: Sprite2D
+var charge_light: Sprite2D
+var heel: Sprite2D
+var streaks: Array = []
+var impact_glow := Sprite2D.new()
 var radii := Vector2(325.0, 84.0)
 var facing := 1
 var warning_shown := false
@@ -79,9 +96,116 @@ func setup(actors_parent: Node2D) -> void:
 	sprite.offset = Vector2(0.0, -186.0)
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body_node.add_child(sprite)
+	# Nine-Tail Inferno V2 firelight (Kane, pure light 256x128, pivot 128,64): additive
+	# floor glow under the summon and at the heel impact, under the ground FX and fighters.
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	summon_glow = Sprite2D.new()
+	impact_glow = Sprite2D.new()
+	fan = _fx_sprite(FAN_TEX, 4, 3, Vector2(224, 312), actors_parent)
+	fan.z_index = -1
+	actors_parent.move_child(fan, ground_node.get_index())   # behind the warning ellipse too
+	charge_light = _fx_sprite(CHARGE_LIGHT_TEX, 1, 1, Vector2(48, 40), body_node)
+	body_node.move_child(charge_light, 0)                      # behind her body
+	var add_l := CanvasItemMaterial.new()
+	add_l.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	charge_light.material = add_l
+	funnel = _fx_sprite(FUNNEL_TEX, 8, 1, Vector2(96, 250), body_node)
+	charge = _fx_sprite(CHARGE_TEX, 8, 1, Vector2(48, 40), body_node)
+	heel = _fx_sprite(HEEL_TEX, 8, 1, Vector2(64, 186), body_node)
+	streaks.clear()
+	for i in 8:
+		streaks.append(_fx_sprite(STREAK_TEX, 4, 1, Vector2(22, 4), body_node))
+	for g in [summon_glow, impact_glow]:
+		g.texture = FIRELIGHT_TEX
+		g.material = add
+		g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		g.z_index = -2
+		g.visible = false
+		actors_parent.add_child(g)
 
+
+func _fx_sprite(tex: Texture2D, h: int, v: int, pivot: Vector2, parent: Node) -> Sprite2D:
+	var sp := Sprite2D.new()
+	sp.texture = tex
+	sp.hframes = h
+	sp.vframes = v
+	sp.centered = false
+	sp.offset = -pivot
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.visible = false
+	parent.add_child(sp)
+	return sp
+
+# Shoe sole in pose 1 is cell (269,242) = (77,-136) from the foot pivot; follows lift/squash/facing.
+func _step_inferno(stand_anchor: Vector2, sc_x: float, sc_y: float) -> void:
+	if not is_instance_valid(fan):
+		return
+	var dim := 0.7 if GameStateRef.reduced_flash else 1.0
+	var face := -1.0 if facing < 0 else 1.0
+	# Fan: reveal 0.53-1.94, loop to 2.13, pull-in 2.13-2.30.
+	var ff := -1
+	if clock >= 0.53 and clock < 2.30:
+		ff = clampi(int((clock - 0.53) / 1.41 * 6.0), 0, 5) if clock < 1.94 else (6 + int((clock - 1.94) * 8.0) % 4 if clock < 2.13 else clampi(10 + int((clock - 2.13) / 0.085), 10, 11))
+	fan.visible = active and ff >= 0
+	fan.frame = maxi(ff, 0)
+	fan.position = stand_anchor
+	fan.scale = Vector2(full_s * face, full_s)
+	fan.modulate.a = dim
+	var shoe := sprite.position + Vector2(77.0 * face * sc_x, -136.0 * sc_y)
+	var in_pose1 := clock >= KNEE_AT and clock < STOMP_AT
+	# Converge into the shoe 2.13-2.56.
+	var uf := int((clock - KNEE_AT) * 18.6) if in_pose1 else -1
+	funnel.visible = active and uf >= 0 and uf < 8
+	funnel.frame = clampi(uf, 0, 7)
+	funnel.position = shoe
+	funnel.scale = Vector2(full_s * face, full_s)
+	funnel.modulate.a = dim
+	# Eight streaks from the fan edge to the shoe, 2.13-2.72 (four in Reduced Flash).
+	for i in streaks.size():
+		var st: Sprite2D = streaks[i]
+		var u := (clock - KNEE_AT - 0.03 * i) / 0.35
+		st.visible = active and u >= 0.0 and u < 1.0 and not (GameStateRef.reduced_flash and i % 2 == 1)
+		if not st.visible:
+			continue
+		var ang := -PI * (0.15 + 0.7 * float(i) / 7.0)
+		var from := stand_anchor + Vector2(cos(ang) * 190.0 * face, -120.0 + sin(ang) * 110.0) * full_s
+		var p := from.lerp(shoe, u * u)
+		st.position = p
+		st.rotation = (shoe - from).angle()
+		st.frame = mini(3, int(u * 4.0))
+	# Charge around the foot 2.26-3.10 (and its small light behind the foot).
+	var cf := int((clock - 2.26) * 12.0) % 8 if clock >= 2.26 and clock < STOMP_AT else -1
+	for sp in [charge, charge_light]:
+		sp.visible = active and cf >= 0
+		sp.position = shoe
+		sp.scale = Vector2(full_s * face, full_s)
+	charge.frame = maxi(cf, 0)
+	charge_light.modulate.a = 0.6 if GameStateRef.reduced_flash else 1.0
+	# Heel ignition at the real impact centre, 3.10-3.54.
+	var hf := int((clock - STOMP_AT) * 18.0) if clock >= STOMP_AT else -1
+	heel.visible = active and hf >= 0 and hf < 8
+	heel.frame = clampi(hf, 0, 7)
+	heel.position = center
+	heel.scale = Vector2(full_s * face, full_s)
+
+func _step_glow(stand_anchor: Vector2) -> void:
+	if not is_instance_valid(summon_glow):
+		return
+	var dim := 0.6 if GameStateRef.reduced_flash else 1.0
+	var a_s := smoothstep(GROW_START, GROW_START + 0.5, clock) * (1.0 - smoothstep(STAND_AT, TOTAL_DURATION, clock))
+	summon_glow.position = stand_anchor
+	summon_glow.modulate.a = a_s * dim
+	summon_glow.visible = active and a_s > 0.0
+	var a_i := (1.0 - smoothstep(STOMP_AT, STOMP_AT + 0.9, clock)) if clock >= STOMP_AT else 0.0
+	impact_glow.position = center
+	impact_glow.modulate.a = a_i * dim
+	impact_glow.visible = active and a_i > 0.0
 
 func cleanup() -> void:
+	for g in [summon_glow, impact_glow, fan]:
+		if is_instance_valid(g):
+			g.visible = false
 	active = false
 	clock = 0.0
 	warning_shown = false
@@ -91,6 +215,9 @@ func cleanup() -> void:
 		ground_node.queue_free()
 	if is_instance_valid(body_node):
 		body_node.queue_free()
+	for g in [summon_glow, impact_glow, fan]:
+		if is_instance_valid(g):
+			g.queue_free()
 	ground_node = null
 	body_node = null
 	sprite = null
@@ -180,6 +307,9 @@ func sync_elapsed(elapsed: float) -> void:
 
 
 func cancel() -> void:
+	for g in [summon_glow, impact_glow, fan]:
+		if is_instance_valid(g):
+			g.visible = false
 	active = false
 	clock = 0.0
 	warning_shown = false
@@ -325,10 +455,12 @@ func _sync_visuals() -> void:
 		alpha = clampf(1.0 - e * 1.08, 0.0, 1.0)
 		tint = Color.WHITE.lerp(Color("d06058"), e * 0.55)
 
+	_step_glow(stand_anchor)
 	sprite.frame = pose
 	sprite.flip_h = facing < 0
 	sprite.position = pos + Vector2(0.0, -lift * full_s / FULL_SCALE)
 	sprite.scale = Vector2(sc_x, sc_y)
+	_step_inferno(stand_anchor, sc_x, sc_y)
 	sprite.modulate = Color(tint.r, tint.g, tint.b, alpha)
 
 	if is_instance_valid(ground_node):

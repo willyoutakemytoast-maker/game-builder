@@ -82,10 +82,19 @@ func _ready() -> void:
 	# Stepped by hand like every kit (NOTIFICATION_READY re-enables _process).
 	skill.set_process(false)
 	skill_b.set_process(false)
+	# Sakura Wind V2 (Kane): screen-space blossoms under every fighter.
+	sakura = SakuraWindScript.new()
+	sakura.visible = false
+	if host != null:
+		host.add_child(sakura)
+	else:
+		add_child(sakura)
 	reset()
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(sakura):
+		sakura.queue_free()
 	for w in _wraps:
 		if is_instance_valid(w):
 			w.queue_free()
@@ -288,12 +297,24 @@ func _on_finished() -> void:
 		host.refresh_support_hud()
 
 
+const SakuraWindScript := preload("res://nodoka/sakura_wind.gd")
+var sakura = null
+
 func _step_skill(dt: float) -> void:
 	if not is_instance_valid(skill) or float(skill.time) < 0.0:
+		_step_sakura()
 		return
 	skill._process(dt)
 	skill_b.time = skill.time
 	skill_b.queue_redraw()
+	_step_sakura()
+
+func _step_sakura() -> void:
+	if not is_instance_valid(sakura):
+		return
+	var time: float = float(skill.time) if is_instance_valid(skill) else -1.0
+	var reduced: bool = host != null and host.has_method("flash_reduced") and host.flash_reduced()
+	sakura.step(time, reduced)
 
 
 func advance(dt: float, pressed: bool) -> void:

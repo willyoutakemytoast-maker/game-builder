@@ -16,6 +16,58 @@ var aura:Sprite2D
 var panda:Sprite2D
 var bar:ProgressBar
 var right=false
+var helm:Sprite2D
+var compass:Sprite2D
+var compass_r:Sprite2D
+var crest:Sprite2D
+var glint:Sprite2D
+var motes_node:Node2D
+var motes=[]
+var mote_acc=0.0
+var glint_at=-1.0
+const MOTES=preload("res://jes/cb_hat_motes.png")   # 6 x 16x16, centre, pure light
+func _step_blessing_fx(t:float,dt:float,dest:Vector2,anchor:Vector2):
+	var feet=actor.position
+	# Caster compass: open 0.14-0.50, turn loop, close 4.78-5.61.
+	var cf=-1
+	if t>=0.14 and t<5.61:cf=clampi(int((t-0.14)*8),0,2) if t<0.5 else (3+int((t-0.5)*6)%3 if t<4.78 else clampi(6+int((t-4.78)*2.4),6,7))
+	compass.visible=cf>=0
+	compass.frame=maxi(cf,0)
+	compass.position=feet
+	# Helm behind her: appear 0.14-0.50, turn, fade 2.10-2.45.
+	var hf=-1
+	if t>=0.14 and t<2.45:hf=clampi(int((t-0.14)*11),0,3) if t<0.5 else (4+int((t-0.5)*8)%4 if t<2.1 else clampi(8+int((t-2.1)*11),8,11))
+	helm.visible=hf>=0
+	helm.frame=maxi(hf,0)
+	helm.position=feet+Vector2(0,-58)*actor.scale.y
+	helm.scale=actor.scale
+	# Crest and recipient compass at the real heal, 3.18-5.18.
+	var rf=-1
+	if t>=3.18 and t<5.18:rf=clampi(int((t-3.18)*16),0,5) if t<3.56 else (6+int((t-3.56)*8)%4 if t<4.98 else clampi(10+int((t-4.98)*10),10,11))
+	crest.visible=rf>=0
+	crest.frame=maxi(rf,0)
+	crest.position=dest
+	var pf=-1
+	if t>=3.18 and t<5.18:pf=clampi(int((t-3.18)*8),0,2) if t<3.56 else (3+int((t-3.56)*6)%3 if t<4.98 else clampi(6+int((t-4.98)*10),6,7))
+	compass_r.visible=pf>=0
+	compass_r.frame=maxi(pf,0)
+	compass_r.position=dest
+	var ga=t-glint_at
+	glint.visible=glint_at>=0 and ga>=0 and ga<0.3
+	glint.frame=clampi(int(ga*20),0,5)
+	glint.position=anchor
+	# Motes dropped along the hat's real path 1.46-3.18, each plays once where it fell.
+	if t>1.46 and t<3.18:
+		mote_acc+=dt
+		while mote_acc>=0.04:
+			mote_acc-=0.04
+			motes.append([hat.position,0.0])
+	for m in motes:m[1]+=dt
+	motes=motes.filter(func(m):return m[1]<0.3)
+	motes_node.queue_redraw()
+func _draw_motes():
+	for m in motes:
+		motes_node.draw_texture_rect_region(MOTES,Rect2(Vector2(m[0]).round()-Vector2(8,8),Vector2(16,16)),Rect2(mini(5,int(m[1]*20))*16,0,16,16))
 func sprite(file:String,cols:int,rows:int,offset_y:int):
 	var s=Sprite2D.new()
 	s.texture=load(get_script().resource_path.get_base_dir().path_join(file+".png"))
@@ -46,6 +98,29 @@ func _ready():
 	actor=sprite("Jes-Maid-Cast",3,2,-80)
 	hat=sprite("Pirate-Hat",1,1,0)
 	aura=sprite("Blessing",6,4,-96)
+	# Captain's Blessing native FX (Kane, test only), 1:1.
+	helm=sprite("cb_helm",4,3,0)
+	move_child(helm,0)                       # behind the sanctuary and Jes
+	compass=sprite("cb_compass",8,1,0)
+	compass_r=sprite("cb_compass",8,1,0)
+	crest=sprite("cb_crest",4,3,0)
+	crest.centered=false
+	crest.offset=-Vector2(96,156)
+	for fl in [compass,compass_r]:
+		fl.z_as_relative=false
+		fl.z_index=-2                        # floor, under every fighter
+	for bk in [crest,aura]:
+		bk.z_as_relative=false
+		bk.z_index=-1                        # behind the recipient
+	var add=CanvasItemMaterial.new()
+	add.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+	glint=sprite("cb_healing_glint",6,1,0)
+	glint.material=add
+	motes_node=Node2D.new()
+	motes_node.material=add
+	motes_node.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	motes_node.draw.connect(_draw_motes)
+	add_child(motes_node)
 	clear_fx()
 	if demo:cast(panda,to_global(Vector2(609,449)),demo_heal)
 func demo_heal(_player):
@@ -55,6 +130,11 @@ func demo_heal(_player):
 	return missing
 func clear_fx():
 	for s in [actor,pool,hat,aura]:s.hide()
+	for s in [helm,compass,compass_r,crest,glint]:
+		if s!=null:s.hide()
+	motes.clear()
+	glint_at=-1.0
+	if motes_node!=null:motes_node.queue_redraw()
 	clock=-1.0
 	target=null
 	socket=null
@@ -111,5 +191,7 @@ func _process(dt):
 	aura.frame=clampi(int((t-3.18)*12),0,23)
 	if prev<3.18 and t>=3.18:
 		var amount=heal.call(target)
+		if float(amount)>0.0:glint_at=t   # glint only when health really came back
 		blessed.emit(target,amount)
+	_step_blessing_fx(t,dt,dest,anchor)
 	if t>=5.65:cancel()

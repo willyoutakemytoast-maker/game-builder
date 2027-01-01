@@ -106,8 +106,10 @@ func _run() -> void:
 				saw_stun_before_strike = true
 			if e_mid.is_shocked() and not e_mid.visible and e_mid.shock_fx.visible:
 				saw_skeleton_shock = true
-			if not ry.storm_fx.active_bolts.is_empty():
-				saw_gold_bolt = true
+			# Storm Verdict kit: each strike is drawn from Kane's strike sheet, cloud line to guard.
+			for rec in ry.storm_fx.daggers.values():
+				if rec.get("state", "") == "struck" and rec.has("cloud_y") and float(rec["cloud_y"]) < float(rec["shoulder_y"]) - 31.0:
+					saw_gold_bolt = true
 			if ry._lightning_struck == 3:
 				if e_mid.grounded or (e_mid.reaction != null and e_mid.reaction.is_grounded()):
 					saw_lightning_kd = true
@@ -122,7 +124,7 @@ func _run() -> void:
 	expect(saw_pose_4, "Rayn signals downward drop (Pose 4)")
 	expect(saw_stun_before_strike, "daggers stun enemies (breaking Heavy armor) BEFORE lightning strikes")
 	expect(saw_skeleton_shock, "Outer-Gold ThugShock X-ray skeleton reaction plays on struck enemies")
-	expect(saw_gold_bolt, "outer-gold gold_bolt.gd strikes dagger guards from clouds")
+	expect(saw_gold_bolt, "Storm Verdict strike runs from the cloud line down to each dagger guard")
 	expect(saw_lightning_kd, "struck enemies knock down cleanly after 0.55s skeleton shock")
 	expect(e_mid.visible and not e_mid.is_shocked(), "enemy body visibility restored cleanly after ThugShock finishes")
 	expect(saw_camera_shake, "lightning strike triggers camera shake")

@@ -250,6 +250,8 @@ func _on_finished() -> void:
 
 
 func _step_skill(dt: float) -> void:
+	if is_instance_valid(skill) and host != null and "STREET_TOP_Y" in host:
+		skill.street_top = float(host.STREET_TOP_Y)
 	if is_instance_valid(skill) and float(skill.t) >= 0.0:
 		skill._process(dt)
 

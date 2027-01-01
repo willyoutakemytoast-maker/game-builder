@@ -1,7 +1,12 @@
 extends Node
-const RAYN_RING := preload("res://rayn/fx/guard_ring.png")
+# Storm Verdict native FX (Kane, test only): same-layout replacements plus new sheets.
+const RAYN_RING := preload("res://rayn/fx/guard_ring_v2.png")
+const SOCKET_CLOUD := preload("res://rayn/fx/socket_cloud.png")   # 8 x 56x34, centre 28,17
+const SOCKET_GUARD := preload("res://rayn/fx/socket_guard.png")   # 8 x 40x24, centre 20,12
+const STRIKE_TEX := preload("res://rayn/fx/storm_verdict_strike.png")   # 6 x 128x336, tip 64,331
+const UPWARD_TEX := preload("res://rayn/fx/upward_call.png")      # 6 x 96x320, palm 48,316
 const RAYN_COLUMN := preload("res://rayn/fx/lightning_column.png")
-const RAYN_GLINT := preload("res://rayn/fx/strike_glint.png")
+const RAYN_GLINT := preload("res://rayn/fx/strike_glint_v2.png")
 # Rayn Taranis • Electric Summon visual renderer (Official Rayn-Electric-Kit).
 # Uses verbatim Rayn-Cast.png (3x2 of 192x192, pivot 96,180), Rayn-Electric-Circle.png
 # (4x3 of 256x192, pivot 128,150, 12 fps), Rayn-Dagger.png (48x16 rotated +90 deg, tip 46,8),
@@ -11,7 +16,7 @@ const CAST_TEX := preload("res://rayn/Rayn-Cast.png")
 const CIRCLE_TEX := preload("res://rayn/Rayn-Electric-Circle.png")
 const RED_CIRCLE_SHADER := preload("res://rayn/red_circle.gdshader")
 const DAGGER_TEX := preload("res://rayn/Rayn-Dagger.png")
-const STORM_TEX := preload("res://rayn/Storm.png")
+const STORM_TEX := preload("res://rayn/Storm_v2.png")   # native 1200x136, drawn 1:1
 const GoldBoltScript := preload("res://reactions/shock/gold_bolt.gd")
 
 const HUD_HEIGHT := 44.0
@@ -45,6 +50,7 @@ var circle_sprite: Sprite2D = null
 var bolt_container: Node2D = null
 var active_bolts: Array = []
 var actor_node: Node2D = null
+var upward: Sprite2D = null   # rising bolt from the raised palm at the cloud cue
 var rayn_sprite: Sprite2D = null
 var dagger_container: Node2D = null
 var weather_layer: CanvasLayer = null
@@ -105,6 +111,13 @@ func setup(host_root: Node, actors_parent: Node2D, cam_origin_fn: Callable = Cal
 	rayn_sprite.offset = Vector2(0.0, -84.0)
 	rayn_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	actor_node.add_child(rayn_sprite)
+	upward = Sprite2D.new()
+	upward.texture = UPWARD_TEX
+	upward.centered = false
+	upward.region_enabled = true
+	upward.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	upward.visible = false
+	actor_node.add_child(upward)
 
 	dagger_container = Node2D.new()
 	dagger_container.z_index = 1
@@ -225,6 +238,22 @@ func on_pose(frame_idx: int) -> void:
 		rayn_sprite.frame = current_pose
 
 
+func _step_upward(anchor: Vector2) -> void:
+	if not is_instance_valid(upward):
+		return
+	var ut := clock - clouds_start_clock if clouds_active else -1.0
+	var uf := int(ut * 20.0) if ut >= 0.0 else -1
+	upward.visible = active and uf >= 0 and uf < 6
+	if not upward.visible:
+		return
+	var sc: float = rayn_sprite.scale.y
+	var palm := anchor + Vector2(-24.0 * float(facing) * sc, -147.0 * sc)
+	var hud_y := _camera_origin().y + HUD_HEIGHT
+	var cut := clampf(hud_y - (palm.y - 316.0), 0.0, 316.0)   # rows under the HUD are cropped, not scaled
+	upward.flip_h = facing < 0
+	upward.region_rect = Rect2(uf * 96, cut, 96, 320.0 - cut)
+	upward.position = palm + Vector2(-48.0, -316.0 + cut)
+
 func on_clouds() -> void:
 	clouds_active = true
 	clouds_start_clock = clock
@@ -316,12 +345,7 @@ func on_strike(enemy: Node2D) -> void:
 	# README.md: connect the bolt to the guard 31 px above the tip using official gold_bolt.gd!
 	var guard_pt := shoulder + Vector2(0.0, -31.0)
 	var cloud_pt := Vector2(guard_pt.x, _camera_origin().y + HUD_HEIGHT + 44.0)
-	if is_instance_valid(bolt_container):
-		var bolt: Node2D = GoldBoltScript.new()
-		bolt_container.add_child(bolt)
-		bolt.set_process(false)
-		bolt.strike(cloud_pt, guard_pt)
-		active_bolts.append(bolt)
+	rec["cloud_y"] = cloud_pt.y   # the strike sheet is drawn from here down to the guard
 	_last_flash_at = clock
 
 
@@ -407,6 +431,7 @@ func _sync_visuals() -> void:
 	rayn_sprite.frame = current_pose
 	rayn_sprite.flip_h = facing < 0
 	rayn_sprite.position = anchor
+	_step_upward(anchor)
 	rayn_sprite.scale = Vector2(sc, sc)
 	rayn_sprite.modulate = Color(1.0, 1.0, 1.0, alpha)
 
@@ -479,7 +504,7 @@ func _draw_actor_fx(canvas: CanvasItem) -> void:
 			var u := clampf((clock - float(rec["drop_at"])) / float(rec["flight"]), 0.0, 1.0)
 			var cur_y := lerpf(start_y, sy, u * u)
 			var portal_c := Vector2(x, start_y - 12.0)
-			canvas.draw_texture_rect_region(RAYN_RING, Rect2(portal_c - Vector2(40, 24) * 0.7, Vector2(80, 48) * 0.7), Rect2(rf * 80, 0, 80, 48))
+			canvas.draw_texture_rect_region(SOCKET_CLOUD, Rect2(portal_c - Vector2(28, 17), Vector2(56, 34)), Rect2(rf * 56, 0, 56, 34))
 			var top := start_y - 12.0
 			var bot := cur_y - 16.0
 			if bot - top > 1.0:
@@ -490,12 +515,18 @@ func _draw_actor_fx(canvas: CanvasItem) -> void:
 				canvas.draw_texture_rect_region(RAYN_COLUMN, Rect2(Vector2(x - 64.0, bot - above), Vector2(128, src_h)), Rect2(lf * 128, 331.0 - above, 128, src_h))
 		elif state == "pinned":
 			var guard_pt := Vector2(x, sy - 31.0)
-			canvas.draw_texture_rect_region(RAYN_RING, Rect2(guard_pt - Vector2(40, 24) * 0.5, Vector2(80, 48) * 0.5), Rect2(rf * 80, 0, 80, 48))
+			canvas.draw_texture_rect_region(SOCKET_GUARD, Rect2(guard_pt - Vector2(20, 12), Vector2(40, 24)), Rect2(rf * 40, 0, 40, 24))
 		elif state == "struck":
 			var st := clock - float(rec["strike_at"])
 			if st >= 0.0 and st < 0.55:
 				var l_alpha := clampf(1.0 - st / 0.55, 0.0, 1.0)
 				var guard_pt := Vector2(x, sy - 31.0)
+				# Strike bolt: tip on the guard, top at the cloud line; rows cropped off the top, never stretched.
+				var sf := int(st * 20.0)
+				if sf < 6 and rec.has("cloud_y"):
+					var above := clampf(guard_pt.y - float(rec["cloud_y"]), 0.0, 331.0)
+					var s_h := above + 5.0
+					canvas.draw_texture_rect_region(STRIKE_TEX, Rect2(Vector2(x - 64.0, guard_pt.y - above), Vector2(128, s_h)), Rect2(sf * 128, 331.0 - above, 128, s_h))
 				var gf := int(st * 20.0)
 				if gf < 6:
 					canvas.draw_texture_rect_region(RAYN_GLINT, Rect2(guard_pt - Vector2(48, 48), Vector2(96, 96)), Rect2(gf * 96, 0, 96, 96))
@@ -542,11 +573,11 @@ func _draw_weather(canvas: CanvasItem) -> void:
 	var scroll_x := fmod(clock * 26.0, 1200.0)
 	var cloud_h := 136.0
 	var cloud_y := HUD_HEIGHT - (1.0 - storm) * cloud_h
-	var src_top := maxf(0.0, (HUD_HEIGHT - cloud_y) * (212.0 / cloud_h))
+	var src_top := maxf(0.0, HUD_HEIGHT - cloud_y)
 	var draw_y := maxf(HUD_HEIGHT, cloud_y)
 	var draw_h := maxf(0.0, (cloud_y + cloud_h) - draw_y)
 	if draw_h > 1.0:
-		var src_h := 212.0 - src_top
+		var src_h := cloud_h - src_top
 		var col := Color(1.0, 1.0, 1.0, 0.96 * storm)
 		canvas.draw_texture_rect_region(STORM_TEX, Rect2(-scroll_x, draw_y, 1200.0, draw_h), Rect2(0.0, src_top, 1200.0, src_h), col)
 		canvas.draw_texture_rect_region(STORM_TEX, Rect2(1200.0 - scroll_x, draw_y, 1200.0, draw_h), Rect2(0.0, src_top, 1200.0, src_h), col)
