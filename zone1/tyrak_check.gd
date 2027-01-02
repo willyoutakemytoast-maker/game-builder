@@ -32,6 +32,9 @@ func verify() -> void:
 	var ty = d.tyrak
 	expect(ty != null and d.support_key(ty) == "tyrak", "Tyrak is registered")
 	expect(d.support_rarity(ty) == load("res://support_gacha.gd").EPIC, "Tyrak is Epic")
+	expect(ty.art_complete() and d.support_drop_pool.has(ty), "Tyrak is in the random support drops")
+	expect(ty.pickup.texture != null and ty.pickup.texture.get_size() == Vector2(384, 48), "Tyrak pickup is Kane's 8 x 48x48 strip")
+	expect(ty.portrait_texture != null and ty.portrait_texture.get_size() == Vector2(32, 32), "Tyrak HUD portrait is Kane's 32x32 icon")
 	d.set_tuner_support(18)
 	expect(d.equipped_support == ty and d.get_tuner_support_index() == 18, "F2 support 18 equips Tyrak")
 

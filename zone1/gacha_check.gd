@@ -26,7 +26,7 @@ func _run() -> void:
 		var k: String = demo.support_key(who)
 		expect(not k.is_empty() and Gacha.TIERS.has(k), "support %s has a rarity" % k)
 		keys.append(k)
-	expect(keys.size() == 17, "17 supports in the gacha (%d)" % keys.size())
+	expect(keys.size() == 18, "18 supports in the gacha, Tyrak included (%d)" % keys.size())
 	expect(demo.support_key(demo.support) == "rosa" and demo.support_rarity(demo.mango) == Gacha.LEGENDARY, "keys and tiers line up")
 
 	# Odds without pity (reset pity every roll).

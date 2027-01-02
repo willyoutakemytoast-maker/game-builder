@@ -219,6 +219,28 @@ func _run() -> void:
 	run(g, 2.0)
 	expect(g.gate_state == "complete" and done[0], "Level 8 complete")
 	expect(not g.has_next_level(), "Level 8 is the last level")
+	# Kane's point command: each summoning form points for the first 0.98 s, then its sheet.
+	var fox_st: String = fox.state
+	var ph: int = fox.phase
+	var el: float = fox.elapsed
+	for form in 3:
+		fox.phase = form
+		fox.state = "summon"
+		fox.elapsed = 0.5
+		fox._redraw()
+		expect(fox.sprite.texture == fox.COMMAND and fox.sprite.hframes == 4 and fox.sprite.vframes == 1 and fox.sprite.frame == form, "form %d points while the Overbaked rise" % form)
+		fox.elapsed = 1.2
+		fox._redraw()
+		expect(fox.sprite.texture == fox.SHEET and fox.sprite.vframes == 4 and fox.sprite.frame == form * 4, "form %d back to its own sheet after 0.98 s" % form)
+	fox.phase = 3
+	fox.state = "summon"
+	fox.elapsed = 0.2
+	fox._redraw()
+	expect(fox.sprite.texture == fox.SHEET, "SATISFIED never points")
+	fox.state = fox_st
+	fox.phase = ph
+	fox.elapsed = el
+	fox._redraw()
 
 	print("level8_check: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
