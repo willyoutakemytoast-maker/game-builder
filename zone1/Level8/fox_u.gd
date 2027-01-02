@@ -16,7 +16,13 @@ extends Node2D
 
 signal finished
 
-const SHEET := preload("res://Level8/boss/fox_u.png")      # 4 x 4 cells of 384 x 336, pivot (192, 320)
+const SHEET := preload("res://Level8/boss/fox_u.png")
+# Kane's point command (Mark approved): one pose per form, 4 x 384x336, same pivot and
+# sole. Held for the first 0.98 s of each summon while the three Overbaked rise.
+const COMMAND := preload("res://Level8/boss/fox_u_command.png")
+const POINT_TIME := 0.98
+# While he points, the summon star and sparks start on the pointing paw's pad.
+const PAW_POINT := [Vector2(-132, -200), Vector2(-98, -149), Vector2(-54, -97)]      # 4 x 4 cells of 384 x 336, pivot (192, 320)
 const MUFFIN := preload("res://Level8/boss/perfect_muffin.png")   # 36 x 36, pivot (18, 18)
 const FOX_X := 2280.0
 const FOX_Y := 424.0
@@ -296,8 +302,23 @@ func _frame() -> int:
 	return f
 
 
+func pointing() -> bool:
+	return state == "summon" and elapsed < POINT_TIME and phase <= 2
+
+
 func _redraw() -> void:
-	sprite.frame = _frame()
+	if pointing():
+		if sprite.texture != COMMAND:
+			sprite.texture = COMMAND
+			sprite.hframes = 4
+			sprite.vframes = 1
+		sprite.frame = mini(phase, 2)
+	else:
+		if sprite.texture != SHEET:
+			sprite.texture = SHEET
+			sprite.hframes = 4
+			sprite.vframes = 4
+		sprite.frame = _frame()
 	var rise := 0.0
 	if state == "arrive":
 		rise = sin(minf(elapsed / 0.75, 1.0) * PI) * 48.0
@@ -371,7 +392,7 @@ func _draw_top() -> void:
 	if not visible:
 		return
 	var c := top_fx
-	var paw: Vector2 = PAW[mini(phase, 2)]   # on each form's real paw pad (was a fixed x = -96)
+	var paw: Vector2 = PAW_POINT[mini(phase, 2)] if pointing() else PAW[mini(phase, 2)]   # on the real paw pad
 	if state == "summon":
 		_star(c, paw, 11.0 + 5.0 * sin(clock * 19.0), Color("ffc563"))
 	# Summon sparks flying from his paw to each new Overbaked.
